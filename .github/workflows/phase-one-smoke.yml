@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - developement
+      - development
 
 permissions:
   contents: read

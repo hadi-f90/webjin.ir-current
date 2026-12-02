@@ -1,8 +1,9 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
 **Updated:** 2026-11-24
-**Phase 0:** complete  
-**Current focus:** Phase 1 — MWS polish  
+**Phase 0:** complete
+**Phase 1:** complete as of 2026-12-02
+**Current focus:** Phase 2
 
 Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase-0 roadmap).
 
@@ -54,6 +55,8 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [ ] Junk files + `custome.css` typo
 - [ ] WhiteNoise single registration
 - [ ] Branch tip alignment / optional rename Developement
+- [x] CI smoke on PR: migrations, directory tests, and Django check
+- [x] Production MySQL and development SQLite setup documented
 
 ---
 

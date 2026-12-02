@@ -9,7 +9,8 @@ See `feature_list.md` for the day-to-day checklist.
 See `AGENTS.md` for agent onboarding.
 
 **Phase 0 closed:** 2026-08-03 (forms, settings, tags, commands, error URL names, tests green).
-**Current focus:** Phase 1 — MWS polish.
+**Phase 1 closed:** 2026-12-02 (submission/moderation loop, dashboard, discovery UX, CI smoke, deployment docs).
+**Current focus:** Phase 2 — gated behind Phase 1 verification.
 
 ---
 
@@ -96,8 +97,8 @@ See `AGENTS.md` for agent onboarding.
 - [ ] Audit duplicate / stale `urls.py` copies if any remain outside `config` + apps
 - [ ] Align `main` ↔ development tips after each merge
 - [ ] Optional: rename `Developement` → `development`
-- [ ] CI smoke on PR: `migrate` + `test directory` + `check`
-- [ ] Production MySQL + dev SQLite documented in README (keep current)
+- [x] CI smoke on PR: `migrate` + `test directory` + `check`
+- [x] Production MySQL + dev SQLite documented in README (keep current)
 
 **Instrumentation (optional in Phase 1):** baseline metrics with `analytics-metrics-agent` so Phase 2 growth is not blind.
 
