@@ -38,14 +38,14 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Show the detail-page edit action to owners and staff when permitted
 
 ### Discovery / UX
-- [ ] Navbar solid after scroll
-- [ ] Featured only when no filters (confirm)
-- [ ] Related sites by **tags**
-- [ ] Pagination UX on large sets
-- [ ] Suggest policy beyond random
-- [ ] Missing owner name/email safe on detail
-- [ ] Rate/review/report UX polish; comments accordion if needed
-- [ ] Owner/staff edit control on detail
+- [x] Navbar solid after scroll
+- [x] Featured only when no filters (confirm)
+- [x] Related sites by **tags**
+- [x] Pagination UX on large sets
+- [x] Suggest policy beyond random
+- [x] Missing owner name/email safe on detail
+- [x] Rate/review/report UX polish; comments accordion if needed
+- [x] Owner/staff edit control on detail
 
 ### Hygiene
 - [ ] Remove broken `farsi/templatetags/farsi.py` if present

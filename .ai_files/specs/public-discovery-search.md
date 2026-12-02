@@ -8,53 +8,53 @@ recommendations, pagination, and detail-page actions.
 1. As a visitor, I want to browse, search, and filter approved websites, so that
    I can find relevant listings.
    - Acceptance criteria:
-     - [ ] Index results contain only approved, non-deleted websites.
-     - [ ] Category, tag, and text-search filters can be combined; pagination
+     - [x] Index results contain only approved, non-deleted websites.
+     - [x] Category, tag, and text-search filters can be combined; pagination
        preserves the active filter query.
-     - [ ] Empty result, category, and tag states remain inside the directory
+     - [x] Empty result, category, and tag states remain inside the directory
        page chrome and provide a clear way back to all websites.
-     - [ ] The recommendation block is hidden whenever a non-empty category,
+     - [x] The recommendation block is hidden whenever a non-empty category,
        tag, or search filter is active.
 2. As a visitor, I want a balanced set of homepage recommendations, so that
    discovery is not based only on random selection.
    - Acceptance criteria:
-     - [ ] With no active category, tag, or search filter, show at most six
+     - [x] With no active category, tag, or search filter, show at most six
        unique, approved, non-deleted websites.
-     - [ ] Selection balances up to two random, two recent, and two
+     - [x] Selection balances up to two random, two recent, and two
        highest-rated websites; duplicate entries are removed and available
        eligible sites fill any remaining slots.
-     - [ ] Recent means most recently submitted (`created_at`); rating order is
+     - [x] Recent means most recently submitted (`created_at`); rating order is
        average rating, then rating count, then submission time.
-     - [ ] No sponsored or paid placement is introduced by this change.
+     - [x] No sponsored or paid placement is introduced by this change.
 3. As a visitor, I want usable page navigation, so that I can move through
    larger result sets without losing filters.
    - Acceptance criteria:
-     - [ ] Keep the existing 12-results-per-page limit.
-     - [ ] Show first, previous, nearby page numbers, next, and last controls as
+     - [x] Keep the existing 12-results-per-page limit.
+     - [x] Show first, previous, nearby page numbers, next, and last controls as
        applicable; use an elided range for large page counts.
-     - [ ] The current page is identified accessibly and page numbers use the
+     - [x] The current page is identified accessibly and page numbers use the
        Persian display filter.
 4. As a visitor, I want website details and related listings to remain useful
    when contact data is missing.
    - Acceptance criteria:
-     - [ ] Do not render blank owner-name or email rows.
-     - [ ] Respect `hide_owner_info`; if neither contact value is available and
+     - [x] Do not render blank owner-name or email rows.
+     - [x] Respect `hide_owner_info`; if neither contact value is available and
        contact information is not hidden, show a concise empty state.
-     - [ ] Prefer shared-tag related websites, then fill remaining slots by
+     - [x] Prefer shared-tag related websites, then fill remaining slots by
        category; exclude the current, unapproved, and deleted website.
 5. As a registered user, I want rating, review, and report actions to give clear
    feedback.
    - Acceptance criteria:
-     - [ ] Rating, review, and report writes require POST and authentication.
-     - [ ] Invalid ratings and invalid review/report submissions show a Persian
+     - [x] Rating, review, and report writes require POST and authentication.
+     - [x] Invalid ratings and invalid review/report submissions show a Persian
        error message instead of silently redirecting.
-     - [ ] Existing duplicate rating/report state and empty review state remain
+     - [x] Existing duplicate rating/report state and empty review state remain
        clear; users can identify rating controls with assistive technology.
 6. As a visitor, I want live search suggestions to display submitted text
    safely, so that suggestions work under the site's CSP.
    - Acceptance criteria:
-     - [ ] The index inline script carries the per-response CSP nonce.
-     - [ ] Suggestion titles and types are rendered as text; the script does not
+     - [x] The index inline script carries the per-response CSP nonce.
+     - [x] Suggestion titles and types are rendered as text; the script does not
        interpolate server data into `innerHTML`.
 
 ## In Scope / Out of Scope

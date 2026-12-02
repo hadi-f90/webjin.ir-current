@@ -79,13 +79,13 @@ See `AGENTS.md` for agent onboarding.
 ### 1.4 Public discovery & UX
 
 - [x] Navbar stays **solid** after scroll (no unwanted transparency)
-- [ ] Empty states aligned with directory chrome
-- [ ] Featured/random block only when no category/tag/search filters (confirm behavior)
+- [x] Empty states aligned with directory chrome
+- [x] Featured/random block only when no category/tag/search filters (confirm behavior)
 - [x] Related sites prefer **shared tags** (not only same category / random)
-- [ ] Pagination UX: more page numbers / clearer nav on large result sets
-- [ ] Suggest policy beyond pure random (recent, higher rated — product pick)
-- [ ] Handle missing owner name/email on detail without broken layout
-- [ ] Report / rate / review UX polish (placement, accordion for comments if needed)
+- [x] Pagination UX: more page numbers / clearer nav on large result sets
+- [x] Suggest policy beyond pure random (recent, higher rated — product pick)
+- [x] Handle missing owner name/email on detail without broken layout
+- [x] Report / rate / review UX polish (placement, accordion for comments if needed)
 
 ### 1.5 Hygiene & repo
 
