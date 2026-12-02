@@ -51,9 +51,11 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Owner/staff edit control on detail
 
 ### Hygiene
-- [ ] Remove broken `farsi/templatetags/farsi.py` if present
-- [ ] Junk files + `custome.css` typo
-- [ ] WhiteNoise single registration
+- [x] Remove broken `farsi/templatetags/farsi.py` if present (file absent)
+- [x] Junk files + `custome.css` typo (no matching files remain)
+- [x] WhiteNoise single registration
+- [x] Only `custom.css` remains; stale `custome.css` absent
+- [x] No stale `urls.py` copy outside `config/` or an app
 - [ ] Branch tip alignment / optional rename Developement
 - [x] CI smoke on PR: migrations, directory tests, and Django check
 - [x] Production MySQL and development SQLite setup documented

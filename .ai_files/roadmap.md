@@ -68,7 +68,7 @@ See `AGENTS.md` for agent onboarding.
 - [x] Resolve-report AJAX wired via confirmStatusModal + hidden action fields
 - [x] Counts in context: `pending_count`, report count, category/tag website counts (lists stay correct)
 - [x] CSRF on all staff AJAX endpoints verified
-- [ ] More useful columns on site/category/tag tables (optional within Phase 1)
+- [x] More useful columns on site/category/tag tables (optional within Phase 1)
 - [x] Soft-delete trash, optional reason, deleting actor, and role-based restore (keep moderation statuses unchanged)
 
 ### 1.3 Permissions & lifecycle messaging
@@ -90,11 +90,11 @@ See `AGENTS.md` for agent onboarding.
 
 ### 1.5 Hygiene & repo
 
-- [ ] Remove or quarantine broken `farsi/templatetags/farsi.py` if still present
-- [ ] Run junk cleanup (`concatenated_output.txt`, hermes temps, `custome.css` typo)
-- [ ] Dedupe WhiteNoise middleware registration
-- [ ] Resolve `custom.css` vs `custome.css` (keep one)
-- [ ] Audit duplicate / stale `urls.py` copies if any remain outside `config` + apps
+- [x] Remove or quarantine broken `farsi/templatetags/farsi.py` if still present (file absent)
+- [x] Run junk cleanup (`concatenated_output.txt`, hermes temps, `custome.css` typo); no matching junk files remain
+- [x] Dedupe WhiteNoise middleware registration
+- [x] Resolve `custom.css` vs `custome.css` (keep one); `custome.css` absent
+- [x] Audit duplicate / stale `urls.py` copies if any remain outside `config` + apps
 - [ ] Align `main` ↔ development tips after each merge
 - [ ] Optional: rename `Developement` → `development`
 - [x] CI smoke on PR: `migrate` + `test directory` + `check`
