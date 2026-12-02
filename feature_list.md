@@ -31,6 +31,8 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Correct pending/report/category/tag counts
 - [x] CSRF on all staff AJAX
 - [x] Soft-delete trash, optional reason, deleting actor, and role-based restore
+- [x] Useful rating/report columns in moderation tables
+- [x] Required rejection reason for staff status changes
 
 ### Permissions / lifecycle
 - [x] Document page redirects (302) and forbidden staff AJAX (403 JSON)

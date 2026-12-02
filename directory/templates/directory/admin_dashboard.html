@@ -295,6 +295,8 @@
                                             <th>دسته</th>
                                             <th>ثبت‌کننده</th>
                                             <th>تاریخ</th>
+                                            <th>امتیازها</th>
+                                            <th>گزارش‌ها</th>
                                             <th>عملیات</th>
                                         </tr>
                                     </thead>
@@ -306,6 +308,8 @@
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_by.username|default:website.owner_name }}</td>
                                             <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.total_ratings|to_hindi }}</td>
+                                            <td>{{ website.report_count|to_hindi }}</td>
                                             <td>
                                                 <div class="btn-group">
                                                     <button class="btn btn-sm btn-success" data-bs-toggle="modal"
@@ -346,6 +350,8 @@
                                             <th>لینک</th>
                                             <th>دسته</th>
                                             <th>تاریخ</th>
+                                            <th>امتیازها</th>
+                                            <th>گزارش‌ها</th>
                                             <th>وضعیت</th>
                                             <th>عملیات</th>
                                         </tr>
@@ -357,6 +363,8 @@
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.total_ratings|to_hindi }}</td>
+                                            <td>{{ website.report_count|to_hindi }}</td>
                                             <td><span class="badge bg-success">تأیید</span></td>
                                             <td>
                                                 <div class="btn-group">
@@ -408,6 +416,9 @@
                                             <th>لینک</th>
                                             <th>دسته</th>
                                             <th>تاریخ</th>
+                                            <th>دلیل رد</th>
+                                            <th>امتیازها</th>
+                                            <th>گزارش‌ها</th>
                                             <th>وضعیت</th>
                                             <th>عملیات</th>
                                         </tr>
@@ -419,6 +430,9 @@
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.rejection_reason|default:"ثبت نشده است."|truncatechars:50 }}</td>
+                                            <td>{{ website.total_ratings|to_hindi }}</td>
+                                            <td>{{ website.report_count|to_hindi }}</td>
                                             <td><span class="badge bg-danger">رد شده</span></td>
                                             <td>
                                                 <div class="btn-group">
@@ -930,6 +944,11 @@
                 <p id="statusModalMessage">آیا مطمئن هستید؟</p>
                 <input type="hidden" id="currentStatusActionUrl" value="">
                 <input type="hidden" id="currentStatusValue" value="">
+                <div id="rejectionReasonField" class="d-none">
+                    <label for="rejectionReason" class="form-label">دلیل رد</label>
+                    <textarea id="rejectionReason" class="form-control" rows="3"
+                        maxlength="1000" placeholder="دلیل کوتاه بررسی و رد را بنویسید."></textarea>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
@@ -1419,6 +1438,12 @@
 
             document.getElementById('statusModalTitle').textContent = button.getAttribute('data-title');
             document.getElementById('statusModalMessage').textContent = button.getAttribute('data-message');
+            const rejectionReasonField = document.getElementById('rejectionReasonField');
+            const rejectionReason = document.getElementById('rejectionReason');
+            const isRejected = document.getElementById('currentStatusValue').value === 'rejected';
+            rejectionReasonField.classList.toggle('d-none', !isRejected);
+            rejectionReason.required = isRejected;
+            if (!isRejected) rejectionReason.value = '';
         });
 
         confirmStatusBtn.addEventListener('click', function () {
@@ -1431,7 +1456,8 @@
             confirmStatusBtn.textContent = 'در حال پردازش...';
 
             sendAjaxRequest(actionUrl, {
-                'status': statusValue
+                'status': statusValue,
+                'rejection_reason': document.getElementById('rejectionReason').value
             }, function (data) {
                 showAlert('success', data.message);
                 location.reload();

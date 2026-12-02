@@ -66,6 +66,7 @@ class Website(models.Model):
         choices=STATUS_CHOICES,
         default=STATUS_PENDING,
     )
+    rejection_reason = models.TextField(blank=True, default='')
     created_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='submitted_websites'
     )

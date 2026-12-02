@@ -2084,11 +2084,28 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         response = self.client.post(
             reverse('reject_website_ajax', kwargs={'pk': self.website.pk}),
+            {'rejection_reason': 'لینک یا محتوای مناسب نیست.'},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest'
         )
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'rejected')
+        self.assertEqual(self.website.rejection_reason, 'لینک یا محتوای مناسب نیست.')
+
+    def test_reject_website_requires_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': 'rejected', 'rejection_reason': '   '},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['status'], 'error')
+        self.assertEqual(self.website.status, 'pending')
+        self.assertEqual(self.website.rejection_reason, '')
 
     def test_delete_website(self):
         """Test staff deletion moves a website to trash."""
@@ -2110,6 +2127,9 @@ class AjaxWebsiteEndpointTests(TestCase):
     def test_update_status(self):
         """Test updating website status."""
         self.client.login(username='admin', password='pass123')
+        self.website.rejection_reason = 'دلیل قبلی'
+        self.website.status = 'rejected'
+        self.website.save()
 
         response = self.client.post(
             reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
@@ -2119,6 +2139,7 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'approved')
+        self.assertEqual(self.website.rejection_reason, '')
 
     def test_edit_website_ajax(self):
         """Test editing website via AJAX."""

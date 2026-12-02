@@ -623,15 +623,15 @@ def admin_dashboard(request):
     pending_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_PENDING,
         is_deleted=False,
-    )
+    ).annotate(report_count=Count('reports', distinct=True))
     approved_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
-    )
+    ).annotate(report_count=Count('reports', distinct=True))
     rejected_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_REJECTED,
         is_deleted=False,
-    )
+    ).annotate(report_count=Count('reports', distinct=True))
     reports = Report.objects.select_related('website', 'user').filter(is_resolved=False)
     deleted_websites = Website.objects.filter(is_deleted=True).select_related(
         'category',
@@ -692,8 +692,15 @@ def approve_website_ajax(request, pk):
 @staff_ajax_required
 def reject_website_ajax(request, pk):
     website = get_object_or_404(Website, pk=pk, is_deleted=False)
+    rejection_reason = (request.POST.get('rejection_reason') or '').strip()
+    if not rejection_reason:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'دلیل رد وب‌سایت الزامی است.',
+        }, status=400)
     website.status = Website.STATUS_REJECTED
-    website.save()
+    website.rejection_reason = rejection_reason
+    website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
     return JsonResponse({
         'status': 'success',
         'message': f'{website.title} رد شد.',
@@ -736,8 +743,18 @@ def update_website_status_ajax(request, pk):
         Website.STATUS_APPROVED,
         Website.STATUS_REJECTED,
     }:
+        if new_status == Website.STATUS_REJECTED:
+            rejection_reason = (request.POST.get('rejection_reason') or '').strip()
+            if not rejection_reason:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'دلیل رد وب‌سایت الزامی است.',
+                }, status=400)
+            website.rejection_reason = rejection_reason
+        else:
+            website.rejection_reason = ''
         website.status = new_status
-        website.save()
+        website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
         return JsonResponse({
             'status': 'success',
             'message': f"وضعیت {website.title} به {website.get_status_display} تغییر کرد.",

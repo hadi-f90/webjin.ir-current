@@ -110,7 +110,7 @@ Anonymous submit → pending → staff approve from dashboard (modals work) → 
 2. Resolve broken legacy modules, WhiteNoise/CSS duplication, stale URL copies, and confirmed junk.
 3. Align owner-edit lifecycle and permission responses (`pending` reset, 302 vs 403, and edit visibility).
 4. Finish essential dashboard and discovery UX (empty states, filter behavior, pagination, owner details, and rate/review/report flow).
-5. Decide whether to add staff notification email, extra table columns, or a rejected reason before implementing those optional items.
+5. [x] Decide optional dashboard scope: staff notification email remains optional and not enabled; extra table columns and a rejected reason are included.
 6. Run CI smoke checks and verify production-MySQL/dev-SQLite documentation; close Phase 1 only when the success criteria above pass.
 
 ## TopAI.tools benchmark gap — 2026-11-21
