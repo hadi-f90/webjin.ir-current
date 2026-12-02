@@ -5,7 +5,7 @@
 
 <head>
     {% include "_head.html" %}
-    <title>{% block title %}{{ title|default:"وب‌جین: راهنمای وب ایران" }}{% endblock %}</title>
+    <title>{% block title %}{{ seo_title|default:"وب‌جین: راهنمای وب ایران" }}{% endblock %}</title>
     {% include "_ads.html" %}
     {% block head %}{% endblock %}
     {% block extra_css %}{% endblock %}

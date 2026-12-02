@@ -1,7 +1,10 @@
-from django.urls import path
+from django.urls import path, register_converter
 from . import views
 from django.http import JsonResponse
 from .forms import tag_suggestions
+from .converters import PersianSlugConverter
+
+register_converter(PersianSlugConverter, "persian_slug")
 
 urlpatterns = [
     # Home
@@ -17,8 +20,8 @@ urlpatterns = [
     # Website
     path('submit/', views.submit_website, name='submit_website'),
     path('success/', views.success, name='success'),
-    path('website/<slug:slug>/', views.website_detail, name='website_detail'),
-    path('website/<slug:slug>/edit/', views.edit_website, name='edit_website'),
+    path('website/<persian_slug:slug>/', views.website_detail, name='website_detail'),
+    path('website/<persian_slug:slug>/edit/', views.edit_website, name='edit_website'),
 
     # Actions
     path('website/<slug:slug>/rate/', views.rate_website, name='rate_website'),

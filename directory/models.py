@@ -85,7 +85,7 @@ class Website(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.title)
+            base_slug = slugify(self.title, allow_unicode=True)
             slug = base_slug
             # Avoid infinite loop if base_slug is empty
             if not slug:
@@ -95,7 +95,7 @@ class Website(models.Model):
             self.slug = slug
         else:
             # If slug is provided, ensure it's valid and unique
-            base_slug = slugify(self.slug)
+            base_slug = slugify(self.slug, allow_unicode=True)
             if not base_slug:
                 base_slug = f"website-{uuid.uuid4().hex[:8]}"
             if Website.objects.exclude(pk=self.pk).filter(slug=base_slug).exists():

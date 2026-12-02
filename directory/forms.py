@@ -92,7 +92,7 @@ class WebsiteSubmitForm(forms.ModelForm):
     def clean_custom_slug(self):
         slug = self.cleaned_data.get('custom_slug', '').strip()
         if slug:
-            slug = slugify(slug)
+            slug = slugify(slug, allow_unicode=True)
             qs = Website.objects.filter(slug=slug)
             if self.instance and self.instance.pk:
                 qs = qs.exclude(pk=self.instance.pk)
@@ -105,7 +105,7 @@ class WebsiteSubmitForm(forms.ModelForm):
 
         custom_slug = self.cleaned_data.get('custom_slug')
         if custom_slug:
-            website.slug = slugify(custom_slug)
+            website.slug = slugify(custom_slug, allow_unicode=True)
             base_slug = website.slug
             if (
                 Website.objects.exclude(pk=website.pk or 0)

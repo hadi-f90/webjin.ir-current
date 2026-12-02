@@ -19,8 +19,38 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
+from django.contrib.sitemaps.views import sitemap
+from django.http import HttpResponse
+
+from directory.sitemaps import ApprovedWebsiteSitemap
+
+
+def robots_txt(request):
+    content = """User-agent: *
+Allow: /
+
+Disallow: /dashboard/
+Disallow: /admin-dashboard/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /register/
+Disallow: /django-check-seo/
+
+Sitemap: {scheme}://{host}/sitemap.xml
+""".format(
+        scheme=request.scheme,
+        host=request.get_host(),
+    )
+    return HttpResponse(content, content_type="text/plain")
 
 urlpatterns = [
+    path("robots.txt", robots_txt, name="robots_txt"),
+    path(
+        "sitemap.xml",
+        sitemap,
+        {"sitemaps": {"websites": ApprovedWebsiteSitemap}},
+        name="sitemap",
+    ),
     path('admin/', admin.site.urls),
     path("captcha/", include("captcha.urls")),
     re_path(r"^contact(_?(us|me))?/", include("contact.urls"), name="contact_page"),

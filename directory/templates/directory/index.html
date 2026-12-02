@@ -3,6 +3,23 @@
 {% load website_tags %}
 {% block title %}راهنمای وب ایران{% endblock %}
 
+{% block head %}
+<script type="application/ld+json" nonce="{{ request.csp_nonce }}">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "وب‌جین",
+  "url": "{{ request.scheme }}://{{ request.get_host }}/",
+  "inLanguage": "fa",
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": "{{ request.scheme }}://{{ request.get_host }}/?search={search_term_string}",
+    "query-input": "required name=search_term_string"
+  }
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <!-- Big Search Bar -->
 <div class="search-box mb-5">
@@ -96,7 +113,7 @@
         {% endif %}
 
         <!-- Website List -->
-        <h4 class="mb-3">
+        <h1 class="mb-3 fs-4">
             {% if selected_category %}
             <span class="d-inline-flex align-items-center gap-2">
                 <i class="bi {{ selected_category.icon }}"></i>
@@ -111,7 +128,7 @@
             {% else %}
             همه وب‌سایت‌ها
             {% endif %}
-        </h4>
+        </h1>
 
 
         <div class="row">

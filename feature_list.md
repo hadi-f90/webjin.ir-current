@@ -63,7 +63,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 ---
 
 ## Phase 2+ (summary — see roadmap)
-- SEO, sitemap, OG, structured data, check-seo
+- [x] SEO: per-page meta, Open Graph, sitemap, structured data, check-seo
 - Favicon/thumbnail proxy; share buttons; dark mode
 - Product rate limits; approval emails; bulk admin tools
 - Ads placement (Yektanet); About/FAQ/Terms/footer

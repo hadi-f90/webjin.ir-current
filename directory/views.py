@@ -151,6 +151,33 @@ def index(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
+    is_search_page = bool(search)
+    has_unknown_filter = bool(
+        (category_slug and selected_category is None)
+        or (tag_slug and selected_tag is None)
+    )
+    is_noindex = is_search_page or has_unknown_filter or page_obj.number > 1
+    canonical_url = request.build_absolute_uri(request.path)
+
+    if selected_category:
+        seo_title = f"{selected_category.name} - راهنمای وب ایران"
+        seo_description = (
+            selected_category.description.strip()
+            or f"وب‌سایت‌های دسته‌بندی {selected_category.name} در وب‌جین"
+        )
+    elif selected_tag:
+        seo_title = f"{selected_tag.name} - راهنمای وب ایران"
+        seo_description = f"وب‌سایت‌های دارای برچسب {selected_tag.name} در وب‌جین"
+    elif search:
+        seo_title = f"نتیجه جستجو برای {search} - وب‌جین"
+        seo_description = f"نتایج جستجو برای «{search}» در فهرست وب‌سایت‌های ایرانی"
+    else:
+        seo_title = "راهنمای وب ایران"
+        seo_description = (
+            "فهرست وب‌سایت‌های ایرانی و فارسی؛ جستجو، دسته‌بندی و معرفی "
+            "وب‌سایت‌ها بر اساس برچسب"
+        )
+
     context = {
         'page_obj': page_obj,
         'categories': categories,
@@ -160,7 +187,11 @@ def index(request):
         'category_slug': category_slug,
         'selected_category': selected_category,
         'tag_slug': tag_slug,
-        'selected_tag': selected_tag,  # ✅ Now properly contains the Tag object
+        'selected_tag': selected_tag,
+        'seo_title': seo_title,
+        'seo_description': seo_description[:160],
+        'canonical_url': canonical_url,
+        'is_noindex': is_noindex,
     }
     return render(request, 'directory/index.html', context)
 
@@ -256,6 +287,10 @@ def website_detail(request, slug):
         request.user.is_staff
         or (is_owner and website.deleted_by_id == request.user.id)
     )
+    seo_description = (
+        (website.description or '').strip()
+        or f"{website.title} در فهرست وب‌سایت‌های ایرانی وب‌جین"
+    )
 
     context = {
         'website': website,
@@ -270,6 +305,12 @@ def website_detail(request, slug):
         'is_owner': is_owner,
         'can_edit_website': can_edit_website and not website.is_deleted,
         'can_restore_website': can_restore_website,
+        'seo_title': f"{website.title} - راهنمای وب ایران",
+        'seo_description': seo_description[:160],
+        'canonical_url': request.build_absolute_uri(
+            reverse('website_detail', kwargs={'slug': website.slug})
+        ),
+        'is_noindex': website.is_deleted or website.status != Website.STATUS_APPROVED,
     }
     return render(request, 'directory/detail.html', context)
 
@@ -422,7 +463,12 @@ def submit_website(request):
     return render(
         request,
         'directory/submit.html',
-        {'form': form, 'categories': categories},
+        {
+            'form': form,
+            'categories': categories,
+            'is_noindex': True,
+            'seo_title': 'ثبت وب‌سایت',
+        },
     )
 
 
@@ -474,11 +520,17 @@ def edit_website(request, slug):
             'website': website,
             'current_tags': current_tags,
             'current_tag_names': [tag.name for tag in website.tags.all()],
+            'is_noindex': True,
+            'seo_title': f'ویرایش {website.title}',
         },
     )
 
 def success(request):
-    return render(request, 'directory/success.html')
+    return render(
+        request,
+        'directory/success.html',
+        {'is_noindex': True, 'seo_title': 'ثبت درخواست وب‌سایت'},
+    )
 
 # ==================== Auth ====================
 def register(request):
@@ -510,7 +562,11 @@ def register(request):
             )
     else:
         form = UserCreationForm()
-    return render(request, 'directory/register.html', {'form': form})
+    return render(
+        request,
+        'directory/register.html',
+        {'form': form, 'is_noindex': True, 'seo_title': 'ثبت‌نام'},
+    )
 
 def user_login(request):
     if request.method == 'POST':
@@ -544,7 +600,11 @@ def user_login(request):
             )
     else:
         form = AuthenticationForm()
-    return render(request, 'directory/login.html', {'form': form})
+    return render(
+        request,
+        'directory/login.html',
+        {'form': form, 'is_noindex': True, 'seo_title': 'ورود'},
+    )
 
 @require_POST
 def user_logout(request):
@@ -568,6 +628,8 @@ def user_dashboard(request):
         'deleted_websites': deleted_websites,
         'my_ratings': my_ratings,
         'my_reviews': my_reviews,
+        'is_noindex': True,
+        'seo_title': 'پنل کاربری',
     }
     return render(request, 'directory/user_dashboard.html', context)
 
@@ -673,6 +735,8 @@ def admin_dashboard(request):
         'report_count': reports.count(),
         'users': users,
         'recent_reviews': recent_reviews,
+        'is_noindex': True,
+        'seo_title': 'پنل مدیریت',
     }
     return render(request, 'directory/admin_dashboard.html', context)
 

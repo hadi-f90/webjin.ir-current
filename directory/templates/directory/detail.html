@@ -2,6 +2,35 @@
 {% load farsi_tags %}
 {% block title %}{{ website.title }} - راهنمای وب ایران{% endblock %}
 
+{% block head %}
+<meta property="og:type" content="article" />
+<script type="application/ld+json" nonce="{{ request.csp_nonce }}">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "{{ website.title|escapejs }}",
+  "description": "{{ seo_description|escapejs }}",
+  "url": "{{ canonical_url|escapejs }}",
+  "isPartOf": {"@type": "WebSite", "name": "وب‌جین", "url": "{{ request.scheme }}://{{ request.get_host }}/"}
+}
+</script>
+<script type="application/ld+json" nonce="{{ request.csp_nonce }}">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "خانه", "item": "{{ request.scheme }}://{{ request.get_host }}/"},
+    {% if website.category %}
+    {"@type": "ListItem", "position": 2, "name": "{{ website.category.name|escapejs }}", "item": "{{ request.scheme }}://{{ request.get_host }}/?category={{ website.category.slug|escapejs }}"},
+    {"@type": "ListItem", "position": 3, "name": "{{ website.title|escapejs }}", "item": "{{ canonical_url|escapejs }}"}
+    {% else %}
+    {"@type": "ListItem", "position": 2, "name": "{{ website.title|escapejs }}", "item": "{{ canonical_url|escapejs }}"}
+    {% endif %}
+  ]
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <!-- Edit Button (moved inside content block) -->
 
@@ -13,7 +42,7 @@
                 <li class="breadcrumb-item"><a href="{% url 'index' %}">خانه</a></li>
                 {% if website.category %}
                 <li class="breadcrumb-item"><a
-                        href="?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
+                        href="{% url 'index' %}?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
                 {% endif %}
                 <li class="breadcrumb-item active">{{ website.title }}</li>
             </ol>
@@ -44,7 +73,7 @@
                             <!-- Website Icon -->
                             {% load website_tags %}
                             {{ website|website_icon:64 }}
-                            <h2 class="mb-0">{{ website.title }}</h2>
+                            <h1 class="mb-0 fs-2">{{ website.title }}</h1>
                         </div>
                     </div>
                     <div class="col-md-2">

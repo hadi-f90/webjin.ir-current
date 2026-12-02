@@ -22,6 +22,103 @@ from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, R
 from taggit.models import Tag
 
 
+class SeoMetadataTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(
+            name="ابزارها",
+            slug="tools",
+        )
+        self.website = Website.objects.create(
+            title="وب‌سایت آزمایشی",
+            url="https://example.com",
+            description="توضیح آزمایشی برای صفحه وب‌سایت.",
+            category=self.category,
+            status=Website.STATUS_APPROVED,
+        )
+
+    def test_approved_detail_has_canonical_open_graph_and_json_ld(self):
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertContains(response, 'name="robots" content="index, follow"')
+        self.assertContains(response, 'rel="canonical"')
+        self.assertContains(response, 'property="og:type" content="article"')
+        self.assertContains(response, 'application/ld+json')
+        self.assertContains(response, '"@type": "WebPage"')
+        self.assertContains(response, '"@type": "BreadcrumbList"')
+        self.assertContains(response, '<h1 class="mb-0 fs-2">')
+
+    def test_search_and_unknown_filter_pages_are_noindex(self):
+        search_response = self.client.get(reverse("index"), {"search": "آزمایشی"})
+        unknown_category_response = self.client.get(
+            reverse("index"),
+            {"category": "missing-category"},
+        )
+
+        self.assertContains(
+            search_response,
+            'name="robots" content="noindex, follow"',
+        )
+        self.assertContains(
+            unknown_category_response,
+            'name="robots" content="noindex, follow"',
+        )
+
+    def test_pending_detail_is_not_indexable(self):
+        pending = Website.objects.create(
+            title="در انتظار",
+            url="https://pending.example.com",
+            status=Website.STATUS_PENDING,
+        )
+
+        response = self.client.get(pending.get_absolute_url())
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_sitemap_contains_only_approved_visible_websites(self):
+        pending = Website.objects.create(
+            title="منتظر",
+            url="https://pending.example.com",
+            status=Website.STATUS_PENDING,
+        )
+        trashed = Website.objects.create(
+            title="حذف‌شده",
+            url="https://trashed.example.com",
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+        )
+
+        response = self.client.get(reverse("sitemap"))
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.website.get_absolute_url())
+        self.assertNotIn(pending.get_absolute_url(), content)
+        self.assertNotIn(trashed.get_absolute_url(), content)
+
+    def test_robots_disallows_private_paths(self):
+        response = self.client.get(reverse("robots_txt"))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn("Disallow: /dashboard/", content)
+        self.assertIn("Disallow: /admin-dashboard/", content)
+        self.assertIn("Disallow: /admin/", content)
+        self.assertIn("Disallow: /login/", content)
+        self.assertIn("Disallow: /register/", content)
+        self.assertIn("/sitemap.xml", content)
+
+    def test_persian_title_produces_persian_slug(self):
+        website = Website.objects.create(
+            title="فروشگاه ایرانی",
+            url="https://shop.example.com",
+            status=Website.STATUS_APPROVED,
+        )
+
+        self.assertIn("فروشگاه", website.slug)
+
+
 class SecuritySettingsTests(TestCase):
     """Tests to ensure security settings are correctly configured."""
 

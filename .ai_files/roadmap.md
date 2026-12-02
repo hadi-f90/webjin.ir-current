@@ -199,8 +199,8 @@ product, security, and Persian-RTL requirements before implementation.
 
 ## Phase 2 — Polish & trust
 
-- [ ] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
-- [ ] django-check-seo integration for staff previews
+- [x] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
+- [x] django-check-seo integration for staff previews
 - [ ] Image/favicon cache or proxy (avoid broken external favicon.ico on cards)
 - [ ] Favicon / thumbnail / optional screenshot on cards
 - [ ] Share buttons (copy link + social)
