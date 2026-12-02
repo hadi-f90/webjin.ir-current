@@ -230,9 +230,9 @@
                                         class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
                                         <div>
                                             <strong>{{ user.username }}</strong>
-                                            <br><small class="text-muted">{{ user.date_joined|date:"Y/m/d" }}</small>
+                                            <br><small class="text-muted">{{ user.date_joined|to_jalali|to_hindi }}</small>
                                         </div>
-                                        <span class="badge bg-secondary">{{ user.website_count }} سایت</span>
+                                        <span class="badge bg-secondary">{{ user.website_count|to_hindi }} سایت</span>
                                     </div>
                                     {% empty %}
                                     <p class="text-muted">کاربری ثبت نشده است.</p>
@@ -312,7 +312,7 @@
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_by.username|default:website.owner_name }}</td>
-                                            <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>{{ website.total_ratings|to_hindi }}</td>
                                             <td>{{ website.report_count|to_hindi }}</td>
                                             <td>
@@ -367,7 +367,7 @@
                                             <td><strong>{{ website.title }}</strong></td>
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
-                                            <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>{{ website.total_ratings|to_hindi }}</td>
                                             <td>{{ website.report_count|to_hindi }}</td>
                                             <td><span class="badge bg-success">تأیید</span></td>
@@ -434,7 +434,7 @@
                                             <td><strong>{{ website.title }}</strong></td>
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
-                                            <td>{{ website.created_at|date:"Y/m/d" }}</td>
+                                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>{{ website.rejection_reason|default:"ثبت نشده است."|truncatechars:50 }}</td>
                                             <td>{{ website.total_ratings|to_hindi }}</td>
                                             <td>{{ website.report_count|to_hindi }}</td>
@@ -503,7 +503,7 @@
                                     <td>{{ report.user.username }}</td>
                                     <td><span class="badge bg-secondary">{{ report.get_report_type_display }}</span>
                                     </td>
-                                    <td>{{ report.created_at|date:"Y/m/d" }}</td>
+                                    <td>{{ report.created_at|to_jalali|to_hindi }}</td>
                                     <td>
                                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
                                             data-bs-target="#confirmStatusModal"
@@ -540,8 +540,8 @@
                                 <tr>
                                     <td><strong>{{ user.username }}</strong></td>
                                     <td>{{ user.email }}</td>
-                                    <td>{{ user.date_joined|date:"Y/m/d" }}</td>
-                                    <td>{{ user.website_count }}</td>
+                                    <td>{{ user.date_joined|to_jalali|to_hindi }}</td>
+                                    <td>{{ user.website_count|to_hindi }}</td>
                                     <td>{{ user.review_count }}</td>
                                 </tr>
                                 {% endfor %}
@@ -570,7 +570,7 @@
                                     <td><a href="{{ review.website.get_absolute_url }}">{{ review.website.title }}</a>
                                     </td>
                                     <td class="text-truncate" style="max-width: 200px;">{{ review.content }}</td>
-                                    <td>{{ review.created_at|date:"Y/m/d" }}</td>
+                                    <td>{{ review.created_at|to_jalali|to_hindi }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -601,7 +601,7 @@
                                 <tr>
                                     <td><i class="{{ cat.icon }}" style="font-size: 1.5rem;"></i></td>
                                     <td><strong>{{ cat.name }}</strong></td>
-                                    <td><span class="badge bg-info">{{ cat.website_count|default:0 }}</span></td>
+                                    <td><span class="badge bg-info">{{ cat.website_count|default:0|to_hindi }}</span></td>
                                     <td>
                                         <div class="btn-group">
                                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
@@ -611,7 +611,7 @@
                                             <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
                                                 data-bs-target="#confirmDeleteCategoryModal"
                                                 data-action="{% url 'delete_category_ajax' cat.pk %}" data-name="{{ cat.name }}"
-                                                data-count="{{ cat.website_count|default:0 }}">حذف</button>
+                                                data-count="{{ cat.website_count|default:0|to_hindi }}">حذف</button>
                                         </div>
                                     </td>
                                 </tr>
@@ -642,7 +642,7 @@
                                 {% for tag in tags %}
                                 <tr>
                                     <td><strong>{{ tag.name }}</strong></td>
-                                    <td><span class="badge bg-info">{{ tag.website_count|default:0 }}</span></td>
+                                    <td><span class="badge bg-info">{{ tag.website_count|default:0|to_hindi }}</span></td>
                                     <td>
                                         <div class="btn-group">
                                             <!-- Edit Button with correct data attributes -->
@@ -693,7 +693,7 @@
                                         {{ website.deleted_by.get_full_name|default:website.deleted_by.username }}
                                         {% else %}—{% endif %}
                                     </td>
-                                    <td>{{ website.deleted_at|date:"Y/m/d"|to_jalali|to_hindi }}</td>
+                                    <td>{{ website.deleted_at|to_jalali|to_hindi }}</td>
                                     <td>
                                         <button type="button" class="btn btn-sm btn-success restore-website-btn"
                                             data-action="{% url 'restore_website_ajax' website.pk %}">

@@ -64,6 +64,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 
 ## Phase 2+ (summary — see roadmap)
 - [x] SEO: per-page meta, Open Graph, sitemap, structured data, check-seo
+- [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - Favicon/thumbnail proxy; share buttons; dark mode
 - Product rate limits; approval emails; bulk admin tools
 - Ads placement (Yektanet); About/FAQ/Terms/footer

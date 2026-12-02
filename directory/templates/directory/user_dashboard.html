@@ -38,7 +38,7 @@
                                 <span class="badge bg-danger">رد شده</span>
                                 {% endif %}
                             </td>
-                            <td>{{ website.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</td>
+                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                             <td>
                                 <form method="post" action="{% url 'delete_my_website' website.pk %}">
                                     {% csrf_token %}
@@ -119,7 +119,7 @@
                     <strong>{{ review.website.title }}</strong>
                     <p class="mb-1">{{ review.content }}</p>
                     <small class="text-muted">
-                        {{ review.created_at|date:"Y/m/d" }}
+                        {{ review.created_at|to_jalali|to_hindi }}
                         <form method="post" action="{% url 'delete_my_review' review.pk %}" class="d-inline">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-link btn-sm text-danger p-0">حذف</button>

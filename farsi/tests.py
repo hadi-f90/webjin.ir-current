@@ -2,6 +2,7 @@
 
 from django.test import TestCase
 from datetime import datetime, date, timedelta
+from django.utils import timezone
 from farsi.templatetags.farsi_tags import (
     to_hindi,
     to_hindi_with_comma,
@@ -17,6 +18,7 @@ from farsi.templatetags.farsi_tags import (
     persian_currency,
     persian_phone,
     persian_weekday,
+    persian_ordinal,
 )
 
 
@@ -51,10 +53,13 @@ class ToHindiFilterTestCase(TestCase):
 
     def test_with_comma(self):
         """تست اعداد با جداکننده هزارگان"""
-        self.assertEqual(to_hindi_with_comma(1000), '۱,۰۰۰')
-        self.assertEqual(to_hindi_with_comma(1000000), '۱,۰۰۰,۰۰۰')
-        self.assertEqual(to_hindi_with_comma(1234567), '۱,۲۳۴,۵۶۷')
-        self.assertEqual(to_hindi_with_comma(1000.50), '۱,۰۰۰.۵۰')
+        self.assertEqual(to_hindi_with_comma(1000), '۱٬۰۰۰')
+        self.assertEqual(to_hindi_with_comma(1000000), '۱٬۰۰۰٬۰۰۰')
+        self.assertEqual(to_hindi_with_comma(1234567), '۱٬۲۳۴٬۵۶۷')
+        self.assertEqual(to_hindi_with_comma(1000.50), '۱٬۰۰۰٫۵۰')
+
+    def test_arabic_indic_digits_to_hindi(self):
+        self.assertEqual(to_hindi('١٢٣٤٥'), '۱۲۳۴۵')
 
 
 class ToJalaliFilterTestCase(TestCase):
@@ -75,6 +80,10 @@ class ToJalaliFilterTestCase(TestCase):
         """تست فرمت کوتاه"""
         result = to_jalali_short(date(2024, 1, 15))
         self.assertEqual(result, '10/25')
+
+    def test_to_jalali_optional_format(self):
+        result = to_jalali(date(2024, 1, 15), '%d %m %Y')
+        self.assertEqual(result, '25 10 1402')
 
     def test_to_jalali_none(self):
         """تست مقادیر خالی"""
@@ -99,6 +108,11 @@ class ToJalaliFilterTestCase(TestCase):
         # 3 روز پیش
         three_days_ago = now - timedelta(days=3)
         self.assertEqual(to_jalali_relative(three_days_ago), '۳ روز پیش')
+
+    def test_to_jalali_relative_accepts_timezone_aware_datetime(self):
+        now = timezone.now()
+        two_hours_ago = now - timedelta(hours=2)
+        self.assertEqual(to_jalali_relative(two_hours_ago), '۲ ساعت پیش')
 
 
 class PersianizeFilterTestCase(TestCase):
@@ -210,13 +224,20 @@ class PersianListTestCase(TestCase):
         self.assertEqual(result, 'اول، دوم یا سوم')
 
 
+class PersianOrdinalTestCase(TestCase):
+    def test_common_ordinals(self):
+        self.assertEqual(persian_ordinal(30), 'سی‌ام')
+        self.assertEqual(persian_ordinal(21), 'بیست و یکم')
+        self.assertEqual(persian_ordinal(100), 'صدم')
+
+
 class PersianCurrencyTestCase(TestCase):
     """تست فرمت پول فارسی"""
 
     def test_currency(self):
         """تست فرمت پول"""
-        self.assertEqual(persian_currency(1000), '۱,۰۰۰ تومان')
-        self.assertEqual(persian_currency(50000), '۵۰,۰۰۰ تومان')
+        self.assertEqual(persian_currency(1000), '۱٬۰۰۰ تومان')
+        self.assertEqual(persian_currency(50000), '۵۰٬۰۰۰ تومان')
 
     def test_custom_currency(self):
         """تست واحد پول سفارشی"""

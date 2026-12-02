@@ -6,8 +6,9 @@
 from django import template
 from django.utils.safestring import mark_safe
 import jdatetime
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 import re
+from django.utils import timezone
 
 register = template.Library()
 
@@ -17,7 +18,7 @@ register = template.Library()
 # =============================================================================
 
 @register.filter
-def to_jalali(date_obj):
+def to_jalali(date_obj, fmt='%Y/%m/%d'):
     """
     تبدیل تاریخ میلادی به جلالی
 
@@ -37,10 +38,10 @@ def to_jalali(date_obj):
     try:
         if isinstance(date_obj, datetime):
             jalali = jdatetime.datetime.fromgregorian(datetime=date_obj)
-            return jalali.strftime('%Y/%m/%d')
+            return jalali.strftime(fmt)
         elif isinstance(date_obj, date):
             jalali = jdatetime.date.fromgregorian(date=date_obj)
-            return jalali.strftime('%Y/%m/%d')
+            return jalali.strftime(fmt)
         else:
             return ''
     except (ValueError, TypeError, AttributeError):
@@ -132,11 +133,14 @@ def to_jalali_relative(date_obj):
         if isinstance(date_obj, date) and not isinstance(date_obj, datetime):
             date_obj = datetime.combine(date_obj, datetime.min.time())
 
-        # زمان فعلی
-        now = datetime.now()
+        now = timezone.now()
+        target = date_obj
+        if timezone.is_naive(target):
+            target = timezone.make_aware(target, timezone.get_current_timezone())
+        if timezone.is_naive(now):
+            now = timezone.make_aware(now, timezone.get_current_timezone())
 
-        # تفاوت زمانی
-        diff = now - date_obj
+        diff = now - target
 
         seconds = diff.total_seconds()
 
@@ -213,13 +217,17 @@ def to_hindi(number):
 
     persian_nums = '۰۱۲۳۴۵۶۷۸۹'
     eng_nums = '0123456789'
+    arabic_nums = '٠١٢٣٤٥٦٧٨٩'
 
     try:
         # تبدیل به رشته
         num_str = str(number)
 
         # جایگزینی اعداد
-        trans_table = str.maketrans(eng_nums, persian_nums)
+        trans_table = str.maketrans(
+            eng_nums + arabic_nums,
+            persian_nums + persian_nums,
+        )
         return num_str.translate(trans_table)
     except (ValueError, TypeError):
         return ''
@@ -258,7 +266,8 @@ def to_hindi_with_comma(number):
         else:
             formatted = f"{number:,}"
 
-        # تبدیل به اعداد هندی
+        # جداکننده هزارگان ٬ و ممیز ٫ در متن فارسی
+        formatted = formatted.replace(',', '٬').replace('.', '٫')
         return to_hindi(formatted)
     except (ValueError, TypeError):
         return to_hindi(str(number))
@@ -476,13 +485,56 @@ def persian_ordinal(number):
         8: 'هشتم',
         9: 'نهم',
         10: 'دهم',
+        11: 'یازدهم',
+        12: 'دوازدهم',
+        13: 'سیزدهم',
+        14: 'چهاردهم',
+        15: 'پانزدهم',
+        16: 'شانزدهم',
+        17: 'هفدهم',
+        18: 'هجدهم',
+        19: 'نوزدهم',
+        20: 'بیستم',
+        30: 'سی‌ام',
+        40: 'چهلم',
+        50: 'پنجاهم',
+        60: 'شصتم',
+        70: 'هفتادم',
+        80: 'هشتادم',
+        90: 'نودم',
+        100: 'صدم',
+        1000: 'هزارم',
     }
 
     if number in ordinals:
         return ordinals[number]
 
-    # اعداد بزرگ‌تر
-    return persian_number_word(number)+'م'
+    if number < 100:
+        result = persian_number_word(number)
+        suffixes = {
+            'یک': 'یکم',
+            'دو': 'دوم',
+            'سه': 'سوم',
+            'چهار': 'چهارم',
+            'پنج': 'پنجم',
+            'شش': 'ششم',
+            'هفت': 'هفتم',
+            'هشت': 'هشتم',
+            'نه': 'نهم',
+        }
+        for word, ordinal in suffixes.items():
+            if result.endswith(word):
+                return result[:-len(word)] + ordinal
+        if result.endswith('سی'):
+            return result[:-2] + 'سی‌ام'
+        return f"{result}م"
+
+    result = persian_number_word(number)
+    if not result:
+        return ''
+    if result.endswith('سه'):
+        return result[:-1] + 'سم'
+    return f"{result}م"
 
 
 @register.simple_tag

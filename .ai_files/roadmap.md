@@ -45,7 +45,7 @@ See `AGENTS.md` for agent onboarding.
 | P1 | CSRF consistency on staff AJAX | 1 dashboard | Open |
 | P2 | Multiple submit templates → one public path | 1 submit | **Done** |
 | P2 | `custom.css` vs `custome.css` | 1 hygiene | Open |
-| P2 | `to_jalali` optional `fmt` argument | 2 / farsi polish | Open |
+| P2 | `to_jalali` optional `fmt` argument | 2 / farsi polish | **Done** |
 | P3 | Rename branch `Developement` → `development` | 1 hygiene | Optional |
 | Keep | `main` ≡ development tip after merges | continuous | Ongoing |
 
@@ -212,7 +212,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Dark mode toggle
 - [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
-- [ ] `to_jalali` optional format argument (farsi API polish)
+- [x] `to_jalali` optional format argument (farsi API polish)
 - [ ] Prefill the contact form's name field for logged-in users
 - [ ] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [ ] Save and list favorite websites for logged-in users

@@ -229,7 +229,7 @@
                 <div class="alert alert-info">
                     <strong>دیدگاه شما:</strong>
                     <p>{{ user_review.content }}</p>
-                    <small class="text-muted">{{ user_review.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</small>
+                    <small class="text-muted">{{ user_review.created_at|to_jalali|to_hindi }}</small>
                 </div>
                 {% else %}
                 <form method="post" action="{% url 'review_website' website.slug %}">
@@ -246,7 +246,7 @@
                 {% for review in reviews %}
                 <div class="border-bottom pb-3 mb-3">
                     <strong>{{ review.user.username }}</strong>
-                    <small class="text-muted">{{ review.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</small>
+                    <small class="text-muted">{{ review.created_at|to_jalali|to_hindi }}</small>
                     <p class="mb-0">{{ review.content }}</p>
                 </div>
                 {% empty %}
