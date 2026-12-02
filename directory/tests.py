@@ -1,9 +1,12 @@
 import os
 import re
 import json
+import subprocess
+import sys
+from datetime import timedelta
 from decimal import Decimal
-from django.test import override_settings
-from django.test import TestCase, Client, override_settings
+from django.contrib import admin
+from django.test import TestCase, Client, RequestFactory, override_settings
 from django.contrib.auth.models import User, Permission
 from django.contrib.messages import get_messages
 from django.urls import reverse
@@ -12,6 +15,7 @@ from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from unittest.mock import patch, MagicMock
 from .models import Website, Category, Rating, Review, Report
 from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
@@ -36,9 +40,36 @@ class SecuritySettingsTests(TestCase):
         self.assertGreater(len(settings.SECRET_KEY), 20)  # env key must exist; prod uses long key
 
     def test_debug_is_false_in_production(self):
-        """Ensure DEBUG is False when running in production-like environment."""
-        # This test assumes you use environment variables.
-        self.assertFalse(settings.DEBUG, "DEBUG should be False in production.")
+        """Production settings disable DEBUG and select the MySQL backend."""
+        env = os.environ.copy()
+        env.update({
+            'DJANGO_SECRET_KEY': 'production-settings-test-key',
+            'DEBUG': 'False',
+            'DJANGO_ALLOWED_HOSTS': 'example.com',
+            'MYSQL_DATABASE': 'test_database',
+            'MYSQL_USER': 'test_user',
+            'MYSQL_PASSWORD': 'test_password',
+            'MYSQL_HOST': '127.0.0.1',
+        })
+        result = subprocess.run(
+            [
+                sys.executable,
+                '-c',
+                "import config.settings as settings; "
+                "print(settings.DEBUG); "
+                "print(settings.DATABASES['default']['ENGINE'])",
+            ],
+            cwd=settings.BASE_DIR,
+            env=env,
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+
+        self.assertEqual(
+            result.stdout.strip().splitlines(),
+            ['False', 'django.db.backends.mysql'],
+        )
 
     @override_settings(
         DEBUG=False,
@@ -886,6 +917,33 @@ class IndexViewTests(TestCase):
         response = self.client.get(reverse('index') + '?search=python')
         self.assertContains(response, 'Python Tutorial')
 
+    def test_index_combines_category_tag_and_search_filters(self):
+        matching_website = Website.objects.create(
+            title='Combined Discovery Match',
+            url='https://combined-match.example',
+            status=Website.STATUS_APPROVED,
+            category=self.category,
+        )
+        matching_website.tags.add('combined-filter')
+        Website.objects.create(
+            title='Combined Discovery Excluded',
+            url='https://combined-excluded.example',
+            status=Website.STATUS_APPROVED,
+            category=self.category,
+        )
+
+        response = self.client.get(
+            reverse('index'),
+            {
+                'category': self.category.slug,
+                'tag': 'combined-filter',
+                'search': 'Combined Discovery',
+            },
+        )
+
+        self.assertContains(response, 'Combined Discovery Match')
+        self.assertNotContains(response, 'Combined Discovery Excluded')
+
     def test_index_pagination(self):
         """Test pagination works."""
         for i in range(15):
@@ -898,6 +956,94 @@ class IndexViewTests(TestCase):
         response = self.client.get(reverse('index'))
         self.assertEqual(response.status_code, 200)
         self.assertIn('page_obj', response.context)
+
+    def test_featured_websites_blend_recent_random_and_highest_rated(self):
+        created_at = timezone.now()
+        websites = [
+            Website.objects.create(
+                title=f'Featured Site {index}',
+                slug=f'featured-site-{index}',
+                url=f'https://featured{index}.example',
+                status=Website.STATUS_APPROVED,
+            )
+            for index in range(26)
+        ]
+        for index, website in enumerate(websites):
+            Website.objects.filter(pk=website.pk).update(
+                created_at=created_at - timedelta(days=index),
+            )
+        Website.objects.filter(pk=websites[-1].pk).update(
+            average_rating=Decimal('5.00'),
+            total_ratings=20,
+        )
+        Website.objects.filter(pk=websites[-2].pk).update(
+            average_rating=Decimal('4.90'),
+            total_ratings=100,
+        )
+
+        with patch('directory.views.random.shuffle', side_effect=lambda items: items.reverse()):
+            response = self.client.get(reverse('index'))
+
+        featured = response.context['featured_websites']
+        featured_ids = [website.pk for website in featured]
+        self.assertEqual(len(featured), 6)
+        self.assertEqual(len(featured_ids), len(set(featured_ids)))
+        self.assertEqual(
+            featured,
+            [websites[23], websites[22], websites[0], websites[1], websites[-1], websites[-2]],
+        )
+
+    def test_featured_websites_are_hidden_when_any_filter_is_active(self):
+        for filters in (
+            {'search': 'missing'},
+            {'category': self.category.slug},
+            {'tag': 'missing'},
+        ):
+            with self.subTest(filters=filters):
+                response = self.client.get(reverse('index'), filters)
+                self.assertNotContains(response, 'وب‌سایت‌های پیشنهادی')
+
+    def test_empty_filter_states_link_back_to_all_websites(self):
+        empty_filters = (
+            ({'search': 'no-match'}, 'برای این جستجو وب‌سایتی پیدا نشد.'),
+            ({'category': self.category.slug}, 'در این دسته‌بندی وب‌سایتی برای نمایش وجود ندارد.'),
+            ({'tag': 'missing'}, 'برای این برچسب وب‌سایتی پیدا نشد.'),
+        )
+        for filters, empty_message in empty_filters:
+            with self.subTest(filters=filters):
+                response = self.client.get(reverse('index'), filters)
+
+                self.assertContains(response, empty_message)
+                self.assertContains(response, 'نمایش همه وب‌سایت‌ها')
+                self.assertContains(response, reverse('index'))
+
+    def test_elided_pagination_preserves_active_filters(self):
+        Website.objects.bulk_create([
+            Website(
+                title=f'Pagination Site {index}',
+                slug=f'pagination-site-{index}',
+                url=f'https://pagination{index}.example',
+                status=Website.STATUS_APPROVED,
+                category=self.category,
+            )
+            for index in range(301)
+        ])
+
+        response = self.client.get(
+            reverse('index'),
+            {'search': 'Pagination Site', 'category': self.category.slug, 'page': 13},
+        )
+
+        self.assertEqual(response.context['page_obj'].paginator.num_pages, 26)
+        self.assertContains(response, '…')
+        self.assertContains(response, 'aria-current="page"')
+        self.assertContains(response, 'رفتن به صفحه نخست')
+        self.assertContains(response, 'رفتن به صفحه قبلی')
+        self.assertContains(response, 'رفتن به صفحه بعدی')
+        self.assertContains(response, 'رفتن به صفحه آخر')
+        self.assertContains(response, 'page=12')
+        self.assertContains(response, 'search=Pagination')
+        self.assertContains(response, 'category=tech')
 
 
 class WebsiteDetailViewTests(TestCase):
@@ -956,6 +1102,48 @@ class WebsiteDetailViewTests(TestCase):
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         self.assertContains(response, 'Related Site')
 
+    def test_detail_prefers_shared_tag_related_websites(self):
+        category = Category.objects.create(name='Related', slug='related')
+        self.website.category = category
+        self.website.save()
+        shared_tag = Tag.objects.create(name='Shared', slug='shared')
+        self.website.tags.add(shared_tag)
+        shared_website = Website.objects.create(
+            title='Shared Tag Site',
+            url='https://shared.example',
+            status=Website.STATUS_APPROVED,
+        )
+        shared_website.tags.add(shared_tag)
+        Website.objects.create(
+            title='Same Category Site',
+            url='https://category.example',
+            status=Website.STATUS_APPROVED,
+            category=category,
+        )
+
+        response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
+
+        self.assertEqual(response.context['related_websites'][0], shared_website)
+
+    def test_detail_handles_missing_owner_contact_values(self):
+        self.website.owner_name = ''
+        self.website.owner_email = ''
+        self.website.save()
+
+        response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
+
+        self.assertContains(response, 'اطلاعات تماس ثبت نشده است.')
+        self.assertNotContains(response, 'mailto:')
+
+    def test_detail_honors_hidden_owner_contact_values(self):
+        self.website.hide_owner_info = True
+        self.website.save()
+
+        response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
+
+        self.assertContains(response, 'اطلاعات صاحب وب‌سایت پنهان شده است.')
+        self.assertNotContains(response, 'owner@test.com')
+
 
 class SubmitWebsiteViewTests(TestCase):
     """Tests for website submission views.
@@ -969,6 +1157,15 @@ class SubmitWebsiteViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="id_owner_name"')
         self.assertContains(response, 'id="id_owner_email"')
+
+    def test_submit_form_includes_available_categories(self):
+        category = Category.objects.create(name='Available Category', slug='available-category')
+
+        response = self.client.get(reverse('submit_website'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(category, response.context['form'].fields['category'].queryset)
+        self.assertContains(response, 'Available Category')
 
     def test_submit_view_hides_owner_fields_for_authenticated_user(self):
         user = User.objects.create_user(
@@ -1051,7 +1248,27 @@ class SubmitWebsiteViewTests(TestCase):
         self.assertEqual(website.owner_email, 'test@test.com')
 
 
-class EditWebsiteViewTests(TestCase):
+class CspNonceAssertionsMixin:
+    def assert_csp_nonce_matches_header(self, response):
+        content = response.content.decode()
+        policy = response['Content-Security-Policy']
+        inline_scripts = [
+            tag
+            for tag in re.findall(r'<script\b[^>]*>', content, flags=re.IGNORECASE)
+            if not re.search(r'\bsrc\s*=', tag, flags=re.IGNORECASE)
+            and 'application/json' not in tag.lower()
+        ]
+
+        self.assertGreaterEqual(len(inline_scripts), 1)
+        for tag in inline_scripts:
+            nonce_match = re.search(r'\bnonce="([^"]+)"', tag, flags=re.IGNORECASE)
+            if nonce_match is None:
+                self.fail(f'Inline script is missing a CSP nonce: {tag}')
+            nonce = nonce_match.group(1)
+            self.assertIn(f"'nonce-{nonce}'", policy)
+
+
+class EditWebsiteViewTests(CspNonceAssertionsMixin, TestCase):
     """Tests for edit website view."""
 
     def setUp(self):
@@ -1105,6 +1322,94 @@ class EditWebsiteViewTests(TestCase):
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.title, 'Updated Title')
+        self.assertEqual(self.website.status, Website.STATUS_PENDING)
+
+    def test_noop_owner_edit_of_approved_website_returns_to_pending(self):
+        self.client.login(username='testuser', password='pass123')
+
+        response = self.client.post(
+            reverse('edit_website', kwargs={'slug': self.website.slug}),
+            {
+                'title': self.website.title,
+                'url': self.website.url,
+                'description': self.website.description or '',
+                'owner_name': self.website.owner_name or '',
+                'owner_email': self.website.owner_email or '',
+                'hide_owner_info': '',
+                'tags_input': '',
+            },
+            follow=True,
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.status, Website.STATUS_PENDING)
+        self.assertContains(response, 'برای بررسی دوباره در انتظار تأیید قرار گرفت')
+
+    def test_edit_page_escapes_tag_data_and_uses_csp_nonce(self):
+        malicious_name = '\"><img src=x onerror=alert(1)>'
+        tag = Tag.objects.create(name=malicious_name, slug='unsafe-tag')
+        self.website.tags.add(tag)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('edit_website', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertContains(response, '&lt;img', html=False)
+        self.assertNotContains(response, '<img src=x onerror=alert(1)>', html=False)
+        self.assertNotContains(response, 'onclick="removeTag', html=False)
+        self.assert_csp_nonce_matches_header(response)
+
+
+class CspNonceTests(CspNonceAssertionsMixin, TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            'cspadmin',
+            'cspadmin@test.com',
+            'pass123',
+            is_staff=True,
+        )
+        self.owner = User.objects.create_user('cspowner', 'cspowner@test.com', 'pass123')
+        self.website = Website.objects.create(
+            title='CSP Website',
+            url='https://csp.example',
+            status=Website.STATUS_APPROVED,
+            created_by=self.owner,
+        )
+
+    def test_submit_page_csp_nonce_matches_header(self):
+        self.assert_csp_nonce_matches_header(self.client.get(reverse('submit_website')))
+
+    def test_staff_dashboard_csp_nonce_matches_header(self):
+        self.client.force_login(self.admin)
+
+        self.assert_csp_nonce_matches_header(self.client.get(reverse('admin_dashboard')))
+
+    def test_owner_edit_page_csp_nonce_matches_header(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse('edit_website', kwargs={'slug': self.website.slug})
+        )
+
+        self.assert_csp_nonce_matches_header(response)
+
+    def test_index_page_csp_nonce_matches_header_and_uses_safe_text_rendering(self):
+        response = self.client.get(reverse('index'))
+
+        self.assert_csp_nonce_matches_header(response)
+        csp = response.headers['Content-Security-Policy']
+        self.assertIn(
+            'frame-src \'self\' https://cdn.ampproject.org https://cdn.yektanet.com',
+            csp,
+        )
+        self.assertIn(
+            'connect-src \'self\' https://audience.yektanet.com https://ua.yektanet.com',
+            csp,
+        )
+        self.assertNotIn('127.0.0.1:8888', csp)
+        self.assertContains(response, 'textContent', html=False)
+        self.assertNotContains(response, 'innerHTML', html=False)
 
 
 class AuthenticationViewTests(TestCase):
@@ -1153,7 +1458,12 @@ class AuthenticationViewTests(TestCase):
         self.client.login(username='testuser', password='pass123')
 
         response = self.client.get(reverse('logout'))
+        self.assertEqual(response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+        response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('index'))
+        self.assertNotIn('_auth_user_id', self.client.session)
 
 
 class AuthenticationAjaxFeedbackTests(TestCase):
@@ -1280,21 +1590,124 @@ class UserDashboardViewTests(TestCase):
 
         self.assertContains(response, 'My Site')
 
+    def test_delete_website_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('delete_my_website', kwargs={'pk': self.website.pk})
+        )
+
+        self.assertEqual(response.status_code, 405)
+
     def test_delete_website(self):
-        """Test deleting own website."""
+        """Test owner deletion moves the website to trash and records the actor."""
+        self.client.login(username='testuser', password='pass123')
+        self.website.status = Website.STATUS_APPROVED
+        self.website.save()
+
+        response = self.client.post(
+            reverse('delete_my_website', kwargs={'pk': self.website.pk}),
+            {'deletion_reason': '  No longer maintained  '},
+        )
+
+        self.website.refresh_from_db()
+        self.assertTrue(self.website.is_deleted)
+        self.assertEqual(self.website.deleted_by, self.user)
+        self.assertEqual(self.website.deletion_reason, 'No longer maintained')
+        self.assertIsNotNone(self.website.deleted_at)
+        self.assertEqual(self.website.status, Website.STATUS_APPROVED)
+        self.assertEqual(
+            [str(message) for message in get_messages(response.wsgi_request)],
+            ['وب‌سایت از فهرست اصلی شما حذف شد.'],
+        )
+        self.assertRedirects(response, reverse('user_dashboard'))
+
+    def test_delete_review_requires_post_and_owner_authentication(self):
+        review = Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Temporary review',
+        )
+
+        response = self.client.get(
+            reverse('delete_my_review', kwargs={'pk': review.pk})
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse('delete_my_review', kwargs={'pk': review.pk})
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+        response = self.client.post(
+            reverse('delete_my_review', kwargs={'pk': review.pk})
+        )
+
+        self.assertFalse(Review.objects.filter(pk=review.pk).exists())
+        self.assertEqual(
+            [str(message) for message in get_messages(response.wsgi_request)],
+            ['دیدگاه حذف شد.'],
+        )
+        self.assertRedirects(response, reverse('user_dashboard'))
+
+    def test_user_cannot_delete_another_users_review(self):
+        other_user = User.objects.create_user('other', 'other@test.com', 'pass123')
+        review = Review.objects.create(
+            website=self.website,
+            user=other_user,
+            content='Another user review',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('delete_my_review', kwargs={'pk': review.pk})
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+    def test_owner_can_restore_website_they_deleted(self):
+        self.website.is_deleted = True
+        self.website.deleted_by = self.user
+        self.website.deletion_reason = 'Owner requested deletion'
+        self.website.save()
         self.client.login(username='testuser', password='pass123')
 
-        response = self.client.get(reverse('delete_my_website', kwargs={'pk': self.website.pk}))
+        response = self.client.post(
+            reverse('restore_my_website', kwargs={'pk': self.website.pk})
+        )
 
-        self.assertEqual(Website.objects.count(), 0)
+        self.website.refresh_from_db()
         self.assertRedirects(response, reverse('user_dashboard'))
+        self.assertFalse(self.website.is_deleted)
+        self.assertEqual(self.website.status, Website.STATUS_PENDING)
+        self.assertEqual(self.website.deleted_by, self.user)
+
+    def test_owner_cannot_restore_website_deleted_by_staff(self):
+        staff = User.objects.create_user('staff', 'staff@test.com', 'pass123', is_staff=True)
+        self.website.is_deleted = True
+        self.website.deleted_by = staff
+        self.website.save()
+        self.client.login(username='testuser', password='pass123')
+
+        response = self.client.post(
+            reverse('restore_my_website', kwargs={'pk': self.website.pk})
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(self.website.is_deleted)
 
     def test_cannot_delete_others_website(self):
         """Test cannot delete another user's website."""
         other = User.objects.create_user('other', 'other@test.com', 'pass123')
         self.client.login(username='other', password='pass123')
 
-        response = self.client.get(reverse('delete_my_website', kwargs={'pk': self.website.pk}))
+        response = self.client.post(reverse('delete_my_website', kwargs={'pk': self.website.pk}))
         self.assertEqual(response.status_code, 404)
 
 
@@ -1317,6 +1730,15 @@ class RatingViewTests(TestCase):
             {'rating': '5'}
         )
         self.assertEqual(response.status_code, 302)
+
+    def test_rate_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('rate_website', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertEqual(response.status_code, 405)
 
     def test_rate_creates_rating(self):
         """Test authenticated user can rate."""
@@ -1349,6 +1771,34 @@ class RatingViewTests(TestCase):
         self.assertEqual(ratings.count(), 1)
         self.assertEqual(ratings.first().rating, 5)
 
+    def test_invalid_rating_shows_feedback(self):
+        self.client.force_login(self.user)
+
+        for rating, error_message in (
+            ('0', 'امتیاز باید بین ۱ تا ۵ باشد.'),
+            ('invalid', 'امتیاز نامعتبر است.'),
+        ):
+            with self.subTest(rating=rating):
+                response = self.client.post(
+                    reverse('rate_website', kwargs={'slug': self.website.slug}),
+                    {'rating': rating},
+                )
+
+                self.assertFalse(
+                    Rating.objects.filter(user=self.user, website=self.website).exists()
+                )
+                self.assertIn(
+                    error_message,
+                    [str(message) for message in get_messages(response.wsgi_request)],
+                )
+
+    def test_rating_buttons_have_persian_accessible_labels(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('website_detail', kwargs={'slug': self.website.slug}))
+
+        self.assertContains(response, 'aria-label="امتیاز ۱ از ۵"')
+
 
 class ReviewViewTests(TestCase):
     """Tests for review functionality."""
@@ -1380,6 +1830,27 @@ class ReviewViewTests(TestCase):
         )
 
         self.assertTrue(Review.objects.filter(user=self.user, website=self.website).exists())
+
+    def test_review_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('review_website', kwargs={'slug': self.website.slug}))
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_invalid_review_shows_feedback(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('review_website', kwargs={'slug': self.website.slug}),
+            {'content': ''},
+        )
+
+        self.assertFalse(Review.objects.filter(user=self.user, website=self.website).exists())
+        self.assertIn(
+            'دیدگاه شما ثبت نشد. لطفاً متن را بررسی کنید.',
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
 
 
 class ReportViewTests(TestCase):
@@ -1431,6 +1902,26 @@ class ReportViewTests(TestCase):
 
         self.assertEqual(Report.objects.filter(user=self.user, website=self.website).count(), 1)
 
+    def test_report_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('report_website', kwargs={'slug': self.website.slug}))
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_invalid_report_shows_feedback(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('report_website', kwargs={'slug': self.website.slug}),
+            {'report_type': ''},
+        )
+
+        self.assertFalse(Report.objects.filter(user=self.user, website=self.website).exists())
+        self.assertIn(
+            'گزارش شما ثبت نشد. لطفاً اطلاعات را بررسی کنید.',
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
 
 class AdminDashboardViewTests(TestCase):
     """Tests for admin dashboard."""
@@ -1438,11 +1929,13 @@ class AdminDashboardViewTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user('admin', 'admin@test.com', 'pass123', is_staff=True)
         self.user = User.objects.create_user('user', 'user@test.com', 'pass123')
+        self.category = Category.objects.create(name='Dashboard Category', slug='dashboard-category')
         self.pending_website = Website.objects.create(
             title='Pending Site',
             url='https://pending.com',
             status='pending',
-            created_by=self.user
+            created_by=self.user,
+            category=self.category,
         )
 
     def test_admin_dashboard_requires_staff(self):
@@ -1463,6 +1956,95 @@ class AdminDashboardViewTests(TestCase):
         response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pending Site')
+
+    def test_admin_dashboard_supplies_counts_and_recent_records(self):
+        approved = Website.objects.create(
+            title='Approved Site',
+            url='https://approved.com',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+        )
+        approved.tags.add('dashboard-tag')
+        deleted_website = Website.objects.create(
+            title='Deleted Dashboard Site',
+            url='https://deleted.com',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+            is_deleted=True,
+        )
+        deleted_website.tags.add('dashboard-tag')
+        Website.objects.create(
+            title='Rejected Site',
+            url='https://rejected.com',
+            status=Website.STATUS_REJECTED,
+            created_by=self.user,
+            category=self.category,
+        )
+        Report.objects.create(website=approved, user=self.user, report_type='broken')
+        Review.objects.create(website=approved, user=self.user, content='Useful')
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.context['pending_count'], 1)
+        self.assertEqual(response.context['report_count'], 1)
+        self.assertEqual(response.context['categories'][0].website_count, 3)
+        self.assertEqual(response.context['tags'][0].website_count, 1)
+        self.assertEqual(response.context['users'][0].website_count, 3)
+        self.assertEqual(response.context['users'][0].review_count, 1)
+        self.assertEqual(response.context['recent_reviews'].count(), 1)
+
+    def test_admin_dashboard_shows_trashed_website_and_deletion_metadata(self):
+        deleted_website = Website.objects.create(
+            title='Trashed Site',
+            url='https://trashed.com',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            is_deleted=True,
+            deleted_by=self.user,
+            deletion_reason='Staff review',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertContains(response, 'Trashed Site')
+        self.assertContains(response, 'Staff review')
+        self.assertIn(deleted_website, response.context['deleted_websites'])
+
+    def test_admin_can_restore_trashed_website(self):
+        website = Website.objects.create(
+            title='Trashed Site',
+            url='https://trashed.com',
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+            deleted_by=self.user,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('restore_website_ajax', kwargs={'pk': website.pk}),
+        )
+
+        website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.assertFalse(website.is_deleted)
+        self.assertEqual(website.status, Website.STATUS_APPROVED)
+
+    def test_dashboard_modal_targets_and_report_action_are_present(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertContains(response, 'id="editWebsiteModal"')
+        self.assertContains(response, 'id="confirmDeleteModal"')
+        self.assertContains(response, 'id="currentDeleteActionUrl"')
+        self.assertContains(response, 'id="currentDeleteCategoryActionUrl"')
+        self.assertContains(response, 'id="currentDeleteTagActionUrl"')
+        self.assertContains(response, "resolve_report_ajax")
 
 
 # =============================================================================
@@ -1502,27 +2084,52 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         response = self.client.post(
             reverse('reject_website_ajax', kwargs={'pk': self.website.pk}),
+            {'rejection_reason': 'لینک یا محتوای مناسب نیست.'},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest'
         )
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'rejected')
+        self.assertEqual(self.website.rejection_reason, 'لینک یا محتوای مناسب نیست.')
+
+    def test_reject_website_requires_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': 'rejected', 'rejection_reason': '   '},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['status'], 'error')
+        self.assertEqual(self.website.status, 'pending')
+        self.assertEqual(self.website.rejection_reason, '')
 
     def test_delete_website(self):
-        """Test deleting website via AJAX."""
+        """Test staff deletion moves a website to trash."""
         self.client.login(username='admin', password='pass123')
         pk = self.website.pk
 
         response = self.client.post(
             reverse('delete_website_ajax', kwargs={'pk': pk}),
+            {'deletion_reason': 'Staff cleanup'},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest'
         )
 
-        self.assertFalse(Website.objects.filter(pk=pk).exists())
+        self.website.refresh_from_db()
+        self.assertTrue(self.website.is_deleted)
+        self.assertEqual(self.website.deleted_by, self.admin)
+        self.assertEqual(self.website.deletion_reason, 'Staff cleanup')
+        self.assertEqual(response.json()['status'], 'success')
 
     def test_update_status(self):
         """Test updating website status."""
         self.client.login(username='admin', password='pass123')
+        self.website.rejection_reason = 'دلیل قبلی'
+        self.website.status = 'rejected'
+        self.website.save()
 
         response = self.client.post(
             reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
@@ -1532,6 +2139,7 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'approved')
+        self.assertEqual(self.website.rejection_reason, '')
 
     def test_edit_website_ajax(self):
         """Test editing website via AJAX."""
@@ -1714,6 +2322,75 @@ class AjaxReportEndpointTests(TestCase):
         self.assertTrue(self.report.is_resolved)
 
 
+class StaffAjaxCsrfTests(TestCase):
+    """Tests CSRF enforcement for staff AJAX endpoints."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            'admin', 'admin@test.com', 'pass123', is_staff=True
+        )
+        self.user = User.objects.create_user('user', 'user@test.com', 'pass123')
+        self.category = Category.objects.create(name='Test Category', slug='test-category')
+        self.website = Website.objects.create(
+            title='Test Site',
+            url='https://example.com',
+            status='pending',
+            category=self.category,
+            created_by=self.user,
+        )
+        self.report = Report.objects.create(
+            website=self.website,
+            user=self.user,
+            report_type='broken',
+        )
+        self.tag = Tag.objects.create(name='Test Tag', slug='test-tag')
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.admin)
+
+    def test_staff_ajax_endpoints_reject_posts_without_csrf_token(self):
+        endpoints = [
+            ('approve_website', {'pk': self.website.pk}, {}),
+            ('reject_website_ajax', {'pk': self.website.pk}, {}),
+            ('delete_website_ajax', {'pk': self.website.pk}, {}),
+            ('update_website_status_ajax', {'pk': self.website.pk}, {'status': 'approved'}),
+            (
+                'edit_website_ajax',
+                {'pk': self.website.pk},
+                {'title': 'Updated', 'url': 'https://updated.example.com'},
+            ),
+            ('resolve_report_ajax', {'pk': self.report.pk}, {}),
+            ('restore_website_ajax', {'pk': self.website.pk}, {}),
+            ('add_category_ajax', {}, {'name': 'New Category'}),
+            ('edit_category_ajax', {'pk': self.category.pk}, {'name': 'Updated Category'}),
+            ('delete_category_ajax', {'pk': self.category.pk}, {}),
+            ('add_tag_ajax', {}, {'tag_name': 'New Tag'}),
+            ('edit_tag_ajax', {'pk': self.tag.pk}, {'name': 'Updated Tag'}),
+            ('delete_tag_ajax', {'pk': self.tag.pk}, {}),
+        ]
+
+        for url_name, kwargs, data in endpoints:
+            with self.subTest(endpoint=url_name):
+                response = self.client.post(reverse(url_name, kwargs=kwargs), data)
+                self.assertEqual(response.status_code, 403)
+
+    def test_admin_dashboard_exposes_csrf_token_for_staff_ajax(self):
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
+
+        match = re.search(
+            r'<meta name="csrf-token" content="([^"]+)"',
+            response.content.decode(),
+        )
+        self.assertIsNotNone(match)
+        self.assertTrue(match.group(1))
+
+        response = self.client.post(
+            reverse('approve_website', kwargs={'pk': self.website.pk}),
+            HTTP_X_CSRFTOKEN=match.group(1),
+        )
+        self.assertEqual(response.status_code, 200)
+
+
 # =============================================================================
 # API/SEARCH TESTS
 # =============================================================================
@@ -1819,6 +2496,24 @@ class PermissionTests(TestCase):
         response = self.client.get(reverse('edit_website', kwargs={'slug': self.website.slug}))
         self.assertEqual(response.status_code, 200)
 
+    def test_staff_sees_edit_button_on_website_detail(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertContains(response, reverse('edit_website', kwargs={'slug': self.website.slug}))
+
+    def test_owner_sees_edit_button_on_website_detail(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertContains(response, reverse('edit_website', kwargs={'slug': self.website.slug}))
+
     def test_ajax_requires_post(self):
         """Test AJAX endpoints require POST method."""
         self.client.login(username='admin', password='pass123')
@@ -1839,7 +2534,85 @@ class PermissionTests(TestCase):
             HTTP_X_REQUESTED_WITH='XMLHttpRequest'
         )
 
-        self.assertEqual(response.status_code, 302)  # anonymous/non-staff → login redirect
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['status'], 'error')
+        self.assertIn('message', response.json())
+
+    def test_anonymous_staff_ajax_request_returns_forbidden_json(self):
+        response = self.client.post(
+            reverse('approve_website', kwargs={'pk': self.website.pk}),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest'
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['status'], 'error')
+
+    def test_django_admin_cannot_hard_delete_or_edit_trash_metadata(self):
+        website_admin = admin.site._registry[Website]
+        request = RequestFactory().get('/admin/directory/website/')
+
+        self.assertFalse(website_admin.has_delete_permission(request, self.website))
+        readonly_fields = website_admin.get_readonly_fields(request, self.website)
+        self.assertIn('is_deleted', readonly_fields)
+        self.assertIn('deleted_by', readonly_fields)
+        self.assertIn('deletion_reason', readonly_fields)
+
+
+class SoftDeletedWebsiteVisibilityTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user('owner', 'owner@test.com', 'pass123')
+        self.staff = User.objects.create_user('staff', 'staff@test.com', 'pass123', is_staff=True)
+        self.category = Category.objects.create(name='Trash Category', slug='trash-category')
+        self.website = Website.objects.create(
+            title='Private Trashed Website',
+            url='https://trashed.example',
+            status=Website.STATUS_APPROVED,
+            category=self.category,
+            created_by=self.owner,
+            is_deleted=True,
+            deleted_by=self.staff,
+            deletion_reason='Needs staff review',
+        )
+        self.website.tags.add('trash-only-tag')
+
+    def test_public_detail_hides_trashed_website(self):
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_view_trashed_website_and_reason(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Needs staff review')
+        self.assertNotContains(response, reverse('edit_website', kwargs={'slug': self.website.slug}))
+        self.assertNotContains(response, 'ثبت دیدگاه')
+
+    def test_non_owner_cannot_view_trashed_website(self):
+        other_user = User.objects.create_user('other', 'other@test.com', 'pass123')
+        self.client.force_login(other_user)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_public_index_and_suggestions_exclude_trashed_website_and_tag(self):
+        index_response = self.client.get(reverse('index'))
+        website_suggestions = self.client.get(
+            reverse('search_suggestions'),
+            {'q': 'Private Trashed Website'},
+        )
+        self.assertNotContains(index_response, 'Private Trashed Website')
+        self.assertEqual(index_response.context['categories'][0].website_count, 0)
+        self.assertEqual(website_suggestions.json()['suggestions'], [])
 
 
 # =============================================================================
@@ -1920,7 +2693,7 @@ class ErrorHandlingTests(TestCase):
         """Test invalid PK returns 404 for authenticated owner path."""
         user = User.objects.create_user('pkuser', 'pk@test.com', 'pass123')
         self.client.login(username='pkuser', password='pass123')
-        response = self.client.get(reverse('delete_my_website', kwargs={'pk': 99999}))
+        response = self.client.post(reverse('delete_my_website', kwargs={'pk': 99999}))
         self.assertEqual(response.status_code, 404)
 
     def test_invalid_category_returns_empty(self):
@@ -2108,7 +2881,7 @@ class PerformanceTests(TestCase):
                 category=self.category
             )
 
-        with self.assertNumQueries(5):  # featured, count, categories, tags, page
+        with self.assertNumQueries(6):  # featured buckets, count, categories, tags, page
             response = self.client.get(reverse('index'))
 
         self.assertEqual(response.status_code, 200)

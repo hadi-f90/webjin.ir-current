@@ -12,7 +12,7 @@ A Farsi-first directory for discovering and submitting Iranian/Persian websites.
 | Phase | Status |
 |-------|--------|
 | **Phase 0** — foundation, secrets, forms, tags, error pages, test green | **Done** |
-| **Phase 1** — MWS polish (admin modals, submit unify, navbar, permissions UX) | Next |
+| **Phase 1** — MWS polish (admin modals, submit unify, navbar, permissions UX) | **Done** |
 | **Phase 2+** — SEO, rate-limit productization, dark mode, engagement | Later |
 
 See [`.ai_files/roadmap.md`](.ai_files/roadmap.md) and [`feature_list.md`](feature_list.md).
@@ -61,6 +61,10 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 python manage.py test directory -v1
 python manage.py check
 ```
+
+Pull requests targeting `main`, `developement`, or `development` run the
+Phase 1 smoke workflow: dependency installation, SQLite migrations, directory
+tests, and Django system checks.
 
 ### Import commands
 
@@ -115,10 +119,17 @@ If a database password ever appeared in git history, **rotate it on the server**
 ## Production notes (Passenger / host)
 
 1. Set env vars (`DEBUG=False`, secret, hosts, MySQL credentials).
-2. `python manage.py migrate`
-3. `python manage.py collectstatic --noinput`
-4. `python manage.py check --deploy`
-5. Restart the app process after env changes.
+2. Back up MySQL with `--default-character-set=utf8mb4` and note pending migrations.
+3. `python manage.py migrate`
+4. `python manage.py collectstatic --noinput`
+5. `python manage.py check --deploy`
+6. Restart Passenger, for example by touching `tmp/restart.txt`.
+7. Smoke-test the index, listing detail, submit flow, and staff dashboard.
+8. If a release fails, restore the previous Git commit and MySQL backup;
+   restore the database dump only when the migration changed or removed data.
+
+The production database is MySQL utf8mb4; local development uses SQLite while
+`DEBUG=True`. Keep secrets only in `.env` locally or the host environment.
 
 Entry points: `passenger_wsgi.py` or `config.wsgi:application`.
 

@@ -144,7 +144,8 @@ scripts/          # maintenance scripts (e.g. clean_junk.sh)
 - Status: `pending` → `approved` | `rejected`
 - Public index/detail show only `status='approved'`
 - New submissions always start `pending`
-- Owner edit of an approved site should reset to `pending` (confirm per-view)
+- Owner-facing edit of an approved site resets it to `pending`; staff dashboard edits preserve status
+- Soft deletion uses a separate flag, hides a website from public discovery, and follows `.ai_files/specs/website-soft-delete.md` for owner/staff trash and restore access.
 - Tags via taggit; categories are a flat FK (no nested trees)
 
 ---
@@ -207,13 +208,10 @@ bash scripts/clean_junk.sh                 # remove dump/tmp junk
 
 ---
 
-## 11. Known P0/P1 items (see roadmap for full matrix)
+## 11. Known operational follow-up
 
-1. Move all secrets to env; rotate the previously committed MySQL password
-2. Fix `QuickSubmitForm.Meta`
-3. Add `{% load farsi_tags %}` to `website_card.html`
-4. Remove broken `farsi/templatetags/farsi.py` and junk files
-5. Deduplicate WhiteNoise middleware registration
+- Rotate the previously committed MySQL password in the host environment if
+  that operational action has not already been completed; never add it here.
 
 ---
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from django.utils.translation import gettext_lazy as _
 from dotenv import load_dotenv
+from csp.constants import NONCE
 
 load_dotenv()
 
@@ -97,6 +98,7 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
+                'django.template.context_processors.csrf',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -181,12 +183,21 @@ CSRF_TRUSTED_ORIGINS = [
 CONTENT_SECURITY_POLICY = {
     'DIRECTIVES': {
         'default-src': ("'self'",),
-        'script-src': ("'self'", 'https://cdn.yektanet.com', 'https://cdn.ampproject.org'),
+        'script-src': (
+            "'self'",
+            'https://cdn.yektanet.com',
+            'https://cdn.ampproject.org',
+            NONCE,
+        ),
         'style-src': ("'self'", "'unsafe-inline'"),  # inline styles used in templates
-        'frame-src': ("'self'", 'https://cdn.ampproject.org'),
+        'frame-src': ("'self'", 'https://cdn.ampproject.org', 'https://cdn.yektanet.com'),
         'img-src': ("'self'", 'data:', 'https:', 'https://cdn.ampproject.org'),
         'font-src': ("'self'", 'data:'),
-        'connect-src': ("'self'",),
+        'connect-src': (
+            "'self'",
+            'https://audience.yektanet.com',
+            'https://ua.yektanet.com',
+        ),
     },
 }
 
