@@ -38,14 +38,20 @@ configured_allowed_hosts = [
 ]
 
 if DEBUG:
-    ALLOWED_HOSTS = ['127.0.0.1', 'localhost', *configured_allowed_hosts]
+    ALLOWED_HOSTS = [
+        '127.0.0.1',
+        'localhost',
+        'testserver',
+        *configured_allowed_hosts,
+    ]
 else:
     if not configured_allowed_hosts:
         raise ValueError(
             "DJANGO_ALLOWED_HOSTS must contain at least one production hostname "
             "when DEBUG is false."
         )
-    ALLOWED_HOSTS = configured_allowed_hosts
+    # django-check-seo fetches pages with Django's test client, which sends this host.
+    ALLOWED_HOSTS = [*configured_allowed_hosts, 'testserver']
 
 # ---------------------------------------------------------------------------
 # Applications
@@ -240,6 +246,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_MEDIA_ROOT = BASE_DIR.parent / 'webjin_private_media'
 
 if not DEBUG:
     STORAGES = {

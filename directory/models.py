@@ -3,6 +3,8 @@ from django.contrib.auth.models import User
 from django.utils.text import slugify
 import uuid
 from taggit.managers import TaggableManager
+from .storage import private_media_storage
+from .countries import COUNTRY_CHOICES
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -76,6 +78,24 @@ class Website(models.Model):
     # Rating
     average_rating = models.DecimalField(max_digits=3, decimal_places=2, default=0)
     total_ratings = models.PositiveIntegerField(default=0)
+    view_count = models.PositiveBigIntegerField(default=0)
+    country_code = models.CharField(
+        'کشور',
+        max_length=2,
+        choices=COUNTRY_CHOICES,
+        blank=True,
+    )
+    country_source = models.CharField(
+        'منبع کشور',
+        max_length=8,
+        choices=(
+            ('domain', 'پیشنهاد دامنه'),
+            ('owner', 'پیشنهاد ثبت‌کننده'),
+            ('staff', 'تأیید کارکنان'),
+        ),
+        blank=True,
+    )
+    country_confirmed = models.BooleanField('کشور تأیید شده', default=False)
 
     class Meta:
         ordering = ['-created_at']
@@ -85,7 +105,7 @@ class Website(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.title)
+            base_slug = slugify(self.title, allow_unicode=True)
             slug = base_slug
             # Avoid infinite loop if base_slug is empty
             if not slug:
@@ -95,7 +115,7 @@ class Website(models.Model):
             self.slug = slug
         else:
             # If slug is provided, ensure it's valid and unique
-            base_slug = slugify(self.slug)
+            base_slug = slugify(self.slug, allow_unicode=True)
             if not base_slug:
                 base_slug = f"website-{uuid.uuid4().hex[:8]}"
             if Website.objects.exclude(pk=self.pk).filter(slug=base_slug).exists():
@@ -118,6 +138,87 @@ class Website(models.Model):
             self.average_rating = 0
             self.total_ratings = 0
         self.save(update_fields=['average_rating', 'total_ratings'])
+
+
+class WebsiteMedia(models.Model):
+    TYPE_THUMBNAIL = 'thumbnail'
+    TYPE_SCREENSHOT = 'screenshot'
+    TYPE_FAVICON = 'favicon'
+    TYPE_CHOICES = (
+        (TYPE_THUMBNAIL, 'تصویر بندانگشتی'),
+        (TYPE_SCREENSHOT, 'تصویر صفحه'),
+        (TYPE_FAVICON, 'آیکون وب‌سایت'),
+    )
+
+    STATUS_PENDING = 'pending'
+    STATUS_APPROVED = 'approved'
+    STATUS_REJECTED = 'rejected'
+    STATUS_CHOICES = (
+        (STATUS_PENDING, 'در انتظار بررسی'),
+        (STATUS_APPROVED, 'تأییدشده'),
+        (STATUS_REJECTED, 'ردشده'),
+    )
+
+    SOURCE_OWNER_UPLOAD = 'owner_upload'
+    SOURCE_STAFF_UPLOAD = 'staff_upload'
+    SOURCE_SCREENSHOT_CAPTURE = 'screenshot_capture'
+    SOURCE_FAVICON_FETCH = 'favicon_fetch'
+    SOURCE_CHOICES = (
+        (SOURCE_OWNER_UPLOAD, 'بارگذاری ثبت‌کننده'),
+        (SOURCE_STAFF_UPLOAD, 'بارگذاری کارکنان'),
+        (SOURCE_SCREENSHOT_CAPTURE, 'گرفتن تصویر خودکار'),
+        (SOURCE_FAVICON_FETCH, 'دریافت آیکون'),
+    )
+
+    website = models.ForeignKey(
+        Website,
+        on_delete=models.CASCADE,
+        related_name='media_assets',
+    )
+    asset_type = models.CharField(max_length=16, choices=TYPE_CHOICES)
+    source = models.CharField(
+        max_length=24,
+        choices=SOURCE_CHOICES,
+        default=SOURCE_OWNER_UPLOAD,
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    is_current = models.BooleanField(default=True)
+    candidate_image = models.ImageField(
+        storage=private_media_storage,
+        upload_to='website-media/pending/',
+        blank=True,
+    )
+    approved_image = models.ImageField(
+        storage=private_media_storage,
+        upload_to='website-media/approved/',
+        blank=True,
+    )
+    submitted_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='submitted_website_media',
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_website_media',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.get_asset_type_display()} — {self.website.title}'
 
 class Rating(models.Model):
     website = models.ForeignKey(Website, on_delete=models.CASCADE, related_name='ratings')

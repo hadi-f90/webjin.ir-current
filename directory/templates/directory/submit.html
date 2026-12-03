@@ -15,7 +15,7 @@
 
 
             <div class="card-body p-4">
-                <form method="post" id="websiteForm" action="{% url 'submit_website' %}"
+                <form method="post" enctype="multipart/form-data" id="websiteForm" action="{% url 'submit_website' %}"
                     data-ajax="1" data-success-url="{% url 'success' %}">
                     {% csrf_token %}
 
@@ -51,20 +51,20 @@
                     <div class="accordion-details mb-3">
                         <button type="button"
                             class="d-flex align-items-center justify-content-between p-2 rounded bg-light toggle-btn w-100 text-start"
-                            id="toggleDetailsBtn" aria-expanded="{% if form.custom_slug.errors or form.category.errors or form.tags_input.errors or form.description.errors or form.owner_name.errors or form.owner_email.errors %}true{% else %}false{% endif %}"
+                            id="toggleDetailsBtn" aria-expanded="{% if form.custom_slug.errors or form.category.errors or form.tags_input.errors or form.description.errors or form.owner_name.errors or form.owner_email.errors or form.thumbnail_upload.errors or form.screenshot_upload.errors or form.favicon_upload.errors %}true{% else %}false{% endif %}"
                             aria-controls="extraDetails">
                             <span class="text-primary fw-bold">
                                 <i class="bi bi-chevron-double-down me-1"></i>
                                 افزودن جزئیات بیشتر (اختیاری)
                             </span>
-                            <i class="bi {% if form.custom_slug.errors or form.category.errors or form.tags_input.errors or form.description.errors or form.owner_name.errors or form.owner_email.errors %}bi-chevron-up{% else %}bi-chevron-expand{% endif %} text-primary"
+                            <i class="bi {% if form.custom_slug.errors or form.category.errors or form.tags_input.errors or form.description.errors or form.owner_name.errors or form.owner_email.errors or form.thumbnail_upload.errors or form.screenshot_upload.errors or form.favicon_upload.errors %}bi-chevron-up{% else %}bi-chevron-expand{% endif %} text-primary"
                                 id="toggleIcon" aria-hidden="true"></i>
                         </button>
 
                         <!-- Hidden Details Section -->
                         <div id="extraDetails"
-                            class="extra-details mt-3{% if not form.custom_slug.errors and not form.category.errors and not form.tags_input.errors and not form.description.errors and not form.owner_name.errors and not form.owner_email.errors %} d-none{% endif %}"
-                            {% if not form.custom_slug.errors and not form.category.errors and not form.tags_input.errors and not form.description.errors and not form.owner_name.errors and not form.owner_email.errors %}hidden{% endif %}>
+                            class="extra-details mt-3{% if not form.custom_slug.errors and not form.category.errors and not form.tags_input.errors and not form.description.errors and not form.owner_name.errors and not form.owner_email.errors and not form.thumbnail_upload.errors and not form.screenshot_upload.errors and not form.favicon_upload.errors %} d-none{% endif %}"
+                            {% if not form.custom_slug.errors and not form.category.errors and not form.tags_input.errors and not form.description.errors and not form.owner_name.errors and not form.owner_email.errors and not form.thumbnail_upload.errors and not form.screenshot_upload.errors and not form.favicon_upload.errors %}hidden{% endif %}>
                             <!-- Custom Slug -->
                             <div class="mb-3">
                                 <label class="form-label fw-bold">
@@ -82,6 +82,14 @@
                                     دسته‌بندی
                                 </label>
                                 {{ form.category }}
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold" for="{{ form.country_code.id_for_label }}">
+                                    {{ form.country_code.label }}
+                                </label>
+                                {{ form.country_code }}
+                                <small class="form-text">{{ form.country_code.help_text }}</small>
                             </div>
 
                             <!-- Tags with Suggestions -->
@@ -112,6 +120,21 @@
                                 <div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>
                                 {% endif %}
                             </div>
+
+                            <fieldset class="mb-3">
+                                <legend class="form-label fw-bold">تصاویر اختیاری وب‌سایت</legend>
+                                <p class="form-text">تصاویر پس از بررسی کارکنان نمایش داده می‌شوند.</p>
+                                {% for field in form %}
+                                {% if field.name == 'thumbnail_upload' or field.name == 'screenshot_upload' or field.name == 'favicon_upload' %}
+                                <div class="mb-3">
+                                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% if field.help_text %}<small class="form-text">{{ field.help_text }}</small>{% endif %}
+                                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                {% endif %}
+                                {% endfor %}
+                            </fieldset>
 
                             <!-- Owner Info -->
                             {% if user.is_authenticated %}

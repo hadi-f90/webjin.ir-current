@@ -1,8 +1,21 @@
 {% load static %}
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-<meta name="description" content="" />
-<meta name="author" content="" />
+<meta name="description" content="{{ seo_description|default:'فهرست وب‌سایت‌های ایرانی و فارسی'|escape }}" />
+<meta name="author" content="وب‌جین" />
+<meta name="robots" content="{% if is_noindex %}noindex, follow{% else %}index, follow{% endif %}" />
+{% if canonical_url %}
+<link rel="canonical" href="{{ canonical_url }}" />
+{% endif %}
+<meta property="og:type" content="{% block og_type %}website{% endblock %}" />
+<meta property="og:locale" content="fa_IR" />
+<meta property="og:site_name" content="وب‌جین" />
+<meta property="og:title" content="{{ seo_title|default:'وب‌جین: راهنمای وب ایران'|escape }}" />
+<meta property="og:description" content="{{ seo_description|default:'فهرست وب‌سایت‌های ایرانی و فارسی'|escape }}" />
+{% if canonical_url %}
+<meta property="og:url" content="{{ canonical_url }}" />
+{% endif %}
+<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
 <meta name="csrf-token" content="{{ csrf_token }}" />
 <!-- Favicon-->
 <link rel="icon" type="image/png" sizes="512x512" href="{% static 'images/icon.png' %}?v=1" />

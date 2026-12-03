@@ -1,6 +1,36 @@
 {% extends 'directory/base.html' %}
 {% load farsi_tags %}
+{% load website_tags %}
 {% block title %}{{ website.title }} - راهنمای وب ایران{% endblock %}
+
+{% block head %}
+<meta property="og:type" content="article" />
+<script type="application/ld+json" nonce="{{ request.csp_nonce }}">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "{{ website.title|escapejs }}",
+  "description": "{{ seo_description|escapejs }}",
+  "url": "{{ canonical_url|escapejs }}",
+  "isPartOf": {"@type": "WebSite", "name": "وب‌جین", "url": "{{ request.scheme }}://{{ request.get_host }}/"}
+}
+</script>
+<script type="application/ld+json" nonce="{{ request.csp_nonce }}">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "خانه", "item": "{{ request.scheme }}://{{ request.get_host }}/"},
+    {% if website.category %}
+    {"@type": "ListItem", "position": 2, "name": "{{ website.category.name|escapejs }}", "item": "{{ request.scheme }}://{{ request.get_host }}/?category={{ website.category.slug|escapejs }}"},
+    {"@type": "ListItem", "position": 3, "name": "{{ website.title|escapejs }}", "item": "{{ canonical_url|escapejs }}"}
+    {% else %}
+    {"@type": "ListItem", "position": 2, "name": "{{ website.title|escapejs }}", "item": "{{ canonical_url|escapejs }}"}
+    {% endif %}
+  ]
+}
+</script>
+{% endblock %}
 
 {% block content %}
 <!-- Edit Button (moved inside content block) -->
@@ -13,7 +43,7 @@
                 <li class="breadcrumb-item"><a href="{% url 'index' %}">خانه</a></li>
                 {% if website.category %}
                 <li class="breadcrumb-item"><a
-                        href="?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
+                        href="{% url 'index' %}?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
                 {% endif %}
                 <li class="breadcrumb-item active">{{ website.title }}</li>
             </ol>
@@ -42,9 +72,8 @@
                     <div class="col-md-10">
                         <div class="d-flex align-items-center gap-3 mb-3">
                             <!-- Website Icon -->
-                            {% load website_tags %}
                             {{ website|website_icon:64 }}
-                            <h2 class="mb-0">{{ website.title }}</h2>
+                            <h1 class="mb-0 fs-2">{{ website.title }}</h1>
                         </div>
                     </div>
                     <div class="col-md-2">
@@ -57,6 +86,27 @@
                         {% endif %}
                     </div>
                 </div>
+
+                {% website_asset website 'thumbnail' as website_thumbnail %}
+                {% website_asset website 'screenshot' as website_screenshot %}
+                {% if website_thumbnail or website_screenshot %}
+                <div class="row g-3 mb-4" aria-label="تصاویر وب‌سایت">
+                    {% if website_thumbnail %}
+                    <div class="{% if website_screenshot %}col-md-4{% else %}col-12{% endif %}">
+                        <img class="website-detail-image" src="{% url 'public_website_media' website_thumbnail.pk %}"
+                            alt="تصویر بندانگشتی {{ website.title }}" width="640" height="480" loading="lazy"
+                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                    </div>
+                    {% endif %}
+                    {% if website_screenshot %}
+                    <div class="{% if website_thumbnail %}col-md-8{% else %}col-12{% endif %}">
+                        <img class="website-detail-image" src="{% url 'public_website_media' website_screenshot.pk %}"
+                            alt="تصویر صفحهٔ {{ website.title }}" width="1600" height="1000" loading="lazy"
+                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
 
                 <!-- Rating Display -->
                 <div class="mb-2">
@@ -77,10 +127,28 @@
                     {% endif %}
                 </div>
 
+                {% if not website.is_deleted %}
+                <section class="website-statistics mb-3" aria-label="آمار وب‌سایت">
+                    <h2 class="h6">آمار وب‌سایت</h2>
+                    <ul class="list-inline mb-0">
+                        <li class="list-inline-item">امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
+                        <li class="list-inline-item">تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
+                        <li class="list-inline-item">دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
+                        <li class="list-inline-item">بازدید: {{ website.view_count|to_hindi }}</li>
+                        <li class="list-inline-item">ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
+                    </ul>
+                </section>
+                {% endif %}
+
                 <p class="text-muted">
                     <i class="bi bi-link-45deg"></i>
                     <a href="{{ website.url }}" target="_blank">{{ website.url }}</a>
                 </p>
+
+                {% website_country website as country_display %}
+                {% if country_display %}
+                <p class="website-country mb-3">{{ country_display }}</p>
+                {% endif %}
 
                 {% if website.category %}
                 <span class="badge bg-primary-theme">{{ website.category.name }}</span>
@@ -200,7 +268,7 @@
                 <div class="alert alert-info">
                     <strong>دیدگاه شما:</strong>
                     <p>{{ user_review.content }}</p>
-                    <small class="text-muted">{{ user_review.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</small>
+                    <small class="text-muted">{{ user_review.created_at|to_jalali|to_hindi }}</small>
                 </div>
                 {% else %}
                 <form method="post" action="{% url 'review_website' website.slug %}">
@@ -217,7 +285,7 @@
                 {% for review in reviews %}
                 <div class="border-bottom pb-3 mb-3">
                     <strong>{{ review.user.username }}</strong>
-                    <small class="text-muted">{{ review.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</small>
+                    <small class="text-muted">{{ review.created_at|to_jalali|to_hindi }}</small>
                     <p class="mb-0">{{ review.content }}</p>
                 </div>
                 {% empty %}

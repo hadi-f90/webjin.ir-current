@@ -170,3 +170,5 @@ cython_debug/
 
 # Collected static (run collectstatic on deploy)
 staticfiles/
+/media/
+/private_media/

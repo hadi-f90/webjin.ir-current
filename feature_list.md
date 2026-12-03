@@ -63,7 +63,12 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 ---
 
 ## Phase 2+ (summary — see roadmap)
-- SEO, sitemap, OG, structured data, check-seo
+- [x] SEO: per-page meta, Open Graph, sitemap, structured data
+- [ ] Fix staff access and keyword editing in django-check-seo
+- [x] Persian Jalali dates and Hindi digits across public and dashboard templates
+- [ ] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [ ] Contact inbox in staff dashboard and authenticated username prefill in contact form
+- [ ] System theme, practical color-blindness-friendly accessibility improvements
 - Favicon/thumbnail proxy; share buttons; dark mode
 - Product rate limits; approval emails; bulk admin tools
 - Ads placement (Yektanet); About/FAQ/Terms/footer

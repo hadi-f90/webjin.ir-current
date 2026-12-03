@@ -31,6 +31,9 @@
 
                         <div data-field-group="name">
                             {{ form.name|as_crispy_field }}
+                            {% if user.is_authenticated %}
+                            <small class="form-text text-muted">نام کاربری حساب شما برای این پیام ثبت می‌شود و قابل ویرایش نیست.</small>
+                            {% endif %}
                             <div class="invalid-feedback" id="contact-name-feedback"
                                 data-field-feedback hidden></div>
                         </div>

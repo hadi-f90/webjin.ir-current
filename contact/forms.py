@@ -8,6 +8,12 @@ class ContactForm(forms.ModelForm):
 
     captcha = CaptchaField()
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user and user.is_authenticated:
+            self.fields['name'].initial = user.get_username()
+            self.fields['name'].disabled = True
+
     class Meta:
         """fields to be used by form."""
 

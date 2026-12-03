@@ -45,7 +45,7 @@ See `AGENTS.md` for agent onboarding.
 | P1 | CSRF consistency on staff AJAX | 1 dashboard | Open |
 | P2 | Multiple submit templates → one public path | 1 submit | **Done** |
 | P2 | `custom.css` vs `custome.css` | 1 hygiene | Open |
-| P2 | `to_jalali` optional `fmt` argument | 2 / farsi polish | Open |
+| P2 | `to_jalali` optional `fmt` argument | 2 / farsi polish | **Done** |
 | P3 | Rename branch `Developement` → `development` | 1 hygiene | Optional |
 | Keep | `main` ≡ development tip after merges | continuous | Ongoing |
 
@@ -199,27 +199,30 @@ product, security, and Persian-RTL requirements before implementation.
 
 ## Phase 2 — Polish & trust
 
-- [ ] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
-- [ ] django-check-seo integration for staff previews
-- [ ] Image/favicon cache or proxy (avoid broken external favicon.ico on cards)
-- [ ] Favicon / thumbnail / optional screenshot on cards
+- [x] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
+- [ ] Repair staff access and verify django-check-seo checker and keyword editing
+- [ ] Cache favicon and staff-approve it before public display
+- [ ] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
+- [ ] Monthly self-hosted screenshots with SSRF safeguards and staff approval before replacement
+- [ ] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
 - [ ] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
 - [ ] Admin dashboard: filters, search, bulk approve/reject
+- [ ] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
 - [ ] Review moderation queue (`is_approved` used consistently)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Dark mode toggle
 - [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
-- [ ] `to_jalali` optional format argument (farsi API polish)
-- [ ] Prefill the contact form's name field for logged-in users
+- [x] `to_jalali` optional format argument (farsi API polish)
+- [ ] Prefill the contact form's name with the logged-in username and prevent editing
 - [ ] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [ ] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
 - [ ] Ad placement (Yektanet allowed in CSP; card/footer slots without harming CLS)
 - [ ] About / FAQ / Terms / contact response handling / footer completion
-- [ ] Admin view-count or simple statistics columns (if product wants)
+- [ ] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
 
 Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metrics-agent**, and **conversion-monetization-agent** as listed in *Agent skills — profitability track*. Add **ad-ops** and **competitive-intel** skills when ads/competitors become active work.
 

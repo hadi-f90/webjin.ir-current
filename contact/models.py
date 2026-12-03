@@ -1,9 +1,9 @@
 from django.db import models
 
 SPAM_STATUS = (
-    (-1, 'Not Specified'),
-    (0, 'OK'),
-    (1, "Spam"),
+    (-1, 'نامشخص'),
+    (0, 'عادی'),
+    (1, 'هرزنامه'),
 )
 
 SUBJECTS = (
@@ -17,8 +17,11 @@ SUBJECTS = (
 class Contact(models.Model):
     """A contact page model."""
 
-    name = models.CharField(help_text='مانند آیدین ',
-                            max_length=20, verbose_name="نام")
+    name = models.CharField(
+        help_text='نام یا نام کاربری شما',
+        max_length=150,
+        verbose_name='نام',
+    )
 
     email = models.EmailField(
         help_text='مثل: yourname@xyz.com',

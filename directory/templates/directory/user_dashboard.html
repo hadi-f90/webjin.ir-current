@@ -20,6 +20,7 @@
                             <th>عنوان</th>
                             <th>وضعیت</th>
                             <th>تاریخ</th>
+                            <th>آمار</th>
                             <th>عملیات</th>
                         </tr>
                     </thead>
@@ -38,7 +39,13 @@
                                 <span class="badge bg-danger">رد شده</span>
                                 {% endif %}
                             </td>
-                            <td>{{ website.created_at|date:"Y/m/d"|to_jalali|to_hindi }}</td>
+                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
+                            <td>
+                                <small class="d-flex flex-column">
+                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                </small>
+                            </td>
                             <td>
                                 <form method="post" action="{% url 'delete_my_website' website.pk %}">
                                     {% csrf_token %}
@@ -119,7 +126,7 @@
                     <strong>{{ review.website.title }}</strong>
                     <p class="mb-1">{{ review.content }}</p>
                     <small class="text-muted">
-                        {{ review.created_at|date:"Y/m/d" }}
+                        {{ review.created_at|to_jalali|to_hindi }}
                         <form method="post" action="{% url 'delete_my_review' review.pk %}" class="d-inline">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-link btn-sm text-danger p-0">حذف</button>
