@@ -13,10 +13,40 @@ from django.core.validators import URLValidator
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.utils.text import slugify
+from django.core.files.base import ContentFile
+from io import BytesIO
+from pathlib import Path
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .models import Website
+from .countries import suggest_country_code
 from taggit.models import Tag
 from captcha.fields import CaptchaField
+
+
+def _compress_uploaded_image(uploaded_image, max_dimensions):
+    if uploaded_image.size > 12 * 1024 * 1024:
+        raise ValidationError('حجم تصویر نباید بیشتر از ۱۲ مگابایت باشد.')
+    try:
+        uploaded_image.seek(0)
+        with Image.open(uploaded_image) as source:
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail(max_dimensions, Image.Resampling.LANCZOS)
+            if image.mode not in ('RGB', 'RGBA'):
+                image = image.convert('RGBA' if 'A' in image.getbands() else 'RGB')
+            output = BytesIO()
+            image.save(output, format='WEBP', quality=82, method=6)
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise ValidationError('فایل بارگذاری‌شده تصویر معتبر نیست.') from error
+    return ContentFile(
+        output.getvalue(),
+        name=f'{Path(uploaded_image.name).stem}.webp',
+    )
 
 
 class WebsiteSubmitForm(forms.ModelForm):
@@ -44,14 +74,34 @@ class WebsiteSubmitForm(forms.ModelForm):
             }
         ),
     )
+    thumbnail_upload = forms.ImageField(
+        required=False,
+        label='تصویر بندانگشتی',
+        help_text='تصویر پس از بررسی کارکنان نمایش داده می‌شود.',
+    )
+    screenshot_upload = forms.ImageField(
+        required=False,
+        label='تصویر صفحهٔ وب‌سایت',
+        help_text='تصویر پس از بررسی کارکنان نمایش داده می‌شود.',
+    )
+    favicon_upload = forms.ImageField(
+        required=False,
+        label='آیکون وب‌سایت',
+        help_text='آیکون پس از بررسی کارکنان نمایش داده می‌شود.',
+    )
 
     class Meta:
         model = Website
+        labels = {'country_code': 'کشور پیشنهادی'}
+        help_texts = {
+            'country_code': 'کشور پیشنهادی تا زمان تأیید کارکنان نمایش داده نمی‌شود.'
+        }
         fields = [
             'title',
             'url',
             'description',
             'category',
+            'country_code',
             'owner_name',
             'owner_email',
             'hide_owner_info',
@@ -68,6 +118,7 @@ class WebsiteSubmitForm(forms.ModelForm):
                 'placeholder': 'توضیحات...',
             },
             'category': {'class': 'form-control'},
+            'country_code': {'class': 'form-select'},
             'owner_name': {'class': 'form-control', 'placeholder': 'نام شما'},
             'owner_email': {'class': 'form-control', 'placeholder': 'ایمیل شما'},
             'hide_owner_info': {'class': 'form-check-input mt-2'},
@@ -75,6 +126,37 @@ class WebsiteSubmitForm(forms.ModelForm):
         for name, attrs in widgets.items():
             if name in self.fields:
                 self.fields[name].widget.attrs.update(attrs)
+        for field_name in ('thumbnail_upload', 'screenshot_upload', 'favicon_upload'):
+            self.fields[field_name].widget.attrs.update(
+                {'class': 'form-control', 'accept': 'image/*'}
+            )
+
+    def clean_thumbnail_upload(self):
+        image = self.cleaned_data.get('thumbnail_upload')
+        return _compress_uploaded_image(image, (640, 480)) if image else image
+
+    def clean_screenshot_upload(self):
+        image = self.cleaned_data.get('screenshot_upload')
+        return _compress_uploaded_image(image, (1600, 1000)) if image else image
+
+    def clean_favicon_upload(self):
+        image = self.cleaned_data.get('favicon_upload')
+        return _compress_uploaded_image(image, (256, 256)) if image else image
+
+    def clean(self):
+        cleaned_data = super().clean()
+        total_size = sum(
+            image.size
+            for field_name in (
+                'thumbnail_upload',
+                'screenshot_upload',
+                'favicon_upload',
+            )
+            if (image := self.files.get(field_name))
+        )
+        if total_size > 20 * 1024 * 1024:
+            raise ValidationError('حجم مجموع تصاویر نباید بیشتر از ۲۰ مگابایت باشد.')
+        return cleaned_data
 
     def clean_url(self):
         url = self.cleaned_data.get('url', '').strip()
@@ -101,7 +183,24 @@ class WebsiteSubmitForm(forms.ModelForm):
         return slug
 
     def save(self, commit=True):
+        prior_country_code = self.instance.country_code if self.instance.pk else ''
+        prior_country_confirmed = (
+            self.instance.country_confirmed if self.instance.pk else False
+        )
         website = super().save(commit=False)
+
+        country_code = self.cleaned_data.get('country_code', '')
+        if country_code and country_code != prior_country_code:
+            website.country_source = 'owner'
+            website.country_confirmed = False
+        elif not country_code:
+            if prior_country_confirmed:
+                website.country_source = ''
+                website.country_confirmed = False
+            else:
+                website.country_code = suggest_country_code(website.url)
+                website.country_source = 'domain' if website.country_code else ''
+                website.country_confirmed = False
 
         custom_slug = self.cleaned_data.get('custom_slug')
         if custom_slug:

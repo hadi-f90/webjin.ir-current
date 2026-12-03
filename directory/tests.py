@@ -3,11 +3,14 @@ import re
 import json
 import subprocess
 import sys
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from datetime import timedelta
 from decimal import Decimal
 from django.contrib import admin
 from django.test import TestCase, Client, RequestFactory, override_settings
 from django.contrib.auth.models import User, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.conf import settings
@@ -17,8 +20,10 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from unittest.mock import patch, MagicMock
-from .models import Website, Category, Rating, Review, Report
+from PIL import Image
+from .models import Website, WebsiteMedia, Category, Rating, Review, Report
 from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
+from .countries import country_flag_emoji, suggest_country_code
 from taggit.models import Tag
 
 
@@ -64,6 +69,20 @@ class SeoMetadataTests(TestCase):
             unknown_category_response,
             'name="robots" content="noindex, follow"',
         )
+
+    def test_homepage_seo_metadata_and_headings_use_a_relevant_keyword(self):
+        response = self.client.get(reverse("index"))
+        content = response.content.decode()
+
+        self.assertGreaterEqual(len(response.context["seo_title"]), 30)
+        self.assertIn(f'<title>{response.context["seo_title"]}</title>', content)
+        self.assertContains(
+            response,
+            '<meta name="keywords" content="وب‌سایت‌های ایرانی و فارسی">',
+        )
+        self.assertContains(response, "<h1")
+        self.assertContains(response, "<h2")
+        self.assertIn("وب‌سایت‌های ایرانی و فارسی", content)
 
     def test_pending_detail_is_not_indexable(self):
         pending = Website.objects.create(
@@ -2978,7 +2997,8 @@ class PerformanceTests(TestCase):
                 category=self.category
             )
 
-        with self.assertNumQueries(6):  # featured buckets, count, categories, tags, page
+        ContentType.objects.get_for_model(Website)
+        with self.assertNumQueries(7):  # includes one shared approved-media query
             response = self.client.get(reverse('index'))
 
         self.assertEqual(response.status_code, 200)
@@ -2992,7 +3012,8 @@ class PerformanceTests(TestCase):
             category=self.category
         )
 
-        with self.assertNumQueries(4):  # website+category, tags prefetch, related, reviews
+        ContentType.objects.get_for_model(Website)
+        with self.assertNumQueries(6):  # includes approved-media prefetch and atomic view update
             response = self.client.get(reverse('website_detail', kwargs={'slug': website.slug}))
 
         self.assertEqual(response.status_code, 200)
@@ -3064,3 +3085,318 @@ class PaginationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         # Django returns last page for out of range
         self.assertTrue(response.context['page_obj'].has_next() is False)
+class WebsiteViewCountTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user('website-owner', password='pass12345')
+        self.website = Website.objects.create(
+            title='View Count Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            created_by=self.owner,
+        )
+
+    def test_story_3_public_detail_get_increments_aggregate_count(self):
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 1)
+        self.assertContains(response, 'بازدید: ۱')
+
+    def test_story_3_authenticated_owner_does_not_increment_count(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+    def test_story_3_staff_does_not_increment_count(self):
+        staff_user = User.objects.create_user(
+            'website-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+    def test_story_3_pending_website_does_not_accrue_public_views(self):
+        pending_website = Website.objects.create(
+            title='Pending Website',
+            url='https://pending.example',
+            status=Website.STATUS_PENDING,
+        )
+
+        response = self.client.get(pending_website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 404)
+        pending_website.refresh_from_db()
+        self.assertEqual(pending_website.view_count, 0)
+
+
+class StaffSEOCheckerAccessTests(TestCase):
+    def test_story_3_dashboard_staff_can_open_seo_checker(self):
+        staff_user = User.objects.create_user(
+            'seo-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get('/django-check-seo/?page=/')
+
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(ALLOWED_HOSTS=['webjin.ir', 'testserver'])
+    def test_staff_checker_fetches_relative_page_using_validated_host(self):
+        staff_user = User.objects.create_user(
+            'seo-host-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        Website.objects.create(
+            title='External reference',
+            url='https://external.test',
+            status=Website.STATUS_APPROVED,
+            created_by=staff_user,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(
+            '/django-check-seo/?page=/',
+            HTTP_HOST='webjin.ir',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('DisallowedHost', response.context['text'])
+        self.assertEqual(response.context['keywords'], ['وب‌سایت‌های ایرانی و فارسی'])
+        findings = {
+            str(item.name)
+            for item in response.context['problems'] + response.context['warnings']
+        }
+        for resolved_finding in (
+            'No keywords defined for this page',
+            'No meta description',
+            'No keyword in h1',
+            'Meta title tag is too short',
+            'Meta title tag do not contain any keyword',
+            'No keyword in first paragraph',
+            'No keyword in h2 tags',
+            'Not enough external links',
+        ):
+            with self.subTest(finding=resolved_finding):
+                self.assertNotIn(resolved_finding, findings)
+
+    def test_seo_checker_internal_client_host_is_allowed(self):
+        self.assertIn('testserver', settings.ALLOWED_HOSTS)
+
+    def test_story_3_non_staff_cannot_open_seo_checker(self):
+        user = User.objects.create_user('seo-user', password='pass12345')
+        self.client.force_login(user)
+
+        response = self.client.get('/django-check-seo/')
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_staff_can_edit_keywords_with_csrf_and_non_staff_cannot(self):
+        from django_check_seo.models import Keyword, Page
+
+        staff_user = User.objects.create_user(
+            'seo-keyword-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(staff_user)
+        edit_url = reverse('keywords_edit')
+        get_response = csrf_client.get(edit_url, {'path': '/csrf-check/'})
+        csrf_token = csrf_client.cookies['csrftoken'].value
+
+        rejected_response = csrf_client.post(
+            edit_url,
+            {'path': '/csrf-check/', 'action': 'add', 'keyword': 'csrf-keyword'},
+        )
+        accepted_response = csrf_client.post(
+            edit_url,
+            {'path': '/csrf-check/', 'action': 'add', 'keyword': 'csrf-keyword'},
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+
+        self.assertEqual(get_response.status_code, 200)
+        self.assertEqual(rejected_response.status_code, 403)
+        self.assertEqual(accepted_response.status_code, 200)
+        self.assertTrue(Page.objects.filter(path='/csrf-check/').exists())
+        self.assertTrue(Keyword.objects.filter(name='csrf-keyword').exists())
+
+        non_staff_client = Client()
+        non_staff_client.force_login(
+            User.objects.create_user('seo-keyword-user', password='pass12345')
+        )
+        denied_response = non_staff_client.post(
+            edit_url,
+            {'path': '/csrf-check/', 'action': 'add', 'keyword': 'forbidden'},
+        )
+        self.assertEqual(denied_response.status_code, 302)
+
+
+class MobileDiscoveryTemplateTests(TestCase):
+    def test_story_6_filters_are_collapsed_and_results_precede_sidebar(self):
+        response = self.client.get(reverse('index'))
+        content = response.content.decode()
+
+        self.assertContains(response, 'data-bs-target="#discoveryFilters"')
+        self.assertContains(response, 'aria-expanded="false" aria-controls="discoveryFilters"')
+        self.assertLess(content.index('order-1 order-md-2'), content.index('order-2 order-md-1'))
+
+
+class WebsiteMediaAndCountryTests(TestCase):
+    def setUp(self):
+        self.temporary_directory = TemporaryDirectory()
+        self.addCleanup(self.temporary_directory.cleanup)
+        media_root = os.path.join(self.temporary_directory.name, 'media')
+        private_media_root = os.path.join(self.temporary_directory.name, 'private')
+        self.settings_override = override_settings(
+            MEDIA_ROOT=media_root,
+            PRIVATE_MEDIA_ROOT=private_media_root,
+        )
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.website = Website.objects.create(
+            title='Media Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+
+    def create_image_upload(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (800, 600), color=(20, 100, 160)).save(
+            image_buffer,
+            format='PNG',
+        )
+        return SimpleUploadedFile(
+            'website-image.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+
+    def create_media_candidate(self):
+        form = WebsiteSubmitForm(
+            data={
+                'title': 'Media Website',
+                'url': 'https://example.com',
+                'country_code': '',
+            },
+            files={'thumbnail_upload': self.create_image_upload()},
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        image = form.cleaned_data['thumbnail_upload']
+        image.seek(0)
+        with Image.open(image) as compressed_image:
+            self.assertEqual(compressed_image.format, 'WEBP')
+            self.assertEqual(compressed_image.size, (640, 480))
+        return WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_THUMBNAIL,
+            candidate_image=image,
+        )
+
+    def test_domain_country_suggestion_is_unconfirmed_and_flag_is_localized(self):
+        form = WebsiteSubmitForm(
+            data={
+                'title': 'Iranian Website',
+                'url': 'https://example.ir',
+                'country_code': '',
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        website = form.save()
+
+        self.assertEqual(website.country_code, 'IR')
+        self.assertEqual(website.country_source, 'domain')
+        self.assertFalse(website.country_confirmed)
+        self.assertEqual(suggest_country_code('https://example.co.uk'), 'GB')
+        self.assertEqual(suggest_country_code('https://example.com'), '')
+        self.assertEqual(country_flag_emoji('IR'), '🇮🇷')
+
+    def test_country_is_public_only_after_staff_confirmation(self):
+        self.website.country_code = 'IR'
+        self.website.country_confirmed = False
+        self.website.save(update_fields=('country_code', 'country_confirmed'))
+        response = self.client.get(reverse('index'))
+        self.assertNotContains(response, 'website-country')
+
+        self.website.country_confirmed = True
+        self.website.save(update_fields=('country_confirmed',))
+        response = self.client.get(reverse('index'))
+
+        self.assertContains(response, '🇮🇷')
+        self.assertContains(response, 'ایران')
+
+    def test_media_review_keeps_candidates_private_and_shows_approved_derivative(self):
+        media = self.create_media_candidate()
+        staff_user = User.objects.create_user(
+            'media-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        preview_response = self.client.get(
+            reverse('website_media_preview', kwargs={'pk': media.pk})
+        )
+        self.assertEqual(preview_response.status_code, 200)
+        self.assertFalse(media.candidate_image.storage.base_url)
+
+        review_response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': media.pk}),
+            {'action': 'approve'},
+        )
+
+        self.assertEqual(review_response.status_code, 302)
+        media.refresh_from_db()
+        self.assertEqual(media.status, WebsiteMedia.STATUS_APPROVED)
+        self.assertTrue(media.is_current)
+        self.assertFalse(media.candidate_image)
+        self.assertTrue(media.approved_image)
+        index_response = self.client.get(reverse('index'))
+        self.assertIn(
+            reverse('public_website_media', kwargs={'pk': media.pk}),
+            index_response.content.decode(),
+        )
+        public_response = self.client.get(
+            reverse('public_website_media', kwargs={'pk': media.pk})
+        )
+        self.assertEqual(public_response.status_code, 200)
+        with self.assertRaises(ValueError):
+            media.approved_image.url
+
+        self.website.is_deleted = True
+        self.website.save(update_fields=('is_deleted',))
+        hidden_response = self.client.get(
+            reverse('public_website_media', kwargs={'pk': media.pk})
+        )
+        self.assertEqual(hidden_response.status_code, 404)
+
+    def test_non_staff_cannot_preview_or_review_media(self):
+        media = self.create_media_candidate()
+        user = User.objects.create_user('media-user', password='pass12345')
+        self.client.force_login(user)
+
+        preview_response = self.client.get(
+            reverse('website_media_preview', kwargs={'pk': media.pk})
+        )
+        review_response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': media.pk}),
+            {'action': 'approve'},
+        )
+
+        self.assertEqual(preview_response.status_code, 302)
+        self.assertEqual(review_response.status_code, 302)
+        media.refresh_from_db()
+        self.assertEqual(media.status, WebsiteMedia.STATUS_PENDING)

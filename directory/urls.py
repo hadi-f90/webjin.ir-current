@@ -39,6 +39,31 @@ urlpatterns = [
 
     # Admin
     path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path(
+        'admin-dashboard/contact/<int:pk>/status/',
+        views.update_contact_spam_status,
+        name='update_contact_spam_status',
+    ),
+    path(
+        'admin-dashboard/contact/<int:pk>/delete/',
+        views.delete_contact_message,
+        name='delete_contact_message',
+    ),
+    path(
+        'admin-dashboard/media/<int:pk>/preview/',
+        views.website_media_preview,
+        name='website_media_preview',
+    ),
+    path(
+        'admin-dashboard/media/<int:pk>/review/',
+        views.review_website_media,
+        name='review_website_media',
+    ),
+    path(
+        'website-media/<int:pk>/',
+        views.public_website_media,
+        name='public_website_media',
+    ),
     path('approve/<int:pk>/', views.approve_website_ajax, name='approve_website'),
     path('ajax/reject/<int:pk>/', views.reject_website_ajax, name='reject_website_ajax'),
     path('ajax/delete/<int:pk>/', views.delete_website_ajax, name='delete_website_ajax'),

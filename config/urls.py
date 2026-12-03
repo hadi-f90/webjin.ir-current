@@ -21,8 +21,10 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.contrib.sitemaps.views import sitemap
 from django.http import HttpResponse
+from django.contrib.admin.views.decorators import staff_member_required
 
 from directory.sitemaps import ApprovedWebsiteSitemap
+from .seo_views import StaffSEOIndexView, StaffSEOKeywordsEditView
 
 
 def robots_txt(request):
@@ -55,7 +57,16 @@ urlpatterns = [
     path("captcha/", include("captcha.urls")),
     re_path(r"^contact(_?(us|me))?/", include("contact.urls"), name="contact_page"),
     re_path(r"^comments/", include("django_comments.urls")),
-    path("django-check-seo/", include("django_check_seo.urls")),
+    path(
+        "django-check-seo/",
+        staff_member_required(StaffSEOIndexView.as_view()),
+        name="Index",
+    ),
+    path(
+        "django-check-seo/keywords-edit/",
+        staff_member_required(StaffSEOKeywordsEditView.as_view()),
+        name="keywords_edit",
+    ),
     path('', include('directory.urls')),
 ]
 

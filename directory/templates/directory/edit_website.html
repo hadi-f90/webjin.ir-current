@@ -10,7 +10,7 @@
                 <h4 class="mb-0"><i class="bi bi-pencil"></i> ویرایش وب‌سایت</h4>
             </div>
             <div class="card-body">
-                <form method="post" id="websiteForm">
+                <form method="post" enctype="multipart/form-data" id="websiteForm">
                     {% csrf_token %}
 
                     <div class="mb-3">
@@ -35,6 +35,14 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label" for="{{ form.country_code.id_for_label }}">
+                            {{ form.country_code.label }}
+                        </label>
+                        {{ form.country_code }}
+                        <small class="form-text">{{ form.country_code.help_text }}</small>
+                    </div>
+
+                    <div class="mb-3">
                         <label class="form-label">برچسب‌ها</label>
                         <div class="position-relative">
                             <input type="text" id="tagInput" class="form-control"
@@ -54,6 +62,21 @@
                         <label class="form-label">توضیحات *</label>
                         {{ form.description }}
                     </div>
+
+                    <fieldset class="mb-3">
+                        <legend class="form-label fw-bold">تصاویر اختیاری وب‌سایت</legend>
+                        <p class="form-text">تصاویر پس از بررسی کارکنان نمایش داده می‌شوند.</p>
+                        {% for field in form %}
+                        {% if field.name == 'thumbnail_upload' or field.name == 'screenshot_upload' or field.name == 'favicon_upload' %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}<small class="form-text">{{ field.help_text }}</small>{% endif %}
+                            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </fieldset>
 
                     <div class="row">
                         <div class="col-md-6 mb-3">

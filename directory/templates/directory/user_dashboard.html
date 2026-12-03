@@ -20,6 +20,7 @@
                             <th>عنوان</th>
                             <th>وضعیت</th>
                             <th>تاریخ</th>
+                            <th>آمار</th>
                             <th>عملیات</th>
                         </tr>
                     </thead>
@@ -39,6 +40,12 @@
                                 {% endif %}
                             </td>
                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
+                            <td>
+                                <small class="d-flex flex-column">
+                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                </small>
+                            </td>
                             <td>
                                 <form method="post" action="{% url 'delete_my_website' website.pk %}">
                                     {% csrf_token %}

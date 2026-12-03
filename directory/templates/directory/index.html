@@ -1,9 +1,12 @@
 {% extends 'directory/base.html' %}
 {% load farsi_tags %}
 {% load website_tags %}
-{% block title %}راهنمای وب ایران{% endblock %}
+{% block title %}{{ seo_title }}{% endblock %}
 
 {% block head %}
+{% if not selected_category and not selected_tag and not request.GET.search %}
+<meta name="keywords" content="وب‌سایت‌های ایرانی و فارسی">
+{% endif %}
 <script type="application/ld+json" nonce="{{ request.csp_nonce }}">
 {
   "@context": "https://schema.org",
@@ -39,54 +42,15 @@
     </form>
 </div>
 
+<button class="btn btn-outline-secondary d-md-none mb-3" type="button"
+    data-bs-toggle="collapse" data-bs-target="#discoveryFilters"
+    aria-expanded="false" aria-controls="discoveryFilters">
+    <i class="bi bi-funnel" aria-hidden="true"></i> فیلتر دسته‌بندی و برچسب
+</button>
+
 <div class="row">
-    <!-- Sidebar -->
-    <div class="col-md-3">
-        <!-- Categories -->
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <h6 class="mb-0"><i class="bi bi-folder"></i> دسته‌بندی‌ها</h6>
-            </div>
-            <div class="list-group list-group-flush">
-                <a href="{% url 'index' %}"
-                    class="list-group-item list-group-item-action {% if not selected_category %}active{% endif %}">
-                    همه وب‌سایت‌ها
-                </a>
-                {% for category in categories %}
-                <a href="?category={{ category.slug }}"
-                    class="list-group-item list-group-item-action {% if selected_category and selected_category.slug == category.slug %}active{% endif %}">
-                    <i class="{{ category.icon }}"></i> {{ category.name }}
-                    <span class="badge bg-secondary float-end">{{ category.website_count|to_hindi }}</span>
-                </a>
-                {% empty %}
-                <p class="list-group-item text-muted mb-0">دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Popular Tags Accordion -->
-        <div class="card mb-4">
-            <div class="card-header bg-secondary text-white">
-                <h6 class="mb-0" data-bs-toggle="collapse" data-bs-target="#tagsCollapse" style="cursor: pointer;">
-                    <i class="bi bi-tags"></i> برچسب‌های محبوب <i class="bi bi-chevron-down float-end"></i>
-                </h6>
-            </div>
-            <div id="tagsCollapse" class="collapse show">
-                <div class="card-body">
-                    {% for tag in all_tags %}
-                    <a href="?tag={{ tag.slug }}" class="badge bg-light text-dark text-decoration-none mb-1">
-                        {{ tag.name }} ({{ tag.website_count|to_hindi }})
-                    </a>
-                    {% empty %}
-                    <p class="text-muted mb-0">برچسبی برای نمایش وجود ندارد.</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Main Content -->
-    <div class="col-md-9">
+    <div class="col-md-9 order-1 order-md-2">
         <!-- Featured/Random Websites -->
         {% if not request.GET.search and not selected_category and not tag_slug and featured_websites %}
         <div class="card mb-4 border-info">
@@ -100,7 +64,21 @@
                         <div class="card h-100">
                             <div class="card-body">
                                 <div>
-                                    <h6><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></h6>
+                                    {% website_asset website 'thumbnail' as thumbnail %}
+                                    {% if not thumbnail %}{% website_asset website 'screenshot' as thumbnail %}{% endif %}
+                                    {% if thumbnail %}
+                                    <a href="{% url 'website_detail' website.slug %}" class="d-block mb-2">
+                                        <img class="website-card-image" src="{% url 'public_website_media' thumbnail.pk %}"
+                                            alt="تصویر {{ website.title }}" width="640" height="480" loading="lazy"
+                                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                                    </a>
+                                    {% endif %}
+                                    <div class="d-flex align-items-center gap-2">
+                                        {{ website|website_icon:32 }}
+                                        <h6 class="mb-0"><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></h6>
+                                    </div>
+                                    {% website_country website as country_display %}
+                                    {% if country_display %}<p class="small text-muted mb-1">{{ country_display }}</p>{% endif %}
                                     <p class="small text-muted mb-0">{{ website.description|truncate_persian:50 }}</p>
                                 </div>
                             </div>
@@ -126,21 +104,38 @@
             {% elif request.GET.search %}
             نتایج جستجو
             {% else %}
-            همه وب‌سایت‌ها
+            فهرست وب‌سایت‌های ایرانی و فارسی
             {% endif %}
         </h1>
-
+        {% if not selected_category and not selected_tag and not request.GET.search %}
+        <p>در وب‌جین می‌توانید وب‌سایت‌های ایرانی و فارسی را بر اساس دسته‌بندی و برچسب پیدا کنید.</p>
+        <h2 class="h5 mb-3">جستجو در فهرست وب‌سایت‌های ایرانی و فارسی</h2>
+        {% endif %}
 
         <div class="row">
             {% for website in page_obj %}
             <div class="col-md-6 col-lg-4 mb-4">
                 <div class="card website-card h-100">
                     <div class="card-body">
-                        <h5 class="card-title">
-                            <a href="{% url 'website_detail' website.slug %}" class="text-decoration-none">
-                                {{ website.title }}
-                            </a>
-                        </h5>
+                        {% website_asset website 'thumbnail' as thumbnail %}
+                        {% if not thumbnail %}{% website_asset website 'screenshot' as thumbnail %}{% endif %}
+                        {% if thumbnail %}
+                        <a href="{% url 'website_detail' website.slug %}" class="d-block mb-3">
+                            <img class="website-card-image" src="{% url 'public_website_media' thumbnail.pk %}"
+                                alt="تصویر {{ website.title }}" width="640" height="480" loading="lazy"
+                                data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                        </a>
+                        {% endif %}
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            {{ website|website_icon:32 }}
+                            <h5 class="card-title mb-0">
+                                <a href="{% url 'website_detail' website.slug %}" class="text-decoration-none">
+                                    {{ website.title }}
+                                </a>
+                            </h5>
+                        </div>
+                        {% website_country website as country_display %}
+                        {% if country_display %}<p class="small text-muted mb-2">{{ country_display }}</p>{% endif %}
                         <p class="card-text text-muted small">{{ website.description|truncate_persian:75 }}</p>
                         {% if website.category %}
                         <a href="?category={{ website.category.slug }}" class="badge bg-primary">{{ website.category.name }}</a>
@@ -152,7 +147,7 @@
                         {% endif %}
                     </div>
                     <div class="card-footer bg-transparent">
-                        <a href="{{ website.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                        <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-box-arrow-up-right"></i> بازدید
                         </a>
                         <a href="{% url 'website_detail' website.slug %}" class="btn btn-sm btn-outline-secondary">
@@ -186,6 +181,57 @@
 
         <!-- Pagination -->
         {% include 'directory/_paginator.html' %}
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-md-3 order-2 order-md-1">
+      <div class="collapse d-md-block" id="discoveryFilters">
+        <!-- Categories -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="bi bi-folder"></i> دسته‌بندی‌ها</h6>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="{% url 'index' %}"
+                    class="list-group-item list-group-item-action {% if not selected_category %}active{% endif %}">
+                    همه وب‌سایت‌ها
+                </a>
+                {% for category in categories %}
+                <a href="?category={{ category.slug }}"
+                    class="list-group-item list-group-item-action {% if selected_category and selected_category.slug == category.slug %}active{% endif %}">
+                    <i class="{{ category.icon }}"></i> {{ category.name }}
+                    <span class="badge bg-secondary float-end">{{ category.website_count|to_hindi }}</span>
+                </a>
+                {% empty %}
+                <p class="list-group-item text-muted mb-0">دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Popular Tags Accordion -->
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+                <button class="btn btn-link text-white text-decoration-none p-0 w-100 text-start"
+                    type="button" data-bs-toggle="collapse" data-bs-target="#tagsCollapse"
+                    aria-expanded="true" aria-controls="tagsCollapse">
+                    <i class="bi bi-tags"></i> برچسب‌های محبوب
+                </button>
+            </div>
+            <div id="tagsCollapse" class="collapse show">
+                <div class="card-body">
+                    {% for tag in all_tags %}
+                    <a href="?tag={{ tag.slug }}" class="badge bg-light text-dark text-decoration-none mb-1">
+                        {{ tag.name }} ({{ tag.website_count|to_hindi }})
+                    </a>
+                    {% empty %}
+                    <p class="text-muted mb-0">برچسبی برای نمایش وجود ندارد.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}

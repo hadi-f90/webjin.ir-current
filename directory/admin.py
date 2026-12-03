@@ -16,6 +16,9 @@ class WebsiteAdmin(admin.ModelAdmin):
         'category',
         'status',
         'is_deleted',
+        'country_code',
+        'country_confirmed',
+        'country_source',
         'average_rating',
         'total_ratings',
         'created_at',
@@ -37,6 +40,15 @@ class WebsiteAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    def save_model(self, request, obj, form, change):
+        if not obj.country_code:
+            obj.country_source = ''
+            obj.country_confirmed = False
+        elif {'country_code', 'country_confirmed'} & set(form.changed_data):
+            obj.country_source = 'staff'
+        super().save_model(request, obj, form, change)
+
 
 @admin.register(Rating)
 class RatingAdmin(admin.ModelAdmin):

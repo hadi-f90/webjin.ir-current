@@ -2,6 +2,26 @@
 .navbar-brand {
     font-weight: bold;
 }
+
+:focus-visible {
+    outline: 3px solid #005fcc;
+    outline-offset: 3px;
+}
+
+[data-theme="dark"] :focus-visible {
+    outline-color: #ffdf6e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
 /* Navbar Fix - Solid background on scroll */
 .navbar.sticky-top {
     background-color: #ffffff !important;
@@ -228,6 +248,60 @@
 
 .website-card {
     transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.website-card-image,
+.website-detail-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    object-fit: cover;
+}
+
+.website-card-image {
+    aspect-ratio: 4 / 3;
+}
+
+.website-detail-image {
+    aspect-ratio: 16 / 10;
+}
+
+.website-icon {
+    display: inline-block;
+    flex: none;
+    object-fit: contain;
+    border-radius: 0.375rem;
+}
+
+.website-icon-fallback {
+    display: inline-flex;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    background: var(--bg-tertiary, #64748b);
+    color: var(--text-primary, #fff);
+    font-weight: 700;
+}
+
+.website-icon-fallback-large {
+    width: 4rem;
+    height: 4rem;
+    font-size: 1.5rem;
+}
+
+.website-image-fallback {
+    display: flex;
+    min-height: 8rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    background: var(--bg-tertiary, #e9ecef);
+    color: var(--text-secondary, #495057);
+    text-align: center;
 }
 
 .website-card:hover {

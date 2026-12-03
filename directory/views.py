@@ -1,22 +1,26 @@
 from functools import wraps
+import mimetypes
 
 from django.urls import reverse
 from django.db.models.manager import BaseManager
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import Http404, HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.contrib import messages
+from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, logout, authenticate
-from django.db.models import Q, Count
+from django.db import transaction
+from django.db.models import F, Q, Count, Prefetch
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 import json
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.contrib.admin.views.decorators import staff_member_required
-from .models import Website, Category, Rating, Review, Report
+from .models import Website, WebsiteMedia, Category, Rating, Review, Report
+from contact.models import Contact
 from .forms import (
     WebsiteSubmitForm,
     PublicWebsiteSubmitForm,
@@ -54,6 +58,39 @@ def _soft_delete_website(website, actor, reason):
     website.deletion_reason = (reason or '').strip()
     website.save(
         update_fields=('is_deleted', 'deleted_at', 'deleted_by', 'deletion_reason', 'updated_at')
+    )
+
+
+def _save_website_media(website, form, request):
+    source = (
+        WebsiteMedia.SOURCE_STAFF_UPLOAD
+        if request.user.is_authenticated and request.user.is_staff
+        else WebsiteMedia.SOURCE_OWNER_UPLOAD
+    )
+    for form_field, asset_type in (
+        ('thumbnail_upload', WebsiteMedia.TYPE_THUMBNAIL),
+        ('screenshot_upload', WebsiteMedia.TYPE_SCREENSHOT),
+        ('favicon_upload', WebsiteMedia.TYPE_FAVICON),
+    ):
+        image = form.cleaned_data.get(form_field)
+        if image:
+            WebsiteMedia.objects.create(
+                website=website,
+                asset_type=asset_type,
+                source=source,
+                candidate_image=image,
+                submitted_by=request.user if request.user.is_authenticated else None,
+            )
+
+
+def _approved_media_prefetch():
+    return Prefetch(
+        'media_assets',
+        queryset=WebsiteMedia.objects.filter(
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+        ),
+        to_attr='approved_media_assets',
     )
 
 
@@ -150,6 +187,20 @@ def index(request):
     paginator = Paginator(websites, 12)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
+    page_websites = list(page_obj.object_list)
+    media_website_ids = {
+        website.pk for website in (*featured_websites, *page_websites)
+    }
+    approved_media_by_website = {}
+    if media_website_ids:
+        for asset in WebsiteMedia.objects.filter(
+            website_id__in=media_website_ids,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+        ):
+            approved_media_by_website.setdefault(asset.website_id, []).append(asset)
+    for website in (*featured_websites, *page_websites):
+        website.approved_media_assets = approved_media_by_website.get(website.pk, [])
 
     is_search_page = bool(search)
     has_unknown_filter = bool(
@@ -172,7 +223,7 @@ def index(request):
         seo_title = f"نتیجه جستجو برای {search} - وب‌جین"
         seo_description = f"نتایج جستجو برای «{search}» در فهرست وب‌سایت‌های ایرانی"
     else:
-        seo_title = "راهنمای وب ایران"
+        seo_title = "وب‌جین | فهرست وب‌سایت‌های ایرانی و فارسی"
         seo_description = (
             "فهرست وب‌سایت‌های ایرانی و فارسی؛ جستجو، دسته‌بندی و معرفی "
             "وب‌سایت‌ها بر اساس برچسب"
@@ -228,7 +279,15 @@ def search_suggestions(request):
 
 def website_detail(request, slug):
     website = get_object_or_404(
-        Website.objects.select_related('category').prefetch_related('tags'),
+        Website.objects.select_related('category')
+        .annotate(
+            approved_review_count=Count(
+                'reviews',
+                filter=Q(reviews__is_approved=True),
+                distinct=True,
+            )
+        )
+        .prefetch_related('tags', _approved_media_prefetch()),
         slug=slug,
     )
     is_owner = request.user.is_authenticated and website.created_by_id == request.user.id
@@ -238,6 +297,18 @@ def website_detail(request, slug):
             raise Http404
     elif website.status != Website.STATUS_APPROVED:
         raise Http404
+    elif (
+        request.method == 'GET'
+        and not request.user.is_staff
+        and not is_owner
+    ):
+        updated_count = Website.objects.filter(
+            pk=website.pk,
+            status=Website.STATUS_APPROVED,
+            is_deleted=False,
+        ).update(view_count=F('view_count') + 1)
+        if updated_count:
+            website.view_count += 1
 
     # Prefer shared tags (prefetch avoids extra tag-id query); fill with category
     tag_ids = [t.id for t in website.tags.all()]
@@ -270,6 +341,9 @@ def website_detail(request, slug):
     related_websites = related_list
 
     reviews = website.reviews.filter(is_approved=True)[:10] if not website.is_deleted else []
+    approved_review_count = (
+        website.approved_review_count if not website.is_deleted else 0
+    )
 
     user_rating = None
     user_review = None
@@ -296,6 +370,7 @@ def website_detail(request, slug):
         'website': website,
         'related_websites': related_websites,
         'reviews': reviews,
+        'approved_review_count': approved_review_count,
         'rating_form': rating_form,
         'review_form': review_form,
         'report_form': report_form,
@@ -410,7 +485,7 @@ def submit_website(request):
             form_data = request.POST.copy()
             form_data.pop('owner_name', None)
             form_data.pop('owner_email', None)
-        form = PublicWebsiteSubmitForm(form_data)
+        form = PublicWebsiteSubmitForm(form_data, request.FILES)
         if form.is_valid():
             website = form.save(commit=False)
             website.status = Website.STATUS_PENDING
@@ -431,6 +506,7 @@ def submit_website(request):
             tag_names = [t.strip() for t in tags_input.split(',') if t.strip()]
             if tag_names:
                 website.tags.set(tag_names)
+            _save_website_media(website, form, request)
 
             if _wants_json(request):
                 return JsonResponse(
@@ -483,7 +559,7 @@ def edit_website(request, slug):
         return redirect('website_detail', slug=slug)
 
     if request.method == 'POST':
-        form = WebsiteSubmitForm(request.POST, instance=website)
+        form = WebsiteSubmitForm(request.POST, request.FILES, instance=website)
         if form.is_valid():
             prior_status = website.status
             updated = form.save(commit=False)
@@ -502,6 +578,7 @@ def edit_website(request, slug):
             tag_names = [t.strip() for t in tags_input.split(',') if t.strip()]
             if tag_names:
                 updated.tags.set(tag_names)
+            _save_website_media(updated, form, request)
 
             messages.success(request, msg)
             return redirect('user_dashboard')
@@ -615,7 +692,16 @@ def user_logout(request):
 # ==================== User Dashboard ====================
 @login_required
 def user_dashboard(request):
-    my_websites = Website.objects.filter(created_by=request.user, is_deleted=False)
+    my_websites = Website.objects.filter(
+        created_by=request.user,
+        is_deleted=False,
+    ).annotate(
+        approved_review_count=Count(
+            'reviews',
+            filter=Q(reviews__is_approved=True),
+            distinct=True,
+        )
+    )
     deleted_websites = Website.objects.filter(
         created_by=request.user,
         is_deleted=True,
@@ -685,15 +771,48 @@ def admin_dashboard(request):
     pending_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_PENDING,
         is_deleted=False,
-    ).annotate(report_count=Count('reports', distinct=True))
+    ).annotate(
+        report_count=Count(
+            'reports',
+            filter=Q(reports__is_resolved=False),
+            distinct=True,
+        ),
+        approved_review_count=Count(
+            'reviews',
+            filter=Q(reviews__is_approved=True),
+            distinct=True,
+        ),
+    )
     approved_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
-    ).annotate(report_count=Count('reports', distinct=True))
+    ).annotate(
+        report_count=Count(
+            'reports',
+            filter=Q(reports__is_resolved=False),
+            distinct=True,
+        ),
+        approved_review_count=Count(
+            'reviews',
+            filter=Q(reviews__is_approved=True),
+            distinct=True,
+        ),
+    )
     rejected_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_REJECTED,
         is_deleted=False,
-    ).annotate(report_count=Count('reports', distinct=True))
+    ).annotate(
+        report_count=Count(
+            'reports',
+            filter=Q(reports__is_resolved=False),
+            distinct=True,
+        ),
+        approved_review_count=Count(
+            'reviews',
+            filter=Q(reviews__is_approved=True),
+            distinct=True,
+        ),
+    )
     reports = Report.objects.select_related('website', 'user').filter(is_resolved=False)
     deleted_websites = Website.objects.filter(is_deleted=True).select_related(
         'category',
@@ -720,6 +839,43 @@ def admin_dashboard(request):
     recent_reviews = Review.objects.select_related('user', 'website').order_by(
         '-created_at'
     )[:10]
+    pending_media_assets = WebsiteMedia.objects.select_related(
+        'website',
+        'submitted_by',
+    ).filter(status=WebsiteMedia.STATUS_PENDING)
+    approved_media_assets = WebsiteMedia.objects.select_related(
+        'website',
+    ).filter(
+        status=WebsiteMedia.STATUS_APPROVED,
+        is_current=True,
+    )
+    contact_query = (request.GET.get('contact_query') or '').strip()
+    contact_status_filter = request.GET.get('contact_status', '')
+    contact_subject_filter = request.GET.get('contact_subject', '')
+    contacts = Contact.objects.all().order_by('-datetime_created')
+    if contact_query:
+        contacts = contacts.filter(
+            Q(name__icontains=contact_query)
+            | Q(email__icontains=contact_query)
+            | Q(message__icontains=contact_query)
+        )
+    if contact_status_filter in {'-1', '0', '1'}:
+        contacts = contacts.filter(spam_status=int(contact_status_filter))
+    else:
+        contact_status_filter = ''
+    subject_values = {str(value) for value, _label in Contact._meta.get_field('subject').choices}
+    if contact_subject_filter in subject_values:
+        contacts = contacts.filter(subject=int(contact_subject_filter))
+    else:
+        contact_subject_filter = ''
+    contact_page_obj = Paginator(contacts, 25).get_page(request.GET.get('contact_page'))
+    selected_contact = None
+    selected_contact_id = request.GET.get('contact')
+    if selected_contact_id and selected_contact_id.isdecimal():
+        selected_contact = Contact.objects.filter(pk=int(selected_contact_id)).first()
+    active_section = request.GET.get('section')
+    if active_section not in {'manage-contacts', 'manage-media'}:
+        active_section = 'dashboard-overview'
 
     # For the dashboard, we might want to count websites per tag
     # taggit handles this, but we can annotate if needed
@@ -735,10 +891,166 @@ def admin_dashboard(request):
         'report_count': reports.count(),
         'users': users,
         'recent_reviews': recent_reviews,
+        'pending_media_assets': pending_media_assets,
+        'approved_media_assets': approved_media_assets,
+        'contact_page_obj': contact_page_obj,
+        'contact_query': contact_query,
+        'contact_status_filter': contact_status_filter,
+        'contact_subject_filter': contact_subject_filter,
+        'contact_status_choices': Contact._meta.get_field('spam_status').choices,
+        'contact_subject_choices': Contact._meta.get_field('subject').choices,
+        'selected_contact': selected_contact,
+        'active_section': active_section,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
     return render(request, 'directory/admin_dashboard.html', context)
+
+
+@user_passes_test(is_admin)
+@require_GET
+def website_media_preview(request, pk):
+    media = get_object_or_404(
+        WebsiteMedia,
+        pk=pk,
+    )
+    if media.status == WebsiteMedia.STATUS_PENDING and media.candidate_image:
+        image_field = media.candidate_image
+    elif (
+        media.status == WebsiteMedia.STATUS_APPROVED
+        and media.is_current
+        and media.approved_image
+    ):
+        image_field = media.approved_image
+    else:
+        raise Http404
+    image = image_field.open('rb')
+    content_type = mimetypes.guess_type(image_field.name)[0]
+    return FileResponse(image, content_type=content_type or 'application/octet-stream')
+
+
+@require_GET
+def public_website_media(request, pk):
+    media = get_object_or_404(
+        WebsiteMedia.objects.select_related('website'),
+        pk=pk,
+        status=WebsiteMedia.STATUS_APPROVED,
+        is_current=True,
+        website__status=Website.STATUS_APPROVED,
+        website__is_deleted=False,
+    )
+    if not media.approved_image:
+        raise Http404
+    image = media.approved_image.open('rb')
+    content_type = mimetypes.guess_type(media.approved_image.name)[0]
+    return FileResponse(image, content_type=content_type or 'application/octet-stream')
+
+
+@require_POST
+@user_passes_test(is_admin)
+def review_website_media(request, pk):
+    media = get_object_or_404(WebsiteMedia, pk=pk)
+    action = request.POST.get('action')
+    if action not in {'approve', 'reject', 'remove'}:
+        messages.error(request, 'عملیات انتخاب‌شده معتبر نیست.')
+        return redirect(
+            f"{reverse('admin_dashboard')}?section=manage-media#manage-media"
+        )
+
+    if action == 'approve':
+        candidate_name = ''
+        candidate_storage = None
+        approved = False
+        with transaction.atomic():
+            Website.objects.select_for_update().get(pk=media.website_id)
+            media.refresh_from_db()
+            if media.status == WebsiteMedia.STATUS_PENDING and media.candidate_image:
+                candidate_name = media.candidate_image.name
+                candidate_storage = media.candidate_image.storage
+                media.candidate_image.open('rb')
+                image_content = ContentFile(media.candidate_image.read())
+                image_name = candidate_name.rsplit('/', 1)[-1]
+                media.candidate_image.close()
+                WebsiteMedia.objects.select_for_update().filter(
+                    website=media.website,
+                    asset_type=media.asset_type,
+                    status=WebsiteMedia.STATUS_APPROVED,
+                    is_current=True,
+                ).update(is_current=False)
+                media.approved_image.save(image_name, image_content, save=False)
+                media.candidate_image = ''
+                media.status = WebsiteMedia.STATUS_APPROVED
+                media.is_current = True
+                media.reviewed_by = request.user
+                media.reviewed_at = timezone.now()
+                media.save(
+                    update_fields=(
+                        'approved_image',
+                        'candidate_image',
+                        'status',
+                        'reviewed_by',
+                        'reviewed_at',
+                    )
+                )
+                approved = True
+        if not approved:
+            messages.error(request, 'فایل رسانه برای بررسی پیدا نشد یا قبلاً بررسی شده است.')
+        else:
+            candidate_storage.delete(candidate_name)
+            messages.success(request, 'رسانهٔ وب‌سایت تأیید شد.')
+    elif action == 'reject' and media.status == WebsiteMedia.STATUS_PENDING:
+        media.candidate_image.delete(save=False)
+        media.candidate_image = ''
+        media.status = WebsiteMedia.STATUS_REJECTED
+        media.reviewed_by = request.user
+        media.reviewed_at = timezone.now()
+        media.save(
+            update_fields=('candidate_image', 'status', 'reviewed_by', 'reviewed_at')
+        )
+        messages.success(request, 'رسانهٔ پیشنهادی رد شد.')
+    elif (
+        action == 'remove'
+        and media.status == WebsiteMedia.STATUS_APPROVED
+        and media.is_current
+    ):
+        media.approved_image.delete(save=False)
+        media.delete()
+        messages.success(request, 'رسانه از وب‌سایت حذف شد.')
+    else:
+        messages.error(request, 'وضعیت این رسانه با عملیات انتخاب‌شده سازگار نیست.')
+
+    return redirect(
+        f"{reverse('admin_dashboard')}?section=manage-media#manage-media"
+    )
+
+
+def _contact_dashboard_redirect():
+    return redirect(
+        f"{reverse('admin_dashboard')}?section=manage-contacts#manage-contacts"
+    )
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_contact_spam_status(request, pk):
+    contact = get_object_or_404(Contact, pk=pk)
+    spam_status = request.POST.get('spam_status')
+    if spam_status not in {'0', '1'}:
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _contact_dashboard_redirect()
+    contact.spam_status = int(spam_status)
+    contact.save(update_fields=('spam_status',))
+    messages.success(request, 'وضعیت پیام به‌روزرسانی شد.')
+    return _contact_dashboard_redirect()
+
+
+@require_POST
+@user_passes_test(is_admin)
+def delete_contact_message(request, pk):
+    contact = get_object_or_404(Contact, pk=pk)
+    contact.delete()
+    messages.success(request, 'پیام حذف شد.')
+    return _contact_dashboard_redirect()
 
 @require_POST
 @staff_ajax_required

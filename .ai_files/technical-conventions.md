@@ -94,7 +94,10 @@ For day-to-day coding style, see `.ai_files/coding-conventions.md` when it exist
 ## Static & media
 
 - `STATICFILES_DIRS` → project `static/`; collect to `staticfiles/`
-- User uploads under `MEDIA_ROOT` (if added); django-cleanup for orphaned files
+- Website image candidates and approved derivatives live under `PRIVATE_MEDIA_ROOT`;
+  pending files have no public URL, and approved files are served only through a
+  view that checks the website and asset approval state. Keep both media roots
+  out of version control; django-cleanup handles orphaned files.
 
 ## Testing expectations
 

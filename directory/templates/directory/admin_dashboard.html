@@ -128,7 +128,8 @@
             <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link active" href="#dashboard-overview" data-bs-toggle="tab" role="tab">
+                    <a class="nav-link{% if active_section != 'manage-contacts' and active_section != 'manage-media' %} active{% endif %}"
+                        href="#dashboard-overview" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-house-door"></i> نمای کلی
                     </a>
                 </li>
@@ -167,6 +168,22 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link{% if active_section == 'manage-contacts' %} active{% endif %}"
+                        href="#manage-contacts" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-envelope"></i> پیام‌های تماس
+                        <span class="badge bg-secondary badge-notification">{{ contact_page_obj.paginator.count|to_hindi }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link{% if active_section == 'manage-media' %} active{% endif %}"
+                        href="#manage-media" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-images"></i> رسانه‌ها
+                        {% if pending_media_assets %}
+                        <span class="badge bg-warning badge-notification">{{ pending_media_assets.count|to_hindi }}</span>
+                        {% endif %}
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="#manage-categories" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-folder"></i> دسته‌بندی‌ها
                     </a>
@@ -177,7 +194,7 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="/django-check-seo/" target="_blank" rel="noopener">
+                    <a class="nav-link" href="{% url 'Index' %}?page=/" target="_blank" rel="noopener">
                         <i class="bi bi-search"></i> بررسی سئو
                     </a>
                 </li>
@@ -189,7 +206,8 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade show active" id="dashboard-overview" role="tabpanel">
+                <div class="tab-pane fade{% if active_section != 'manage-contacts' and active_section != 'manage-media' %} show active{% endif %}"
+                    id="dashboard-overview" role="tabpanel">
                     <h3 class="mb-4">نمای کلی سیستم</h3>
                     <div class="row mb-4">
                         <div class="col-md-3">
@@ -300,8 +318,7 @@
                                             <th>دسته</th>
                                             <th>ثبت‌کننده</th>
                                             <th>تاریخ</th>
-                                            <th>امتیازها</th>
-                                            <th>گزارش‌ها</th>
+                                            <th>آمار</th>
                                             <th>عملیات</th>
                                         </tr>
                                     </thead>
@@ -313,8 +330,13 @@
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_by.username|default:website.owner_name }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
-                                            <td>{{ website.total_ratings|to_hindi }}</td>
-                                            <td>{{ website.report_count|to_hindi }}</td>
+                                            <td>
+                                                <small class="d-flex flex-column">
+                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                </small>
+                                            </td>
                                             <td>
                                                 <div class="btn-group">
                                                     <button class="btn btn-sm btn-success" data-bs-toggle="modal"
@@ -355,8 +377,7 @@
                                             <th>لینک</th>
                                             <th>دسته</th>
                                             <th>تاریخ</th>
-                                            <th>امتیازها</th>
-                                            <th>گزارش‌ها</th>
+                                            <th>آمار</th>
                                             <th>وضعیت</th>
                                             <th>عملیات</th>
                                         </tr>
@@ -368,8 +389,13 @@
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
-                                            <td>{{ website.total_ratings|to_hindi }}</td>
-                                            <td>{{ website.report_count|to_hindi }}</td>
+                                            <td>
+                                                <small class="d-flex flex-column">
+                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                </small>
+                                            </td>
                                             <td><span class="badge bg-success">تأیید</span></td>
                                             <td>
                                                 <div class="btn-group">
@@ -422,8 +448,7 @@
                                             <th>دسته</th>
                                             <th>تاریخ</th>
                                             <th>دلیل رد</th>
-                                            <th>امتیازها</th>
-                                            <th>گزارش‌ها</th>
+                                            <th>آمار</th>
                                             <th>وضعیت</th>
                                             <th>عملیات</th>
                                         </tr>
@@ -436,8 +461,13 @@
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>{{ website.rejection_reason|default:"ثبت نشده است."|truncatechars:50 }}</td>
-                                            <td>{{ website.total_ratings|to_hindi }}</td>
-                                            <td>{{ website.report_count|to_hindi }}</td>
+                                            <td>
+                                                <small class="d-flex flex-column">
+                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                </small>
+                                            </td>
                                             <td><span class="badge bg-danger">رد شده</span></td>
                                             <td>
                                                 <div class="btn-group">
@@ -518,6 +548,207 @@
                     </div>
                     {% else %}
                     <div class="alert alert-success">گزارش جدیدی وجود ندارد.</div>
+                    {% endif %}
+                </div>
+
+                <div class="tab-pane fade{% if active_section == 'manage-contacts' %} show active{% endif %}"
+                    id="manage-contacts" role="tabpanel">
+                    <h3 class="mb-4">مدیریت پیام‌های تماس</h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
+                        <input type="hidden" name="section" value="manage-contacts">
+                        <div class="col-lg-5">
+                            <label class="form-label" for="contactQuery">جستجو</label>
+                            <input class="form-control" id="contactQuery" name="contact_query"
+                                value="{{ contact_query }}" placeholder="نام، ایمیل یا متن پیام">
+                        </div>
+                        <div class="col-sm-5 col-lg-3">
+                            <label class="form-label" for="contactStatusFilter">وضعیت</label>
+                            <select class="form-select" id="contactStatusFilter" name="contact_status">
+                                <option value="">همه وضعیت‌ها</option>
+                                {% for value, label in contact_status_choices %}
+                                <option value="{{ value }}" {% if contact_status_filter == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-5 col-lg-3">
+                            <label class="form-label" for="contactSubjectFilter">موضوع</label>
+                            <select class="form-select" id="contactSubjectFilter" name="contact_subject">
+                                <option value="">همه موضوع‌ها</option>
+                                {% for value, label in contact_subject_choices %}
+                                <option value="{{ value }}" {% if contact_subject_filter == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-2 col-lg-1 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit" aria-label="جستجو">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if selected_contact %}
+                    <section class="card card-theme mb-4" aria-labelledby="selectedContactTitle">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h4 class="h6 mb-0" id="selectedContactTitle">پیام کامل</h4>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{% url 'admin_dashboard' %}?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}#manage-contacts">
+                                بازگشت به فهرست
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>نام:</strong> {{ selected_contact.name }}</p>
+                            <p><strong>ایمیل:</strong> <a href="mailto:{{ selected_contact.email }}">{{ selected_contact.email }}</a></p>
+                            <p><strong>موضوع:</strong> {{ selected_contact.get_subject_display }}</p>
+                            <p><strong>تاریخ:</strong> {{ selected_contact.datetime_created|to_jalali|to_hindi }}</p>
+                            <p><strong>وضعیت:</strong> {{ selected_contact.get_spam_status_display }}</p>
+                            <hr>
+                            <p class="mb-0 text-break">{{ selected_contact.message|linebreaksbr }}</p>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if contact_page_obj.object_list %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>تاریخ</th>
+                                    <th>فرستنده</th>
+                                    <th>موضوع</th>
+                                    <th>وضعیت</th>
+                                    <th>پیام</th>
+                                    <th>عملیات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for contact in contact_page_obj %}
+                                <tr>
+                                    <td>{{ contact.datetime_created|to_jalali|to_hindi }}</td>
+                                    <td>
+                                        <strong>{{ contact.name }}</strong><br>
+                                        <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>
+                                    </td>
+                                    <td>{{ contact.get_subject_display }}</td>
+                                    <td>{{ contact.get_spam_status_display }}</td>
+                                    <td>
+                                        <a href="{% url 'admin_dashboard' %}?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.number }}&contact={{ contact.pk }}#manage-contacts">
+                                            {{ contact.message|truncatechars:90 }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <form method="post" action="{% url 'update_contact_spam_status' contact.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="spam_status" value="0">
+                                                <button class="btn btn-sm btn-outline-success" type="submit">عادی</button>
+                                            </form>
+                                            <form method="post" action="{% url 'update_contact_spam_status' contact.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="spam_status" value="1">
+                                                <button class="btn btn-sm btn-outline-warning" type="submit">هرزنامه</button>
+                                            </form>
+                                            <form method="post" action="{% url 'delete_contact_message' contact.pk %}"
+                                                data-confirm-message="آیا از حذف این پیام مطمئن هستید؟">
+                                                {% csrf_token %}
+                                                <button class="btn btn-sm btn-outline-danger" type="submit">حذف</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info" role="status">پیامی با این مشخصات پیدا نشد.</div>
+                    {% endif %}
+
+                    {% if contact_page_obj.has_other_pages %}
+                    <nav aria-label="صفحه‌های پیام‌های تماس">
+                        <ul class="pagination">
+                            {% if contact_page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.previous_page_number }}#manage-contacts">قبلی</a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled"><span class="page-link">{{ contact_page_obj.number|to_hindi }} از {{ contact_page_obj.paginator.num_pages|to_hindi }}</span></li>
+                            {% if contact_page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.next_page_number }}#manage-contacts">بعدی</a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                </div>
+
+                <div class="tab-pane fade{% if active_section == 'manage-media' %} show active{% endif %}"
+                    id="manage-media" role="tabpanel">
+                    <h3 class="mb-4">بررسی رسانه‌های پیشنهادی</h3>
+                    {% if pending_media_assets %}
+                    <div class="row g-3">
+                        {% for media in pending_media_assets %}
+                        <div class="col-md-6 col-xl-4">
+                            <article class="card h-100">
+                                <div class="card-body">
+                                    <h4 class="h6">{{ media.get_asset_type_display }} — {{ media.website.title }}</h4>
+                                    <p class="small text-muted">
+                                        منبع: {{ media.get_source_display }}؛
+                                        {% if media.submitted_by %}{{ media.submitted_by.username }}{% else %}کاربر مهمان{% endif %}
+                                    </p>
+                                    <img class="website-card-image mb-3"
+                                        src="{% url 'website_media_preview' media.pk %}"
+                                        alt="پیش‌نمایش {{ media.get_asset_type_display }} برای {{ media.website.title }}"
+                                        width="640" height="480" loading="lazy" referrerpolicy="no-referrer">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <form method="post" action="{% url 'review_website_media' media.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="approve">
+                                            <button class="btn btn-sm btn-success" type="submit">
+                                                <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید
+                                            </button>
+                                        </form>
+                                        <form method="post" action="{% url 'review_website_media' media.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="reject">
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i> رد
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info" role="status">رسانهٔ در انتظار بررسی وجود ندارد.</div>
+                    {% endif %}
+                    <h4 class="h5 mt-5 mb-3">رسانه‌های تأییدشده</h4>
+                    {% if approved_media_assets %}
+                    <div class="row g-3">
+                        {% for media in approved_media_assets %}
+                        <div class="col-md-6 col-xl-4">
+                            <article class="card h-100">
+                                <div class="card-body">
+                                    <h5 class="h6">{{ media.get_asset_type_display }} — {{ media.website.title }}</h5>
+                                    <img class="website-card-image mb-3" src="{% url 'website_media_preview' media.pk %}"
+                                        alt="رسانهٔ تأییدشدهٔ {{ media.website.title }}"
+                                        width="640" height="480" loading="lazy">
+                                    <form method="post" action="{% url 'review_website_media' media.pk %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="remove">
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> حذف رسانه
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted">رسانهٔ تأییدشده‌ای وجود ندارد.</p>
                     {% endif %}
                 </div>
 

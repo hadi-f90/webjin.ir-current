@@ -19,23 +19,24 @@ class ContactFormView(FormView):
     success_url = reverse_lazy('contact_page')
     # success_url = reverse_lazy('/contact/thanks.html')
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
         """Validate the form."""
-        email = form.cleaned_data["email"]
-
-        spam_email_list = Contact.objects.filter(spam_status=True)
-        if email not in spam_email_list:
-            form.save(commit=True)
-            messages.success(self.request, self.success_message)
-            if _wants_json(self.request):
-                return JsonResponse({
-                    'status': 'success',
-                    'message': self.success_message,
-                    'redirect': str(self.get_success_url()),
-                })
-            return super(ContactFormView, self).form_valid(form)
-        else:
-            return self.form_invalid(form)
+        if self.request.user.is_authenticated:
+            form.instance.name = self.request.user.get_username()
+        form.save()
+        messages.success(self.request, self.success_message)
+        if _wants_json(self.request):
+            return JsonResponse({
+                'status': 'success',
+                'message': self.success_message,
+                'redirect': str(self.get_success_url()),
+            })
+        return super().form_valid(form)
 
     def form_invalid(self, form):
         """Show the Contact page."""
