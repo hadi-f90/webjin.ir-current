@@ -25,6 +25,18 @@ For day-to-day coding style, see `.ai_files/coding-conventions.md` when it exist
 - DB: SQLite in DEBUG; MySQL (utf8mb4) in production
 - Optional: Redis cache, django-ratelimit, django-jalali / jdatetime for display
 
+## Dependencies and ecosystem tools
+
+- Before implementing functionality that may already exist, search the installed
+  stack and maintained Django/Python packages for a suitable solution.
+- Evaluate Django/Python compatibility, maintenance activity, security posture,
+  licensing, privacy/data handling, and operational cost before adding a package.
+- Prefer existing framework or project dependencies when they meet the
+  requirement; do not add a package solely to avoid a small, well-scoped helper.
+- If no suitable package exists, implement the smallest maintainable solution
+  inside this repository. Do not publish or upload project code to a cloud
+  service/package registry without the owner's explicit approval and destination.
+
 ## Language & locale
 
 - Default `LANGUAGE_CODE = 'fa-ir'`, `TIME_ZONE = 'Asia/Tehran'`
