@@ -64,3 +64,42 @@ document.addEventListener('DOMContentLoaded', function () {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 });
+
+document.addEventListener('DOMContentLoaded', function () {
+    const copyButton = document.querySelector('[data-copy-url]');
+    const shareStatus = document.getElementById('shareStatus');
+    if (!copyButton || !shareStatus) return;
+
+    copyButton.addEventListener('click', async function () {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(copyButton.dataset.copyUrl);
+                    shareStatus.textContent = 'پیوند کپی شد.';
+                    return;
+                } catch (_clipboardError) {
+                    // Fall back when clipboard access is unavailable or denied.
+                }
+            }
+
+            const temporaryInput = document.createElement('textarea');
+            temporaryInput.value = copyButton.dataset.copyUrl;
+            temporaryInput.setAttribute('readonly', '');
+            temporaryInput.style.position = 'fixed';
+            temporaryInput.style.opacity = '0';
+            document.body.appendChild(temporaryInput);
+            let copied = false;
+            try {
+                temporaryInput.select();
+                copied = document.execCommand('copy');
+            } finally {
+                temporaryInput.remove();
+            }
+            if (!copied) throw new Error('Clipboard copy was rejected.');
+            shareStatus.textContent = 'پیوند کپی شد.';
+        } catch (error) {
+            shareStatus.textContent = 'کپی پیوند انجام نشد؛ نشانی را از نوار مرورگر کپی کنید.';
+            console.error('Unable to copy the website link:', error);
+        }
+    });
+});

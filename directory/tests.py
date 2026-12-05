@@ -1,9 +1,12 @@
+import http.client
+import ipaddress
+import json
 import os
 import re
-import json
+import socket
 import subprocess
 import sys
-from io import BytesIO
+from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 from datetime import timedelta
 from decimal import Decimal
@@ -15,6 +18,7 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.conf import settings
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -24,6 +28,13 @@ from PIL import Image
 from .models import Website, WebsiteMedia, Category, Rating, Review, Report
 from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
 from .countries import country_flag_emoji, suggest_country_code
+from .screenshot_capture import (
+    ScreenshotCaptureError,
+    _connect_public_address,
+    _start_public_only_proxy,
+    capture_website_screenshot,
+    validate_capture_url,
+)
 from taggit.models import Tag
 
 
@@ -3329,7 +3340,463 @@ class MobileDiscoveryTemplateTests(TestCase):
 
         self.assertContains(response, 'data-bs-target="#discoveryFilters"')
         self.assertContains(response, 'aria-expanded="false" aria-controls="discoveryFilters"')
+        self.assertIn('id="searchResults"', content)
+        self.assertLess(content.index('id="searchResults"'), content.index('id="discoveryFilters"'))
         self.assertLess(content.index('order-1 order-md-2'), content.index('order-2 order-md-1'))
+
+
+class WebsiteShareButtonsTests(TestCase):
+    def test_story_7_public_detail_has_copy_and_social_share_links(self):
+        website = Website.objects.create(
+            title='Shareable Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="copyWebsiteLink"')
+        self.assertContains(response, 'data-copy-url="http://testserver/website/')
+        self.assertContains(response, 'https://t.me/share/url?')
+        self.assertContains(response, 'https://wa.me/?text=')
+        self.assertContains(response, 'https://twitter.com/intent/tweet?')
+        self.assertContains(response, 'id="shareStatus"')
+
+    def test_story_7_deleted_detail_does_not_offer_sharing_to_staff(self):
+        staff_user = User.objects.create_user(
+            'share-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        website = Website.objects.create(
+            title='Deleted Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+            deleted_by=staff_user,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('id="copyWebsiteLink"', response.content.decode())
+
+    def test_story_7_pending_detail_remains_private(self):
+        owner = User.objects.create_user('share-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Pending Website',
+            url='https://example.com',
+            status=Website.STATUS_PENDING,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn('id="copyWebsiteLink"', response.content.decode())
+
+
+class ScreenshotCaptureSecurityTests(TestCase):
+    @patch('directory.screenshot_capture.socket.getaddrinfo')
+    def test_story_1_capture_rejects_private_and_mixed_dns_results(self, getaddrinfo):
+        getaddrinfo.return_value = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('1.1.1.1', 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 443)),
+        ]
+
+        with self.assertRaises(ScreenshotCaptureError):
+            validate_capture_url('https://example.test')
+
+    def test_story_1_capture_rejects_url_credentials(self):
+        with self.assertRaises(ScreenshotCaptureError):
+            validate_capture_url('https://user:password@example.com')
+
+    def test_story_1_capture_rejects_private_ip_and_unapproved_port(self):
+        for url in ('https://127.0.0.1', 'https://[::1]', 'https://example.com:8443'):
+            with self.subTest(url=url), self.assertRaises(ScreenshotCaptureError):
+                validate_capture_url(url)
+
+    def test_story_1_local_proxy_blocks_loopback_requests(self):
+        proxy, proxy_thread = _start_public_only_proxy()
+        connection = http.client.HTTPConnection(
+            '127.0.0.1',
+            proxy.server_port,
+            timeout=3,
+        )
+        try:
+            connection.request('GET', 'http://127.0.0.1/')
+            response = connection.getresponse()
+            self.assertEqual(response.status, 502)
+        finally:
+            connection.close()
+            proxy.shutdown()
+            proxy.server_close()
+            proxy_thread.join(timeout=5)
+
+    @patch('directory.screenshot_capture.socket.create_connection')
+    @patch('directory.screenshot_capture._resolve_public_addresses')
+    def test_story_1_outbound_connection_uses_the_resolved_ip_not_the_hostname(
+        self,
+        resolve_addresses,
+        create_connection,
+    ):
+        resolve_addresses.return_value = [ipaddress.ip_address('1.1.1.1')]
+        create_connection.return_value = object()
+
+        _connect_public_address('example.test', 443)
+
+        create_connection.assert_called_once_with(('1.1.1.1', 443), timeout=10)
+
+    @patch('directory.screenshot_capture.subprocess.run')
+    @patch(
+        'directory.screenshot_capture._resolve_public_addresses',
+        return_value=[ipaddress.ip_address('1.1.1.1')],
+    )
+    def test_story_1_capture_compresses_the_screenshot_derivative(
+        self,
+        _resolve_addresses,
+        run_browser,
+    ):
+        def create_screenshot(command, **_kwargs):
+            screenshot_path = next(
+                argument.split('=', 1)[1]
+                for argument in command
+                if argument.startswith('--screenshot=')
+            )
+            Image.new('RGB', (800, 600), color=(20, 100, 160)).save(
+                screenshot_path,
+                format='PNG',
+            )
+            return MagicMock(returncode=0)
+
+        run_browser.side_effect = create_screenshot
+        screenshot = capture_website_screenshot(
+            'https://example.test',
+            'chromium',
+        )
+
+        self.assertTrue(screenshot.name.endswith('.webp'))
+        screenshot.seek(0)
+        with Image.open(screenshot) as compressed_image:
+            self.assertEqual(compressed_image.format, 'WEBP')
+            self.assertEqual(compressed_image.size, (800, 600))
+        self.assertNotIn('DJANGO_SECRET_KEY', run_browser.call_args.kwargs['env'])
+        self.assertIn('--proxy-bypass-list=<-loopback>', run_browser.call_args.args[0])
+        self.assertIn('--disable-javascript', run_browser.call_args.args[0])
+
+    @patch('directory.screenshot_capture.webdriver.Firefox')
+    @patch(
+        'directory.screenshot_capture._resolve_public_addresses',
+        return_value=[ipaddress.ip_address('1.1.1.1')],
+    )
+    def test_story_1_firefox_capture_uses_pinned_proxy_and_disables_javascript(
+        self,
+        _resolve_addresses,
+        run_firefox,
+    ):
+        image_buffer = BytesIO()
+        Image.new('RGB', (800, 600), color=(20, 100, 160)).save(
+            image_buffer,
+            format='PNG',
+        )
+        driver = run_firefox.return_value
+        driver.get_screenshot_as_png.return_value = image_buffer.getvalue()
+
+        screenshot = capture_website_screenshot(
+            'https://example.test',
+            '/usr/bin/firefox',
+            browser_engine='firefox',
+            webdriver_binary='/usr/bin/geckodriver',
+        )
+
+        options = run_firefox.call_args.kwargs['options']
+        preferences = options.to_capabilities()['moz:firefoxOptions']['prefs']
+        self.assertEqual(preferences['javascript.enabled'], False)
+        self.assertEqual(preferences['network.proxy.type'], 1)
+        self.assertEqual(preferences['network.proxy.http'], '127.0.0.1')
+        self.assertEqual(preferences['network.proxy.ssl'], '127.0.0.1')
+        self.assertEqual(preferences['network.proxy.no_proxies_on'], '')
+        self.assertTrue(preferences['network.proxy.allow_hijacking_localhost'])
+        self.assertFalse(preferences['network.proxy.failover_direct'])
+        self.assertEqual(options.binary_location, '/usr/bin/firefox')
+        self.assertNotIn(
+            'DJANGO_SECRET_KEY',
+            run_firefox.call_args.kwargs['service'].env,
+        )
+        driver.get.assert_called_once_with('https://example.test')
+        driver.quit.assert_called_once()
+        screenshot.seek(0)
+        with Image.open(screenshot) as compressed_image:
+            self.assertEqual(compressed_image.format, 'WEBP')
+
+
+class WebsiteScreenshotCaptureCommandTests(TestCase):
+    def setUp(self):
+        self.temporary_directory = TemporaryDirectory()
+        self.addCleanup(self.temporary_directory.cleanup)
+        private_media_root = os.path.join(self.temporary_directory.name, 'private')
+        self.settings_override = override_settings(
+            PRIVATE_MEDIA_ROOT=private_media_root,
+        )
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.website = Website.objects.create(
+            title='Screenshot Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+
+    def create_webp_upload(self, name):
+        image_buffer = BytesIO()
+        Image.new('RGB', (32, 24), color=(20, 100, 160)).save(
+            image_buffer,
+            format='WEBP',
+        )
+        return SimpleUploadedFile(
+            name,
+            image_buffer.getvalue(),
+            content_type='image/webp',
+        )
+
+    def test_story_1_screenshot_batch_limit_is_bounded(self):
+        with self.assertRaises(CommandError):
+            call_command(
+                'capture_website_screenshots',
+                limit=101,
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        side_effect=lambda name: {
+            'firefox': '/usr/bin/firefox',
+            'geckodriver': '/usr/bin/geckodriver',
+        }.get(name),
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_firefox_capture_command_uses_local_geckodriver(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+
+        call_command(
+            'capture_website_screenshots',
+            browser='firefox',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        capture_screenshot.assert_called_once_with(
+            self.website.url,
+            '/usr/bin/firefox',
+            browser_engine='firefox',
+            webdriver_binary='/usr/bin/geckodriver',
+        )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        side_effect=lambda name: '/usr/bin/firefox' if name == 'firefox' else None,
+    )
+    def test_firefox_capture_command_reports_missing_geckodriver(self, _which):
+        with self.assertRaisesMessage(CommandError, 'requires geckodriver'):
+            call_command(
+                'capture_website_screenshots',
+                browser='firefox',
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_capture_respects_monthly_refresh_window(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        previous_capture = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            status=WebsiteMedia.STATUS_REJECTED,
+            candidate_image=self.create_webp_upload('rejected.webp'),
+        )
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+        recent_capture_time = timezone.now() - timedelta(days=29)
+        WebsiteMedia.objects.filter(pk=previous_capture.pk).update(
+            created_at=recent_capture_time,
+        )
+
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+        capture_screenshot.assert_not_called()
+
+        WebsiteMedia.objects.filter(pk=previous_capture.pk).update(
+            created_at=timezone.now() - timedelta(days=31),
+        )
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        capture_screenshot.assert_called_once()
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+        side_effect=ScreenshotCaptureError('The website screenshot timed out.'),
+    )
+    def test_story_1_failed_capture_keeps_current_media(
+        self,
+        _capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('approved.webp'),
+        )
+
+        with self.assertRaises(CommandError):
+            call_command(
+                'capture_website_screenshots',
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+        existing_media.refresh_from_db()
+        self.assertTrue(existing_media.is_current)
+        self.assertFalse(
+            WebsiteMedia.objects.filter(
+                source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            ).exists()
+        )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_capture_queues_private_candidate_and_rejection_keeps_current_media(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('approved.webp'),
+        )
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+        output = StringIO()
+
+        call_command(
+            'capture_website_screenshots',
+            stdout=output,
+            stderr=StringIO(),
+        )
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        candidate = WebsiteMedia.objects.get(
+            website=self.website,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+        )
+        self.assertEqual(candidate.status, WebsiteMedia.STATUS_PENDING)
+        self.assertFalse(candidate.candidate_image.storage.base_url)
+        self.assertTrue(existing_media.is_current)
+        self.assertEqual(capture_screenshot.call_count, 1)
+
+        staff_user = User.objects.create_user(
+            'screenshot-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': candidate.pk}),
+            {'action': 'reject'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        existing_media.refresh_from_db()
+        self.assertTrue(existing_media.is_current)
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_approval_replaces_the_current_screenshot(
+        self,
+        _capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('old.webp'),
+        )
+        candidate = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            status=WebsiteMedia.STATUS_PENDING,
+            candidate_image=self.create_webp_upload('new.webp'),
+        )
+        staff_user = User.objects.create_user(
+            'screenshot-approver',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': candidate.pk}),
+            {'action': 'approve'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        existing_media.refresh_from_db()
+        candidate.refresh_from_db()
+        self.assertFalse(existing_media.is_current)
+        self.assertTrue(candidate.is_current)
+        self.assertEqual(candidate.status, WebsiteMedia.STATUS_APPROVED)
 
 
 class WebsiteMediaAndCountryTests(TestCase):
@@ -3459,6 +3926,30 @@ class WebsiteMediaAndCountryTests(TestCase):
             reverse('public_website_media', kwargs={'pk': media.pk})
         )
         self.assertEqual(hidden_response.status_code, 404)
+
+    def test_story_1_approved_screenshot_appears_on_cards_and_detail(self):
+        media = self.create_media_candidate()
+        media.asset_type = WebsiteMedia.TYPE_SCREENSHOT
+        media.save(update_fields=('asset_type',))
+        staff_user = User.objects.create_user(
+            'screenshot-display-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        self.client.post(
+            reverse('review_website_media', kwargs={'pk': media.pk}),
+            {'action': 'approve'},
+        )
+
+        index_response = self.client.get(reverse('index'))
+        detail_response = self.client.get(self.website.get_absolute_url())
+        media_url = reverse('public_website_media', kwargs={'pk': media.pk})
+
+        self.assertContains(index_response, media_url)
+        self.assertContains(index_response, 'loading="lazy"')
+        self.assertContains(detail_response, media_url)
+        self.assertContains(detail_response, 'width="1600" height="1000" loading="lazy"')
 
     def test_non_staff_cannot_preview_or_review_media(self):
         media = self.create_media_candidate()

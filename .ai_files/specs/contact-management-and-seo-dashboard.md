@@ -21,9 +21,9 @@ Staff lack contact-message triage in the custom dashboard, authenticated visitor
      - [ ] Anonymous visitors retain an editable name field and existing validation.
 3. As staff, I want the SEO checker link in the custom dashboard to open a working checker with the dashboard's staff access rules, so that I can inspect and edit SEO metadata.
    - Acceptance criteria:
-     - [ ] The dashboard link resolves to the installed `django-check-seo` checker and opens its page successfully for a staff user admitted to the custom dashboard.
-     - [ ] The checker’s keyword-edit request works for staff with POST and CSRF; non-staff users cannot open the checker or mutate its data.
-     - [ ] Checker failures are shown explicitly; the dashboard must not present a broken link as a working feature.
+     - [x] The dashboard link resolves to the installed `django-check-seo` checker and opens its page successfully for a staff user admitted to the custom dashboard.
+     - [x] The checker’s keyword-edit request works for staff with POST and CSRF; non-staff users cannot open the checker or mutate its data.
+     - [x] Checker failures are shown explicitly; the dashboard must not present a broken link as a working feature.
 
 ## In Scope / Out of Scope
 
@@ -59,3 +59,4 @@ Staff lack contact-message triage in the custom dashboard, authenticated visitor
 ## Revision Notes
 
 - 2026-12-03: Owner selected a custom staff inbox with search/filter, full message view, OK/Spam triage, and delete; authenticated usernames are prefilled and enforced server-side; missing packages default to a local implementation.
+- 2026-12-05: Verified staff access to the SEO checker and CSRF-protected keyword editing for staff, with non-staff access denied.

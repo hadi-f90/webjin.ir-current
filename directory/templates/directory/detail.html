@@ -183,6 +183,31 @@
                 <a href="{{ website.url }}" target="_blank" class="btn btn-primary btn-lg">
                     <i class="bi bi-box-arrow-up-right"></i> بازدید از وب‌سایت
                 </a>
+                {% if not website.is_deleted and not is_noindex %}
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3" role="group"
+                    aria-label="اشتراک‌گذاری وب‌سایت">
+                    <button id="copyWebsiteLink" class="btn btn-outline-secondary" type="button"
+                        data-copy-url="{{ canonical_url }}">
+                        <i class="bi bi-link-45deg" aria-hidden="true"></i> کپی پیوند
+                    </button>
+                    <a class="btn btn-outline-primary"
+                        href="https://t.me/share/url?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
+                        target="_blank" rel="noopener noreferrer">
+                        تلگرام
+                    </a>
+                    <a class="btn btn-outline-success"
+                        href="https://wa.me/?text={{ canonical_url|urlencode }}"
+                        target="_blank" rel="noopener noreferrer">
+                        واتساپ
+                    </a>
+                    <a class="btn btn-outline-dark"
+                        href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
+                        target="_blank" rel="noopener noreferrer">
+                        X
+                    </a>
+                    <span id="shareStatus" class="small text-muted" role="status" aria-live="polite"></span>
+                </div>
+                {% endif %}
                 <hr>
                 {% if not website.is_deleted %}
                 <!-- Report Section (Accordion) -->

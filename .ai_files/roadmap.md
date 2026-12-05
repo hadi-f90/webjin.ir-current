@@ -200,19 +200,19 @@ product, security, and Persian-RTL requirements before implementation.
 ## Phase 2 — Polish & trust
 
 - [x] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
-- [ ] Repair staff access and verify django-check-seo checker and keyword editing
+- [x] Repair staff access and verify django-check-seo checker and keyword editing
 - [ ] Cache favicon and staff-approve it before public display
-- [ ] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
-- [ ] Monthly self-hosted screenshots with SSRF safeguards and staff approval before replacement
-- [ ] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
-- [ ] Share buttons (copy link + social)
+- [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
+- [x] Monthly self-hosted screenshot candidate command with SSRF safeguards and staff approval before replacement (host scheduler required)
+- [x] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
+- [x] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
 - [x] Admin dashboard: filters, search, bulk approve/reject
 - [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
 - [ ] Review moderation queue (`is_approved` used consistently)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
-- [ ] Dark mode toggle
+- [x] Dark mode toggle
 - [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
 - [x] `to_jalali` optional format argument (farsi API polish)

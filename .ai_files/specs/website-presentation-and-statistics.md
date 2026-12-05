@@ -9,12 +9,13 @@ Website cards and detail pages lack dependable visual assets and country context
    - Acceptance criteria:
      - [ ] Cards and detail pages show the same current, staff-approved thumbnail/screenshot and favicon, with accessible text alternatives and a graceful fallback when an asset is missing or fails.
      - [ ] A fetched favicon is cached in WebJin storage and remains hidden until staff approval; staff can reject or remove it. Visitor browsers do not directly request a third-party favicon.
-     - [ ] Website owners may upload optional thumbnail and screenshot images. Staff may upload, approve, reject, or remove assets.
-     - [ ] A monthly screenshot capture is available for approved websites. A new capture is private until staff approves it; a failed capture or rejected replacement does not remove the currently approved image.
-     - [ ] Remote capture rejects loopback, private, link-local, and otherwise non-public destinations, revalidates redirects and DNS results, and never exposes server-side credentials.
-     - [ ] Uploaded and captured content is validated as an image, constrained by configured size/dimension limits, and stored outside source-controlled static files.
-     - [ ] Accepted images are resized/compressed into display-appropriate derivatives; source uploads are retained only as needed for moderation and reprocessing.
-     - [ ] Below-the-fold thumbnails and screenshots use native lazy loading and reserve rendered dimensions to prevent layout shift.
+     - [x] Website owners may upload optional thumbnail and screenshot images. Staff may upload, approve, reject, or remove assets.
+     - [x] A monthly screenshot capture is available for approved websites. A new capture is private until staff approves it; a failed capture or rejected replacement does not remove the currently approved image.
+     - [x] Remote capture rejects loopback, private, link-local, and otherwise non-public destinations, revalidates redirects and DNS results, and never exposes server-side credentials.
+     - [x] Capture supports Chromium by default and Selenium WebDriver with headless Firefox as an alternative; Firefox uses a locally installed geckodriver.
+     - [x] Uploaded and captured content is validated as an image, constrained by the existing size/dimension limits, and stored outside source-controlled static files.
+     - [x] Accepted images are resized/compressed into display-appropriate derivatives; source uploads are retained only as needed for moderation and reprocessing.
+     - [x] Below-the-fold thumbnails and screenshots use native lazy loading and reserve rendered dimensions to prevent layout shift.
      - [ ] Country suggestions use the website host's resolved public IP and domain/ccTLD, never a visitor IP. Suggestions are not treated as verified fact.
      - [ ] The submitter may suggest or change the country; staff may correct or clear it. A suggested country is not shown publicly until staff confirms it.
      - [ ] A confirmed country displays its flag emoji plus localized country name as text; unknown country is omitted.
@@ -48,9 +49,9 @@ Website cards and detail pages lack dependable visual assets and country context
      - [ ] A broader WCAG 2.2 AA audit (including screen-reader, zoom/reflow, and cognitive accessibility) is tracked as a later accessibility phase; this feature does not claim complete accessibility conformance.
 6. As a visitor on a narrow screen, I want the suggested and main website lists to appear before the categories/tags panel, so that I can discover websites without first scrolling past filters.
    - Acceptance criteria:
-     - [ ] At narrow viewport widths, the search, suggestions (when present), and main website list are visible before the categories/tags panel.
-     - [ ] A clearly labeled, keyboard-operable control expands/collapses the categories/tags filter panel; desktop sidebar behavior remains available at wider widths.
-     - [ ] Expanding or collapsing filters does not discard the current search, selected category/tag, or pagination state.
+     - [x] At narrow viewport widths, the search, suggestions (when present), and main website list are visible before the categories/tags panel.
+     - [x] A clearly labeled, keyboard-operable control expands/collapses the categories/tags filter panel; desktop sidebar behavior remains available at wider widths.
+     - [x] Expanding or collapsing filters does not discard the current search, selected category/tag, or pagination state.
 
 ## In Scope / Out of Scope
 
@@ -80,7 +81,9 @@ Website cards and detail pages lack dependable visual assets and country context
 - Owner confirmed view counts are page-load counts and exclude staff plus authenticated owners/submitters. Anonymous loads count.
 - Existing `easy-thumbnails` can be used for image resizing; it does not fetch favicons or capture websites. PyPI's `django-hitcount` 1.3.5 was last published in 2022 and is not selected. Prefer a first-party aggregate counter over adding a stale dependency or storing per-visitor hit records.
 - Country IP suggestions require a locally available country geolocation dataset; when unavailable, the workflow falls back to domain/ccTLD suggestion or manual selection without blocking submission.
-- Monthly capture can be invoked by the deployment scheduler/cron using a bounded management command; production scheduling and storage configuration are deployment tasks.
+- Monthly capture uses `python manage.py capture_website_screenshots --limit 25` with Chromium by default, or `--browser firefox` with host-installed Firefox and geckodriver; a monthly deployment scheduler is still required. Both engines use the SSRF-safe local proxy and create private pending candidates without changing the current approved image.
+- Chromium and Firefox browser paths, Firefox proxy settings, JavaScript disabling, and monthly eligibility are covered by regression tests; an installed production geckodriver and host scheduler remain deployment prerequisites.
+- The capture browser disables JavaScript and permits only public HTTP/HTTPS destinations on standard ports; client-rendered sites may need staff-uploaded screenshots.
 - Open questions: none blocking the defined acceptance criteria.
 
 ## Names introduced
@@ -91,9 +94,16 @@ Website cards and detail pages lack dependable visual assets and country context
 | Country field | `country_code` | English `snake_case`; store a stable country code |
 | Country provenance | `country_source` | English `snake_case`; enum values remain English |
 | Website media concepts | `thumbnail`, `screenshot`, `favicon` | English domain nouns; field/model names use `snake_case` |
+| Management command | `capture_website_screenshots` | English `snake_case` command name |
+| Environment variable | `SCREENSHOT_BROWSER_PATH` | English `UPPER_SNAKE` configuration name |
+| Environment variable | `SCREENSHOT_WEBDRIVER_PATH` | English `UPPER_SNAKE` configuration name |
+| Browser engine choices | `chromium`, `firefox` | English lowercase runtime choices |
 | Theme preference | `system`, `light`, `dark` | English enum values; preserve existing theme surface |
 | Statistics UI | `website_statistics` | English `snake_case` context/concept name |
 
 ## Revision Notes
 
 - 2026-12-03: Owner selected owner/staff uploads plus monthly automatic screenshots with staff approval; website-host IP/domain country suggestions with user/staff correction; detailed staff statistics and compact owner/detail statistics; system/light/dark theme; practical accessibility now and broader audit later.
+- 2026-12-05: Implemented and verified monthly private screenshot candidates, public-IP-pinned capture, compressed derivatives, lazy-loaded media, and mobile discovery ordering.
+- 2026-12-05: Added Selenium WebDriver capture with headless Firefox as an alternative to Chromium; geckodriver remains a host dependency.
+- 2026-12-05: Verified Firefox capture configuration and monthly eligibility with regression tests; production browser/driver installation and scheduler remain external deployment requirements.
