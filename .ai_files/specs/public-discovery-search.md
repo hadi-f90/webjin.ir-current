@@ -64,11 +64,21 @@ recommendations, pagination, and detail-page actions.
      - [x] Telegram, WhatsApp, and X share links include the canonical page URL;
        the page title is URL-encoded where supported.
      - [x] Share controls are not rendered for deleted or non-indexable details.
+8. As a visitor or website owner, I want detail-page actions to use recognizable
+   icons without losing their accessible names, so that controls stay compact
+   and understandable across screen sizes.
+   - Acceptance criteria:
+     - [x] Action controls use decorative matching icons and retain Persian
+       accessible names and tooltips.
+     - [x] Short visible action labels appear beside the icons on narrow
+       screens; desktop keeps the compact icon treatment.
+     - [x] Informational text and rating values remain visible, and each rating
+       control exposes its value accessibly.
 
 ## In Scope / Out of Scope
 - In scope: Phase 1.4 discovery, empty states, filters, pagination, contact
   fallbacks, rating/review/report feedback, safe search suggestions, and public
-  detail-page sharing.
+  detail-page sharing and responsive icon-first detail actions.
 - Out of scope: paid/sponsored placements, new ranking models, view counts,
   SEO metadata, and new database fields.
 
@@ -92,6 +102,7 @@ recommendations, pagination, and detail-page actions.
 | DOM id | `reportHeading` | English `camelCase` |
 | DOM id | `copyWebsiteLink`, `shareStatus` | English `camelCase`; action/entity/element and accessible status |
 | Data attribute | `data-copy-url` | kebab-case; mirrors the JavaScript dataset key |
+| Responsive display utility | `d-md-none` | Existing Bootstrap utility; visible labels are limited to narrow viewports |
 | Template partial | `_paginator.html` | English `snake_case.html`; partial starts with `_` |
 | CI workflow file | `phase-one-smoke.yml` | English lowercase kebab-case |
 
@@ -100,3 +111,4 @@ recommendations, pagination, and detail-page actions.
   recommendations; future sponsored/advertised placements remain out of scope.
 - 2026-11-24: Added measurable Phase 1.4 discovery and accessibility criteria.
 - 2026-12-05: Added and verified canonical-link copy and Telegram, WhatsApp, and X sharing on public detail pages.
+- 2026-12-05: Converted detail-page action labels to accessible icon-first controls with narrow-screen text labels; informational content and rating values remain visible.

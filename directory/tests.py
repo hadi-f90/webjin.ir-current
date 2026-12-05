@@ -3346,6 +3346,71 @@ class MobileDiscoveryTemplateTests(TestCase):
 
 
 class WebsiteShareButtonsTests(TestCase):
+    def test_story_8_detail_actions_have_icons_accessible_names_and_mobile_labels(self):
+        owner = User.objects.create_user('detail-action-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Action Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        for icon_class in (
+            'bi-pencil',
+            'bi-box-arrow-up-right',
+            'bi-telegram',
+            'bi-whatsapp',
+            'bi-flag',
+            'bi-star-fill',
+            'bi-send',
+        ):
+            with self.subTest(icon=icon_class):
+                self.assertContains(response, icon_class)
+        self.assertContains(response, 'class="fw-bold fs-5" aria-hidden="true">X</span>')
+        for accessible_name in (
+            'ویرایش وب‌سایت',
+            'بازدید از وب‌سایت',
+            'کپی پیوند',
+            'اشتراک‌گذاری در تلگرام',
+            'اشتراک‌گذاری در واتساپ',
+            'گزارش مشکل',
+            'ارسال گزارش',
+            'ثبت دیدگاه',
+            'امتیاز ۱ از ۵',
+        ):
+            with self.subTest(label=accessible_name):
+                self.assertContains(response, f'aria-label="{accessible_name}"')
+                self.assertContains(response, f'title="{accessible_name}"')
+        self.assertIn('class="d-md-none ms-1">ویرایش</span>', content)
+        self.assertIn('class="d-md-none ms-1">بازدید</span>', content)
+        self.assertIn('class="d-md-none ms-1">کپی پیوند</span>', content)
+        self.assertIn('امتیاز میانگین:', content)
+        self.assertIn('اطلاعات تماس', content)
+
+    def test_story_8_restore_action_has_icon_and_mobile_label(self):
+        owner = User.objects.create_user('restore-action-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Deleted Action Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+            is_deleted=True,
+            deleted_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'bi-arrow-counterclockwise')
+        self.assertContains(response, 'aria-label="بازگردانی وب‌سایت"')
+        self.assertContains(response, 'class="d-md-none ms-1">بازگردانی</span>')
+
     def test_story_7_public_detail_has_copy_and_social_share_links(self):
         website = Website.objects.create(
             title='Shareable Website',

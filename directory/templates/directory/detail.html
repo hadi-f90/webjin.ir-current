@@ -63,7 +63,11 @@
                     {% if is_owner and can_restore_website %}
                     <form method="post" action="{% url 'restore_my_website' website.pk %}" class="mt-2">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-success">بازگردانی وب‌سایت</button>
+                        <button type="submit" class="btn btn-sm btn-success"
+                            aria-label="بازگردانی وب‌سایت" title="بازگردانی وب‌سایت">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span class="d-md-none ms-1">بازگردانی</span>
+                        </button>
                     </form>
                     {% endif %}
                 </div>
@@ -79,8 +83,11 @@
                     <div class="col-md-2">
                         {% if can_edit_website %}
                         <div class="mb-3">
-                            <a href="{% url 'edit_website' website.slug %}" class="btn btn-sm btn-outline-primary end">
-                                <i class="bi bi-pencil"></i> ویرایش
+                            <a href="{% url 'edit_website' website.slug %}"
+                                class="btn btn-sm btn-outline-primary end"
+                                aria-label="ویرایش وب‌سایت" title="ویرایش وب‌سایت">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                <span class="d-md-none ms-1">ویرایش</span>
                             </a>
                         </div>
                         {% endif %}
@@ -180,30 +187,41 @@
                 <p class="text-muted"><i class="bi bi-eye-slash"></i> اطلاعات صاحب وب‌سایت پنهان شده است.</p>
                 {% endif %}
 
-                <a href="{{ website.url }}" target="_blank" class="btn btn-primary btn-lg">
-                    <i class="bi bi-box-arrow-up-right"></i> بازدید از وب‌سایت
+                <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer"
+                    class="btn btn-primary btn-lg" aria-label="بازدید از وب‌سایت"
+                    title="بازدید از وب‌سایت">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span class="d-md-none ms-1">بازدید</span>
                 </a>
                 {% if not website.is_deleted and not is_noindex %}
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3" role="group"
                     aria-label="اشتراک‌گذاری وب‌سایت">
                     <button id="copyWebsiteLink" class="btn btn-outline-secondary" type="button"
-                        data-copy-url="{{ canonical_url }}">
-                        <i class="bi bi-link-45deg" aria-hidden="true"></i> کپی پیوند
+                        data-copy-url="{{ canonical_url }}" aria-label="کپی پیوند"
+                        title="کپی پیوند">
+                        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                        <span class="d-md-none ms-1">کپی پیوند</span>
                     </button>
-                    <a class="btn btn-outline-primary"
+                    <a class="btn btn-outline-primary" aria-label="اشتراک‌گذاری در تلگرام"
+                        title="اشتراک‌گذاری در تلگرام"
                         href="https://t.me/share/url?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
                         target="_blank" rel="noopener noreferrer">
-                        تلگرام
+                        <i class="bi bi-telegram" aria-hidden="true"></i>
+                        <span class="d-md-none ms-1">تلگرام</span>
                     </a>
-                    <a class="btn btn-outline-success"
+                    <a class="btn btn-outline-success" aria-label="اشتراک‌گذاری در واتساپ"
+                        title="اشتراک‌گذاری در واتساپ"
                         href="https://wa.me/?text={{ canonical_url|urlencode }}"
                         target="_blank" rel="noopener noreferrer">
-                        واتساپ
+                        <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                        <span class="d-md-none ms-1">واتساپ</span>
                     </a>
-                    <a class="btn btn-outline-dark"
+                    <a class="btn btn-outline-dark" aria-label="اشتراک‌گذاری در X"
+                        title="اشتراک‌گذاری در X"
                         href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
                         target="_blank" rel="noopener noreferrer">
-                        X
+                        <span class="fw-bold fs-5" aria-hidden="true">X</span>
+                        <span class="d-md-none ms-1">X</span>
                     </a>
                     <span id="shareStatus" class="small text-muted" role="status" aria-live="polite"></span>
                 </div>
@@ -216,8 +234,10 @@
                         <h2 class="accordion-header" id="reportHeading">
                             <button class="accordion-button collapsed bg-danger text-white" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#reportCollapse"
-                                aria-expanded="false" aria-controls="reportCollapse">
-                                <i class="bi bi-flag me-2"></i> گزارش مشکل
+                                aria-expanded="false" aria-controls="reportCollapse"
+                                aria-label="گزارش مشکل" title="گزارش مشکل">
+                                <i class="bi bi-flag me-2" aria-hidden="true"></i>
+                                <span class="d-md-none">گزارش مشکل</span>
                             </button>
                         </h2>
                         <div id="reportCollapse" class="accordion-collapse collapse" aria-labelledby="reportHeading"
@@ -233,8 +253,10 @@
                                 <form method="post" action="{% url 'report_website' website.slug %}">
                                     {% csrf_token %}
                                     {{ report_form.as_p }}
-                                    <button type="submit" class="btn btn-danger">
-                                        <i class="bi bi-send me-1"></i> ارسال گزارش
+                                    <button type="submit" class="btn btn-danger"
+                                        aria-label="ارسال گزارش" title="ارسال گزارش">
+                                        <i class="bi bi-send me-1" aria-hidden="true"></i>
+                                        <span class="d-md-none ms-1">ارسال گزارش</span>
                                     </button>
                                 </form>
                                 {% endif %}
@@ -269,8 +291,10 @@
                         {% for i in "12345" %}
                         <button type="submit" name="rating" value="{{ forloop.counter }}"
                             class="btn btn-outline-warning"
-                            aria-label="امتیاز {{ forloop.counter|to_hindi }} از ۵">
-                            {{ forloop.counter|to_hindi }} ⭐
+                            aria-label="امتیاز {{ forloop.counter|to_hindi }} از ۵"
+                            title="امتیاز {{ forloop.counter|to_hindi }} از ۵">
+                            {{ forloop.counter|to_hindi }}
+                            <i class="bi bi-star-fill" aria-hidden="true"></i>
                         </button>
                         {% endfor %}
                     </div>
@@ -299,7 +323,11 @@
                 <form method="post" action="{% url 'review_website' website.slug %}">
                     {% csrf_token %}
                     {{ review_form.as_p }}
-                    <button type="submit" class="btn btn-primary">ثبت دیدگاه</button>
+                    <button type="submit" class="btn btn-primary" aria-label="ثبت دیدگاه"
+                        title="ثبت دیدگاه">
+                        <i class="bi bi-send" aria-hidden="true"></i>
+                        <span class="d-md-none ms-1">ثبت دیدگاه</span>
+                    </button>
                 </form>
                 {% endif %}
                 {% else %}
