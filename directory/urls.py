@@ -73,6 +73,11 @@ urlpatterns = [
         views.update_website_status_ajax,
         name='update_website_status_ajax',
     ),
+    path(
+        'ajax/bulk-update-status/',
+        views.bulk_update_website_status_ajax,
+        name='bulk_update_website_status_ajax',
+    ),
     path('ajax/edit-website/<int:pk>/', views.edit_website_ajax, name='edit_website_ajax'),
     path('resolve-report/<int:pk>/', views.resolve_report_ajax, name='resolve_report_ajax'),
     # Category AJAX URLs

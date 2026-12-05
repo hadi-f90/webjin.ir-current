@@ -208,15 +208,15 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
-- [ ] Admin dashboard: filters, search, bulk approve/reject
-- [ ] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
+- [x] Admin dashboard: filters, search, bulk approve/reject
+- [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
 - [ ] Review moderation queue (`is_approved` used consistently)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Dark mode toggle
 - [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
 - [x] `to_jalali` optional format argument (farsi API polish)
-- [ ] Prefill the contact form's name with the logged-in username and prevent editing
+- [x] Prefill the contact form's name with the logged-in username and prevent editing
 - [ ] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [ ] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes

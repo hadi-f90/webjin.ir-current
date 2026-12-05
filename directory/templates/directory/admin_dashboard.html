@@ -128,13 +128,13 @@
             <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link{% if active_section != 'manage-contacts' and active_section != 'manage-media' %} active{% endif %}"
+                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' %} active{% endif %}"
                         href="#dashboard-overview" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-house-door"></i> نمای کلی
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="#manage-sites" data-bs-toggle="tab" role="tab">
+                    <a class="nav-link{% if active_section == 'manage-sites' %} active{% endif %}" href="#manage-sites" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-globe2"></i> وب‌سایت‌ها
                         {% if pending_count > 0 %}
                         <span class="badge bg-warning badge-notification">{{ pending_count|to_hindi }}</span>
@@ -206,7 +206,7 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade{% if active_section != 'manage-contacts' and active_section != 'manage-media' %} show active{% endif %}"
+                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' %} show active{% endif %}"
                     id="dashboard-overview" role="tabpanel">
                     <h3 class="mb-4">نمای کلی سیستم</h3>
                     <div class="row mb-4">
@@ -280,8 +280,41 @@
                 </div>
 
                 <!-- 2. Manage Websites -->
-                <div class="tab-pane fade" id="manage-sites" role="tabpanel">
+                <div class="tab-pane fade{% if active_section == 'manage-sites' %} show active{% endif %}" id="manage-sites" role="tabpanel">
                     <h3 class="mb-4">مدیریت وب‌سایت‌ها</h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-3">
+                        <input type="hidden" name="section" value="manage-sites">
+                        <div class="col-md-5">
+                            <label class="form-label" for="websiteQuery">جستجو</label>
+                            <input class="form-control" id="websiteQuery" name="website_query"
+                                value="{{ website_query }}" placeholder="عنوان، لینک، نام صاحب یا ثبت‌کننده">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="categoryFilter">دسته‌بندی</label>
+                            <select class="form-select" id="categoryFilter" name="category_slug">
+                                <option value="">همه دسته‌ها</option>
+                                {% for category in categories %}
+                                <option value="{{ category.slug }}" {% if category_slug == category.slug %}selected{% endif %}>{{ category.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit">جستجو</button>
+                        </div>
+                    </form>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <input class="form-check-input" type="checkbox" id="selectAllWebsiteRows"
+                            aria-label="انتخاب همه ردیف‌های وب‌سایت">
+                        <label class="form-check-label ms-2" for="selectAllWebsiteRows">انتخاب همه ردیف‌های نمایش‌داده‌شده</label>
+                        <button class="btn btn-sm btn-success" type="button" data-bs-toggle="modal"
+                            data-bs-target="#confirmStatusModal" data-action="{% url 'bulk_update_website_status_ajax' %}"
+                            data-status="approved" data-title="تأیید گروهی"
+                            data-message="وب‌سایت‌های انتخاب‌شده تأیید شوند؟" data-bulk="true">تأیید گروهی</button>
+                        <button class="btn btn-sm btn-danger" type="button" data-bs-toggle="modal"
+                            data-bs-target="#confirmStatusModal" data-action="{% url 'bulk_update_website_status_ajax' %}"
+                            data-status="rejected" data-title="رد گروهی"
+                            data-message="وب‌سایت‌های انتخاب‌شده رد شوند؟ برای ادامه دلیل رد الزامی است." data-bulk="true">رد گروهی</button>
+                    </div>
 
                     <!-- Tabs for Website Status -->
                     <ul class="nav nav-pills mb-3" id="siteStatusTabs" role="tablist">
@@ -313,6 +346,7 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
+                                            <th><span class="visually-hidden">انتخاب</span></th>
                                             <th>عنوان</th>
                                             <th>لینک</th>
                                             <th>دسته</th>
@@ -325,6 +359,8 @@
                                     <tbody>
                                         {% for website in pending %}
                                         <tr>
+                                            <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
+                                                value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
@@ -373,6 +409,7 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
+                                            <th><span class="visually-hidden">انتخاب</span></th>
                                             <th>عنوان</th>
                                             <th>لینک</th>
                                             <th>دسته</th>
@@ -385,6 +422,8 @@
                                     <tbody>
                                         {% for website in approved %}
                                         <tr>
+                                            <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
+                                                value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
@@ -443,6 +482,7 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
+                                            <th><span class="visually-hidden">انتخاب</span></th>
                                             <th>عنوان</th>
                                             <th>لینک</th>
                                             <th>دسته</th>
@@ -456,6 +496,8 @@
                                     <tbody>
                                         {% for website in rejected %}
                                         <tr>
+                                            <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
+                                                value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
                                             <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
@@ -1180,6 +1222,7 @@
                 <p id="statusModalMessage">آیا مطمئن هستید؟</p>
                 <input type="hidden" id="currentStatusActionUrl" value="">
                 <input type="hidden" id="currentStatusValue" value="">
+                <input type="hidden" id="currentStatusIsBulk" value="false">
                 <div id="rejectionReasonField" class="d-none">
                     <label for="rejectionReason" class="form-label">دلیل رد</label>
                     <textarea id="rejectionReason" class="form-control" rows="3"
@@ -1662,6 +1705,15 @@
         }
     }
 
+    const selectAllWebsiteRows = document.getElementById('selectAllWebsiteRows');
+    if (selectAllWebsiteRows) {
+        selectAllWebsiteRows.addEventListener('change', function () {
+            document.querySelectorAll('.websiteSelectCheckbox').forEach(function (checkbox) {
+                checkbox.checked = selectAllWebsiteRows.checked;
+            });
+        });
+    }
+
     // --- Status Change (Approve/Reject) ---
     const statusModal = new bootstrap.Modal(document.getElementById('confirmStatusModal'));
     const confirmStatusBtn = document.getElementById('confirmStatusBtn');
@@ -1671,6 +1723,7 @@
             const button = event.relatedTarget;
             document.getElementById('currentStatusActionUrl').value = button.getAttribute('data-action');
             document.getElementById('currentStatusValue').value = button.getAttribute('data-status');
+            document.getElementById('currentStatusIsBulk').value = button.getAttribute('data-bulk') || 'false';
 
             document.getElementById('statusModalTitle').textContent = button.getAttribute('data-title');
             document.getElementById('statusModalMessage').textContent = button.getAttribute('data-message');
@@ -1685,16 +1738,30 @@
         confirmStatusBtn.addEventListener('click', function () {
             const actionUrl = document.getElementById('currentStatusActionUrl').value;
             const statusValue = document.getElementById('currentStatusValue').value;
+            const isBulk = document.getElementById('currentStatusIsBulk').value === 'true';
 
             if (!actionUrl) return;
+
+            let requestData = new URLSearchParams();
+            requestData.append('status', statusValue);
+            requestData.append('rejection_reason', document.getElementById('rejectionReason').value);
+
+            if (isBulk) {
+                const selectedIds = Array.from(document.querySelectorAll('.websiteSelectCheckbox:checked'))
+                    .map(function (checkbox) { return checkbox.value; });
+                if (!selectedIds.length) {
+                    showAlert('danger', 'حداقل یک وب‌سایت را انتخاب کنید.');
+                    return;
+                }
+                selectedIds.forEach(function (websiteId) {
+                    requestData.append('website_ids', websiteId);
+                });
+            }
 
             confirmStatusBtn.disabled = true;
             confirmStatusBtn.textContent = 'در حال پردازش...';
 
-            sendAjaxRequest(actionUrl, {
-                'status': statusValue,
-                'rejection_reason': document.getElementById('rejectionReason').value
-            }, function (data) {
+            sendAjaxRequest(actionUrl, requestData, function (data) {
                 showAlert('success', data.message);
                 location.reload();
             }, function () {

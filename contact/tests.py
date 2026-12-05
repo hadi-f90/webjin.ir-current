@@ -178,6 +178,38 @@ class ContactFormFeedbackTests(TestCase):
         contact.refresh_from_db()
         self.assertEqual(contact.spam_status, 1)
 
+    def test_story_1_staff_can_open_contact_detail_and_delete_message(self):
+        staff_user = User.objects.create_user(
+            'staff-detail-user',
+            password='pass12345',
+            is_staff=True,
+        )
+        contact = Contact.objects.create(
+            name='Detail sender',
+            email='detail@example.com',
+            subject=1,
+            message='Full detail message.',
+        )
+        self.client.force_login(staff_user)
+
+        detail_response = self.client.get(
+            reverse('admin_dashboard'),
+            {'section': 'manage-contacts', 'contact': contact.pk},
+        )
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.context['selected_contact'], contact)
+        self.assertContains(detail_response, 'Full detail message.')
+
+        delete_response = self.client.post(
+            reverse('delete_contact_message', args=[contact.pk]),
+        )
+        self.assertRedirects(
+            delete_response,
+            f"{reverse('admin_dashboard')}?section=manage-contacts#manage-contacts",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Contact.objects.filter(pk=contact.pk).exists())
+
     def test_story_1_non_staff_cannot_update_contact_spam_status(self):
         user = User.objects.create_user('regular-user', password='pass12345')
         contact = Contact.objects.create(

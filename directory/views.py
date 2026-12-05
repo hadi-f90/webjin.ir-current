@@ -768,10 +768,24 @@ def terms(request):
 # ==================== Admin Dashboard ====================
 @user_passes_test(is_admin)
 def admin_dashboard(request):
+    website_query = (request.GET.get('website_query') or '').strip()
+    category_slug = (request.GET.get('category_slug') or '').strip()
+    website_filters = Q(is_deleted=False)
+    if website_query:
+        website_filters &= (
+            Q(title__icontains=website_query)
+            | Q(url__icontains=website_query)
+            | Q(owner_name__icontains=website_query)
+            | Q(owner_email__icontains=website_query)
+            | Q(created_by__username__icontains=website_query)
+        )
+    if category_slug:
+        website_filters &= Q(category__slug=category_slug)
+
     pending_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_PENDING,
         is_deleted=False,
-    ).annotate(
+    ).filter(website_filters).annotate(
         report_count=Count(
             'reports',
             filter=Q(reports__is_resolved=False),
@@ -786,7 +800,7 @@ def admin_dashboard(request):
     approved_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
-    ).annotate(
+    ).filter(website_filters).annotate(
         report_count=Count(
             'reports',
             filter=Q(reports__is_resolved=False),
@@ -801,7 +815,7 @@ def admin_dashboard(request):
     rejected_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_REJECTED,
         is_deleted=False,
-    ).annotate(
+    ).filter(website_filters).annotate(
         report_count=Count(
             'reports',
             filter=Q(reports__is_resolved=False),
@@ -874,7 +888,7 @@ def admin_dashboard(request):
     if selected_contact_id and selected_contact_id.isdecimal():
         selected_contact = Contact.objects.filter(pk=int(selected_contact_id)).first()
     active_section = request.GET.get('section')
-    if active_section not in {'manage-contacts', 'manage-media'}:
+    if active_section not in {'manage-sites', 'manage-contacts', 'manage-media'}:
         active_section = 'dashboard-overview'
 
     # For the dashboard, we might want to count websites per tag
@@ -901,6 +915,8 @@ def admin_dashboard(request):
         'contact_subject_choices': Contact._meta.get_field('subject').choices,
         'selected_contact': selected_contact,
         'active_section': active_section,
+        'website_query': website_query,
+        'category_slug': category_slug,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
@@ -1137,6 +1153,67 @@ def update_website_status_ajax(request, pk):
             'new_status': new_status,
         })
     return JsonResponse({'status': 'error', 'message': 'Invalid status'}, status=400)
+
+
+@require_POST
+@staff_ajax_required
+def bulk_update_website_status_ajax(request):
+    raw_website_ids = request.POST.getlist('website_ids')
+    if not raw_website_ids:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'حداقل یک وب‌سایت را انتخاب کنید.',
+        }, status=400)
+
+    try:
+        website_ids = [int(website_id) for website_id in raw_website_ids]
+    except (TypeError, ValueError):
+        return JsonResponse({
+            'status': 'error',
+            'message': 'شناسه‌های انتخاب‌شده معتبر نیستند.',
+        }, status=400)
+
+    new_status = request.POST.get('status')
+    if new_status not in {
+        Website.STATUS_APPROVED,
+        Website.STATUS_REJECTED,
+    }:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'وضعیت انتخاب‌شده معتبر نیست.',
+        }, status=400)
+
+    rejection_reason = (request.POST.get('rejection_reason') or '').strip()
+    if new_status == Website.STATUS_REJECTED and not rejection_reason:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'دلیل رد وب‌سایت الزامی است.',
+        }, status=400)
+
+    websites = Website.objects.filter(
+        pk__in=set(website_ids),
+        is_deleted=False,
+    )
+    updated_count = 0
+    with transaction.atomic():
+        for website in websites:
+            website.status = new_status
+            website.rejection_reason = rejection_reason if new_status == Website.STATUS_REJECTED else ''
+            website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
+            updated_count += 1
+
+    if not updated_count:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'هیچ وب‌سایت قابل به‌روزرسانی یافت نشد.',
+        }, status=404)
+
+    return JsonResponse({
+        'status': 'success',
+        'message': f'وضعیت {updated_count} وب‌سایت به‌روزرسانی شد.',
+        'updated_count': updated_count,
+        'new_status': new_status,
+    })
 
 @require_POST
 @staff_ajax_required

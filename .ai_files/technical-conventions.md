@@ -101,11 +101,16 @@ For day-to-day coding style, see `.ai_files/coding-conventions.md` when it exist
 
 ## Testing expectations
 
+- Run Python tests and checks with the project's virtual environment, never the
+  system interpreter. Reuse an existing project virtual environment; if none
+  exists, create `.venv` with the supported Python version and install
+  `requirements.txt` there before running tests.
 - Model/form unit tests for URL normalize, slug uniqueness, status transitions
 - View tests for permission (anonymous vs staff) on AJAX moderation endpoints
 - Tests that trashed websites are excluded from public pages and that only
   authorized owners/staff can view and restore them
 - Template/integration tests for RTL critical paths when feasible
+- Before finalizing a feature task, mark each fully implemented roadmap and feature-list checkbox as done and return a concise PR title/body message for the change
 
 ## Naming
 

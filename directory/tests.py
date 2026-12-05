@@ -2073,6 +2073,83 @@ class AdminDashboardViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pending Site')
 
+    def test_admin_dashboard_filters_websites_by_search_and_category(self):
+        other_category = Category.objects.create(
+            name='Other Category',
+            slug='other-category',
+        )
+        matching = Website.objects.create(
+            title='Search Needle',
+            url='https://needle.example',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+        )
+        Website.objects.create(
+            title='Search Needle',
+            url='https://other.example',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=other_category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-sites',
+                'website_query': 'needle',
+                'category_slug': self.category.slug,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-sites')
+        self.assertEqual(list(response.context['approved']), [matching])
+
+    def test_bulk_website_status_approval(self):
+        second_pending = Website.objects.create(
+            title='Second Pending',
+            url='https://second-pending.example',
+            status=Website.STATUS_PENDING,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk, second_pending.pk],
+                'status': Website.STATUS_APPROVED,
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['updated_count'], 2)
+        self.pending_website.refresh_from_db()
+        second_pending.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_APPROVED)
+        self.assertEqual(second_pending.status, Website.STATUS_APPROVED)
+
+    def test_bulk_website_rejection_requires_reason(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk],
+                'status': Website.STATUS_REJECTED,
+                'rejection_reason': ' ',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.pending_website.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_PENDING)
+
     def test_admin_dashboard_supplies_counts_and_recent_records(self):
         approved = Website.objects.create(
             title='Approved Site',

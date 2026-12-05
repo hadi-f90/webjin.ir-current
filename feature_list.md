@@ -67,10 +67,11 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [ ] Fix staff access and keyword editing in django-check-seo
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - [ ] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
-- [ ] Contact inbox in staff dashboard and authenticated username prefill in contact form
+- [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
 - Favicon/thumbnail proxy; share buttons; dark mode
-- Product rate limits; approval emails; bulk admin tools
+- Product rate limits; approval emails
+- [x] Bulk admin tools
 - Ads placement (Yektanet); About/FAQ/Terms/footer
 - Claim site; bookmarks; view counts; link checker; tag merge
 - CI, staging, Sentry, backups, Passenger docs
