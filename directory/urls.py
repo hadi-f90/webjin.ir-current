@@ -22,6 +22,11 @@ urlpatterns = [
     path('success/', views.success, name='success'),
     path('website/<persian_slug:slug>/', views.website_detail, name='website_detail'),
     path('website/<persian_slug:slug>/edit/', views.edit_website, name='edit_website'),
+    path(
+        'website/<persian_slug:slug>/favorite/',
+        views.toggle_favorite_website,
+        name='toggle_favorite_website',
+    ),
 
     # Actions
     path('website/<slug:slug>/rate/', views.rate_website, name='rate_website'),
@@ -35,6 +40,7 @@ urlpatterns = [
 
     # Static pages
     path('about/', views.about, name='about'),
+    path('faq/', views.faq, name='faq'),
     path('terms/', views.terms, name='terms'),
 
     # Admin

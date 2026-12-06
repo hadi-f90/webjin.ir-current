@@ -140,6 +140,32 @@ class Website(models.Model):
         self.save(update_fields=['average_rating', 'total_ratings'])
 
 
+class WebsiteFavorite(models.Model):
+    website = models.ForeignKey(
+        Website,
+        on_delete=models.CASCADE,
+        related_name='favorites',
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='website_favorites',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=('website', 'user'),
+                name='unique_website_favorite',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} — {self.website.title}'
+
+
 class WebsiteMedia(models.Model):
     TYPE_THUMBNAIL = 'thumbnail'
     TYPE_SCREENSHOT = 'screenshot'

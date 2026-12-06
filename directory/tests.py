@@ -12,7 +12,7 @@ from datetime import timedelta
 from decimal import Decimal
 from django.contrib import admin
 from django.test import TestCase, Client, RequestFactory, override_settings
-from django.contrib.auth.models import User, Permission
+from django.contrib.auth.models import AnonymousUser, User, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.urls import reverse
@@ -22,10 +22,20 @@ from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.template.loader import render_to_string
 from django.utils import timezone
+from farsi.templatetags.farsi_tags import to_hindi, to_jalali
 from unittest.mock import patch, MagicMock
 from PIL import Image
-from .models import Website, WebsiteMedia, Category, Rating, Review, Report
+from .models import (
+    Website,
+    WebsiteFavorite,
+    WebsiteMedia,
+    Category,
+    Rating,
+    Review,
+    Report,
+)
 from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
 from .countries import country_flag_emoji, suggest_country_code
 from .screenshot_capture import (
@@ -2144,7 +2154,7 @@ class AdminDashboardViewTests(TestCase):
         self.assertEqual(self.pending_website.status, Website.STATUS_APPROVED)
         self.assertEqual(second_pending.status, Website.STATUS_APPROVED)
 
-    def test_bulk_website_rejection_requires_reason(self):
+    def test_story_1_bulk_website_rejection_allows_optional_reason(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -2152,14 +2162,107 @@ class AdminDashboardViewTests(TestCase):
             {
                 'website_ids': [self.pending_website.pk],
                 'status': Website.STATUS_REJECTED,
-                'rejection_reason': ' ',
             },
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
 
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.pending_website.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_REJECTED)
+        self.assertEqual(self.pending_website.rejection_reason, '')
+
+    def test_story_1_bulk_rejection_trims_a_supplied_reason(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk],
+                'status': Website.STATUS_REJECTED,
+                'rejection_reason': '  دلیل کوتاه  ',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.pending_website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.pending_website.rejection_reason, 'دلیل کوتاه')
+
+    def test_story_1_bulk_status_rejects_invalid_input_without_changes(self):
+        self.client.force_login(self.admin)
+        invalid_payloads = (
+            {'status': Website.STATUS_APPROVED},
+            {'website_ids': ['not-an-id'], 'status': Website.STATUS_APPROVED},
+            {'website_ids': [self.pending_website.pk], 'status': 'invalid'},
+        )
+
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    reverse('bulk_update_website_status_ajax'),
+                    payload,
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()['status'], 'error')
+
         self.pending_website.refresh_from_db()
         self.assertEqual(self.pending_website.status, Website.STATUS_PENDING)
+        self.assertEqual(self.pending_website.rejection_reason, '')
+
+    def test_story_1_bulk_status_rejects_anonymous_and_non_staff_requests(self):
+        endpoint = reverse('bulk_update_website_status_ajax')
+        payload = {
+            'website_ids': [self.pending_website.pk],
+            'status': Website.STATUS_APPROVED,
+        }
+
+        anonymous_response = Client().post(
+            endpoint,
+            payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(anonymous_response.status_code, 403)
+        self.assertEqual(anonymous_response.json()['status'], 'error')
+
+        self.client.force_login(self.user)
+        non_staff_response = self.client.post(
+            endpoint,
+            payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(non_staff_response.status_code, 403)
+        self.assertEqual(non_staff_response.json()['status'], 'error')
+
+    def test_story_4_admin_dashboard_statistics_include_staff_only_report_count(self):
+        Rating.objects.create(website=self.pending_website, user=self.user, rating=4)
+        self.pending_website.update_rating()
+        Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='دیدگاه آماری',
+            is_approved=True,
+        )
+        Report.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            report_type='broken',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        staff_website = response.context['pending'][0]
+        self.assertEqual(staff_website.average_rating, 4)
+        self.assertEqual(staff_website.total_ratings, 1)
+        self.assertEqual(staff_website.approved_review_count, 1)
+        self.assertEqual(staff_website.report_count, 1)
+        self.assertContains(response, 'گزارش باز: ۱')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.pending_website.created_at)),
+        )
 
     def test_admin_dashboard_supplies_counts_and_recent_records(self):
         approved = Website.objects.create(
@@ -2272,6 +2375,8 @@ class AjaxWebsiteEndpointTests(TestCase):
     def test_approve_website(self):
         """Test approving website via AJAX."""
         self.client.login(username='admin', password='pass123')
+        self.website.rejection_reason = 'دلیل قبلی'
+        self.website.save(update_fields=('rejection_reason',))
 
         response = self.client.post(
             reverse('approve_website', kwargs={'pk': self.website.pk}),
@@ -2280,6 +2385,7 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'approved')
+        self.assertEqual(self.website.rejection_reason, '')
         self.assertEqual(response.json()['status'], 'success')
 
     def test_reject_website(self):
@@ -2296,20 +2402,48 @@ class AjaxWebsiteEndpointTests(TestCase):
         self.assertEqual(self.website.status, 'rejected')
         self.assertEqual(self.website.rejection_reason, 'لینک یا محتوای مناسب نیست.')
 
-    def test_reject_website_requires_reason(self):
-        self.client.login(username='admin', password='pass123')
+    def test_story_1_reject_endpoint_allows_an_empty_reason(self):
+        self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
-            {'status': 'rejected', 'rejection_reason': '   '},
+            reverse('reject_website_ajax', kwargs={'pk': self.website.pk}),
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
 
         self.website.refresh_from_db()
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()['status'], 'error')
-        self.assertEqual(self.website.status, 'pending')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.assertEqual(self.website.status, Website.STATUS_REJECTED)
         self.assertEqual(self.website.rejection_reason, '')
+
+    def test_story_1_reject_website_allows_optional_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': 'rejected'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.assertIn('رد شده', response.json()['message'])
+        self.assertEqual(self.website.status, Website.STATUS_REJECTED)
+        self.assertEqual(self.website.rejection_reason, '')
+
+    def test_story_1_reject_website_trims_supplied_optional_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': Website.STATUS_REJECTED, 'rejection_reason': '  نامرتبط  '},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.website.rejection_reason, 'نامرتبط')
 
     def test_delete_website(self):
         """Test staff deletion moves a website to trash."""
@@ -2557,6 +2691,11 @@ class StaffAjaxCsrfTests(TestCase):
             ('reject_website_ajax', {'pk': self.website.pk}, {}),
             ('delete_website_ajax', {'pk': self.website.pk}, {}),
             ('update_website_status_ajax', {'pk': self.website.pk}, {'status': 'approved'}),
+            (
+                'bulk_update_website_status_ajax',
+                {},
+                {'website_ids': [self.website.pk], 'status': 'approved'},
+            ),
             (
                 'edit_website_ajax',
                 {'pk': self.website.pk},
@@ -2906,6 +3045,26 @@ class ErrorHandlingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['page_obj']), 0)  # empty page, not English string
 
+    def test_story_2_error_pages_extend_shared_directory_chrome(self):
+        expected_content = {
+            '401.html': ('نیاز به ورود', reverse('login')),
+            '403.html': ('دسترسی ممنوع!', reverse('index')),
+            '404.html': ('صفحه پیدا نشد!', reverse('index')),
+            '500.html': ('خطای سرور!', reverse('index')),
+        }
+        for template_name in ('401.html', '403.html', '404.html', '500.html'):
+            with self.subTest(template=template_name):
+                content = render_to_string(
+                    template_name,
+                    {'user': AnonymousUser()},
+                )
+                self.assertEqual(content.count('<body>'), 1)
+                self.assertIn('navbar-theme', content)
+                self.assertIn('footer-theme', content)
+                expected_message, recovery_url = expected_content[template_name]
+                self.assertIn(expected_message, content)
+                self.assertIn(f'href="{recovery_url}"', content)
+
 
 # =============================================================================
 # INTEGRATION TESTS
@@ -3114,17 +3273,30 @@ class PerformanceTests(TestCase):
 class StaticPagesTests(TestCase):
     """Tests for static pages."""
 
-    def test_about_page(self):
+    def test_story_5_about_page_uses_contact_form_only(self):
         """Test about page renders."""
         response = self.client.get(reverse('about'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'دایرکتوری')
+        self.assertContains(response, 'وب‌جین')
+        self.assertContains(response, reverse('contact_page'))
 
-    def test_terms_page(self):
+    def test_story_5_terms_page_matches_current_behavior(self):
         """Test terms page renders."""
         response = self.client.get(reverse('terms'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'قوانین')
+        self.assertContains(response, 'تضمینی دربارهٔ کیفیت')
+        self.assertContains(response, 'پنهان‌کردن این اطلاعات')
+
+    def test_story_5_faq_page_and_footer_links_render(self):
+        response = self.client.get(reverse('faq'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'پرسش‌های متداول')
+        for route_name in ('about', 'faq', 'terms', 'contact_page'):
+            with self.subTest(route=route_name):
+                self.assertContains(response, reverse(route_name))
+        self.assertNotContains(response, '۱۴۰۵')
 
     def test_success_page(self):
         """Test success page renders."""
@@ -3183,7 +3355,7 @@ class WebsiteViewCountTests(TestCase):
             created_by=self.owner,
         )
 
-    def test_story_3_public_detail_get_increments_aggregate_count(self):
+    def test_story_4_public_detail_get_increments_aggregate_count(self):
         response = self.client.get(self.website.get_absolute_url())
 
         self.assertEqual(response.status_code, 200)
@@ -3191,7 +3363,11 @@ class WebsiteViewCountTests(TestCase):
         self.assertEqual(self.website.view_count, 1)
         self.assertContains(response, 'بازدید: ۱')
 
-    def test_story_3_authenticated_owner_does_not_increment_count(self):
+        self.client.get(self.website.get_absolute_url())
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 2)
+
+    def test_story_4_authenticated_owner_does_not_increment_count(self):
         self.client.force_login(self.owner)
 
         response = self.client.get(self.website.get_absolute_url())
@@ -3200,7 +3376,7 @@ class WebsiteViewCountTests(TestCase):
         self.website.refresh_from_db()
         self.assertEqual(self.website.view_count, 0)
 
-    def test_story_3_staff_does_not_increment_count(self):
+    def test_story_4_staff_does_not_increment_count(self):
         staff_user = User.objects.create_user(
             'website-staff',
             password='pass12345',
@@ -3214,7 +3390,7 @@ class WebsiteViewCountTests(TestCase):
         self.website.refresh_from_db()
         self.assertEqual(self.website.view_count, 0)
 
-    def test_story_3_pending_website_does_not_accrue_public_views(self):
+    def test_story_4_pending_website_does_not_accrue_public_views(self):
         pending_website = Website.objects.create(
             title='Pending Website',
             url='https://pending.example',
@@ -3226,6 +3402,202 @@ class WebsiteViewCountTests(TestCase):
         self.assertEqual(response.status_code, 404)
         pending_website.refresh_from_db()
         self.assertEqual(pending_website.view_count, 0)
+
+    def test_story_4_detail_statistics_show_approved_reviews_and_keep_reports_private(self):
+        Rating.objects.create(website=self.website, user=self.owner, rating=5)
+        self.website.update_rating()
+        Review.objects.create(
+            website=self.website,
+            user=self.owner,
+            content='دیدگاه تأییدشده',
+            is_approved=True,
+        )
+        unapproved_user = User.objects.create_user(
+            'unapproved-reviewer',
+            password='pass12345',
+        )
+        Review.objects.create(
+            website=self.website,
+            user=unapproved_user,
+            content='دیدگاه تأییدنشده',
+            is_approved=False,
+        )
+        Report.objects.create(
+            website=self.website,
+            user=self.owner,
+            report_type='broken',
+        )
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'امتیاز میانگین: ۵.۰')
+        self.assertContains(response, 'تعداد امتیازها: ۱')
+        self.assertContains(response, 'دیدگاه‌های تأییدشده: ۱')
+        self.assertContains(response, 'ثبت‌شده در:')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.website.created_at)),
+        )
+        self.assertNotContains(response, 'گزارش باز:')
+
+        self.client.force_login(self.owner)
+        owner_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(owner_response, 'گزارش باز:')
+
+    def test_story_4_non_get_and_deleted_detail_requests_do_not_increment_views(self):
+        response = self.client.post(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+        self.website.is_deleted = True
+        self.website.save(update_fields=('is_deleted',))
+        deleted_response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(deleted_response.status_code, 404)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+    def test_story_4_owner_dashboard_lists_website_statistics(self):
+        Rating.objects.create(website=self.website, user=self.owner, rating=3)
+        self.website.update_rating()
+        Review.objects.create(
+            website=self.website,
+            user=self.owner,
+            content='دیدگاه مالک',
+            is_approved=True,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'امتیاز: ۳.۰ از ۵ (۱)')
+        self.assertContains(response, 'دیدگاه: ۱؛ بازدید: ۰')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.website.created_at)),
+        )
+
+
+class WebsiteFavoriteTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('favorite-user', password='pass12345')
+        self.other_user = User.objects.create_user(
+            'other-favorite-user',
+            password='pass12345',
+        )
+        self.website = Website.objects.create(
+            title='Favorite Website',
+            url='https://favorite.example',
+            status=Website.STATUS_APPROVED,
+        )
+
+    def test_story_3_logged_in_user_can_save_and_remove_favorite(self):
+        self.client.force_login(self.user)
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            kwargs={'slug': self.website.slug},
+        )
+
+        save_response = self.client.post(favorite_url)
+
+        self.assertRedirects(save_response, self.website.get_absolute_url())
+        self.assertTrue(
+            WebsiteFavorite.objects.filter(user=self.user, website=self.website).exists()
+        )
+        self.assertContains(
+            self.client.get(self.website.get_absolute_url()),
+            'حذف از علاقه‌مندی‌ها',
+        )
+
+        remove_response = self.client.post(
+            favorite_url,
+            {'return_to': 'dashboard'},
+        )
+
+        self.assertRedirects(remove_response, reverse('user_dashboard'))
+        self.assertFalse(WebsiteFavorite.objects.filter(user=self.user).exists())
+
+    def test_story_3_favorites_are_private_to_the_saving_user(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+
+        public_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(public_response, 'حذف از علاقه‌مندی‌ها')
+        self.assertNotContains(public_response, 'علاقه‌مند')
+
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertNotContains(response, self.website.title)
+        self.assertEqual(response.context['favorite_websites'].count(), 0)
+
+    def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            kwargs={'slug': self.website.slug},
+        )
+        anonymous_response = self.client.post(favorite_url)
+        self.assertEqual(anonymous_response.status_code, 302)
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+        self.client.force_login(self.user)
+        self.website.status = Website.STATUS_PENDING
+        self.website.save(update_fields=('status',))
+        denied_response = self.client.post(favorite_url)
+
+        self.assertEqual(denied_response.status_code, 404)
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_3_user_can_remove_favorite_of_a_website_no_longer_public(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.website.status = Website.STATUS_PENDING
+        self.website.save(update_fields=('status',))
+        self.client.force_login(self.user)
+
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(
+            dashboard_response,
+            'این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.',
+        )
+        self.assertNotContains(dashboard_response, self.website.title)
+
+        response = self.client.post(
+            reverse(
+                'toggle_favorite_website',
+                kwargs={'slug': self.website.slug},
+            ),
+            {'return_to': 'dashboard'},
+        )
+
+        self.assertRedirects(response, reverse('user_dashboard'))
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_3_favorites_are_unique_per_user_and_website(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteFavorite.objects.create(
+                    user=self.user,
+                    website=self.website,
+                )
+
+    def test_story_3_favorite_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+
+        response = csrf_client.post(
+            reverse(
+                'toggle_favorite_website',
+                kwargs={'slug': self.website.slug},
+            ),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(WebsiteFavorite.objects.exists())
 
 
 class StaffSEOCheckerAccessTests(TestCase):
@@ -3915,7 +4287,7 @@ class WebsiteMediaAndCountryTests(TestCase):
             candidate_image=image,
         )
 
-    def test_domain_country_suggestion_is_unconfirmed_and_flag_is_localized(self):
+    def test_story_4_domain_country_suggestion_is_unconfirmed_and_flag_is_localized(self):
         form = WebsiteSubmitForm(
             data={
                 'title': 'Iranian Website',
@@ -3933,19 +4305,35 @@ class WebsiteMediaAndCountryTests(TestCase):
         self.assertEqual(suggest_country_code('https://example.com'), '')
         self.assertEqual(country_flag_emoji('IR'), '🇮🇷')
 
-    def test_country_is_public_only_after_staff_confirmation(self):
+    def test_story_4_country_is_public_only_after_staff_confirmation(self):
         self.website.country_code = 'IR'
         self.website.country_confirmed = False
         self.website.save(update_fields=('country_code', 'country_confirmed'))
         response = self.client.get(reverse('index'))
         self.assertNotContains(response, 'website-country')
+        unconfirmed_detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(unconfirmed_detail_response, 'website-country')
 
         self.website.country_confirmed = True
         self.website.save(update_fields=('country_confirmed',))
         response = self.client.get(reverse('index'))
+        detail_response = self.client.get(self.website.get_absolute_url())
 
-        self.assertContains(response, '🇮🇷')
-        self.assertContains(response, 'ایران')
+        self.assertContains(
+            response,
+            'aria-hidden="true">🇮🇷</span> ایران',
+        )
+        self.assertContains(
+            detail_response,
+            'aria-hidden="true">🇮🇷</span> ایران',
+        )
+
+        self.website.country_code = 'ZZ'
+        self.website.save(update_fields=('country_code',))
+        response = self.client.get(reverse('index'))
+        self.assertNotContains(response, 'website-country')
+        unknown_detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(unknown_detail_response, 'website-country')
 
     def test_media_review_keeps_candidates_private_and_shows_approved_derivative(self):
         media = self.create_media_candidate()

@@ -60,3 +60,4 @@ Staff lack contact-message triage in the custom dashboard, authenticated visitor
 
 - 2026-12-03: Owner selected a custom staff inbox with search/filter, full message view, OK/Spam triage, and delete; authenticated usernames are prefilled and enforced server-side; missing packages default to a local implementation.
 - 2026-12-05: Verified staff access to the SEO checker and CSRF-protected keyword editing for staff, with non-staff access denied.
+- 2026-12-06: Keep current contact-form feedback and inbox behavior; plan staff email replies for a future phase after sender configuration, reply policy, and delivery/error handling are defined.

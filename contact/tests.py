@@ -10,7 +10,7 @@ from .models import Contact
 class ContactFormFeedbackTests(TestCase):
     """Cover contact AJAX feedback and its ordinary HTML POST fallback."""
 
-    def test_ajax_invalid_fields_and_captcha_return_field_errors(self):
+    def test_story_5_ajax_invalid_fields_and_captcha_return_field_errors(self):
         response = self.client.post(
             reverse('contact_page'),
             {},
@@ -29,7 +29,7 @@ class ContactFormFeedbackTests(TestCase):
         self.assertEqual(Contact.objects.count(), 0)
 
     @patch('captcha.fields.CaptchaField.clean', return_value='human')
-    def test_ajax_success_saves_once_and_queues_visible_message(self, _captcha_clean):
+    def test_story_5_ajax_success_saves_once_and_queues_visible_message(self, _captcha_clean):
         response = self.client.post(
             reverse('contact_page'),
             {
@@ -54,7 +54,7 @@ class ContactFormFeedbackTests(TestCase):
         queued_messages = list(get_messages(response.wsgi_request))
         self.assertEqual([message.message for message in queued_messages], [payload['message']])
 
-    def test_html_invalid_post_rerenders_form_with_errors(self):
+    def test_story_5_html_invalid_post_rerenders_form_with_errors(self):
         response = self.client.post(reverse('contact_page'), {})
 
         self.assertEqual(response.status_code, 200)
@@ -64,7 +64,7 @@ class ContactFormFeedbackTests(TestCase):
         self.assertEqual(Contact.objects.count(), 0)
 
     @patch('captcha.fields.CaptchaField.clean', return_value='human')
-    def test_html_success_post_redirects_and_queues_success_message(self, _captcha_clean):
+    def test_story_5_html_success_post_redirects_and_queues_success_message(self, _captcha_clean):
         response = self.client.post(
             reverse('contact_page'),
             {

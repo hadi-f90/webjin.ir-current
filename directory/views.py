@@ -19,7 +19,15 @@ from django_ratelimit.decorators import ratelimit
 import json
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib.admin.views.decorators import staff_member_required
-from .models import Website, WebsiteMedia, Category, Rating, Review, Report
+from .models import (
+    Website,
+    WebsiteFavorite,
+    WebsiteMedia,
+    Category,
+    Rating,
+    Review,
+    Report,
+)
 from contact.models import Contact
 from .forms import (
     WebsiteSubmitForm,
@@ -348,11 +356,16 @@ def website_detail(request, slug):
     user_rating = None
     user_review = None
     user_report = None
+    is_favorite = False
 
     if request.user.is_authenticated and not website.is_deleted:
         user_rating = website.ratings.filter(user=request.user).first()
         user_review = website.reviews.filter(user=request.user).first()
         user_report = website.reports.filter(user=request.user).first()
+        is_favorite = WebsiteFavorite.objects.filter(
+            website=website,
+            user=request.user,
+        ).exists()
 
     rating_form = RatingForm()
     review_form = ReviewForm()
@@ -377,6 +390,7 @@ def website_detail(request, slug):
         'user_rating': user_rating,
         'user_review': user_review,
         'user_report': user_report,
+        'is_favorite': is_favorite,
         'is_owner': is_owner,
         'can_edit_website': can_edit_website and not website.is_deleted,
         'can_restore_website': can_restore_website,
@@ -708,16 +722,55 @@ def user_dashboard(request):
     ).select_related('deleted_by')
     my_ratings = Rating.objects.filter(user=request.user)
     my_reviews = Review.objects.filter(user=request.user)
+    favorite_websites = WebsiteFavorite.objects.filter(
+        user=request.user,
+    ).select_related('website')
 
     context = {
         'my_websites': my_websites,
         'deleted_websites': deleted_websites,
         'my_ratings': my_ratings,
         'my_reviews': my_reviews,
+        'favorite_websites': favorite_websites,
         'is_noindex': True,
         'seo_title': 'پنل کاربری',
     }
     return render(request, 'directory/user_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def toggle_favorite_website(request, slug):
+    return_to_dashboard = request.POST.get('return_to') == 'dashboard'
+    favorite = WebsiteFavorite.objects.filter(
+        user=request.user,
+        website__slug=slug,
+    ).select_related('website').first()
+
+    if favorite:
+        website = favorite.website
+        favorite.delete()
+        messages.success(request, 'وب‌سایت از علاقه‌مندی‌های شما حذف شد.')
+        if (
+            return_to_dashboard
+            or website.status != Website.STATUS_APPROVED
+            or website.is_deleted
+        ):
+            return redirect('user_dashboard')
+        return redirect('website_detail', slug=website.slug)
+
+    website = get_object_or_404(
+        Website,
+        slug=slug,
+        status=Website.STATUS_APPROVED,
+        is_deleted=False,
+    )
+    WebsiteFavorite.objects.get_or_create(user=request.user, website=website)
+    messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
+    if return_to_dashboard:
+        return redirect('user_dashboard')
+    return redirect('website_detail', slug=website.slug)
+
 
 @login_required
 @require_POST
@@ -761,6 +814,11 @@ def delete_my_review(request, pk):
 # ==================== Static Pages ====================
 def about(request):
     return render(request, 'directory/about.html')
+
+
+def faq(request):
+    return render(request, 'directory/faq.html')
+
 
 def terms(request):
     return render(request, 'directory/terms.html')
@@ -1073,7 +1131,8 @@ def delete_contact_message(request, pk):
 def approve_website_ajax(request, pk):
     website = get_object_or_404(Website, pk=pk, is_deleted=False)
     website.status = Website.STATUS_APPROVED
-    website.save()
+    website.rejection_reason = ''
+    website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
     return JsonResponse({
         'status': 'success',
         'message': f'{website.title} تأیید شد!',
@@ -1085,11 +1144,6 @@ def approve_website_ajax(request, pk):
 def reject_website_ajax(request, pk):
     website = get_object_or_404(Website, pk=pk, is_deleted=False)
     rejection_reason = (request.POST.get('rejection_reason') or '').strip()
-    if not rejection_reason:
-        return JsonResponse({
-            'status': 'error',
-            'message': 'دلیل رد وب‌سایت الزامی است.',
-        }, status=400)
     website.status = Website.STATUS_REJECTED
     website.rejection_reason = rejection_reason
     website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
@@ -1137,11 +1191,6 @@ def update_website_status_ajax(request, pk):
     }:
         if new_status == Website.STATUS_REJECTED:
             rejection_reason = (request.POST.get('rejection_reason') or '').strip()
-            if not rejection_reason:
-                return JsonResponse({
-                    'status': 'error',
-                    'message': 'دلیل رد وب‌سایت الزامی است.',
-                }, status=400)
             website.rejection_reason = rejection_reason
         else:
             website.rejection_reason = ''
@@ -1149,10 +1198,13 @@ def update_website_status_ajax(request, pk):
         website.save(update_fields=('status', 'rejection_reason', 'updated_at'))
         return JsonResponse({
             'status': 'success',
-            'message': f"وضعیت {website.title} به {website.get_status_display} تغییر کرد.",
+            'message': f"وضعیت {website.title} به {website.get_status_display()} تغییر کرد.",
             'new_status': new_status,
         })
-    return JsonResponse({'status': 'error', 'message': 'Invalid status'}, status=400)
+    return JsonResponse({
+        'status': 'error',
+        'message': 'وضعیت انتخاب‌شده معتبر نیست.',
+    }, status=400)
 
 
 @require_POST
@@ -1184,11 +1236,6 @@ def bulk_update_website_status_ajax(request):
         }, status=400)
 
     rejection_reason = (request.POST.get('rejection_reason') or '').strip()
-    if new_status == Website.STATUS_REJECTED and not rejection_reason:
-        return JsonResponse({
-            'status': 'error',
-            'message': 'دلیل رد وب‌سایت الزامی است.',
-        }, status=400)
 
     websites = Website.objects.filter(
         pk__in=set(website_ids),

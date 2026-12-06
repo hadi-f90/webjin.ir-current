@@ -212,17 +212,21 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
 - [ ] Review moderation queue (`is_approved` used consistently)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
+- [ ] Staff dashboard: bulk tag/category merge and synonym management
+- [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
+- [ ] make detail view page more compact and clean by removing unnecessary whitespace and improving layout and uisng icons for statistics and actions
+- [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
 - [x] Dark mode toggle
-- [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
+- [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
 - [x] `to_jalali` optional format argument (farsi API polish)
 - [x] Prefill the contact form's name with the logged-in username and prevent editing
-- [ ] Store and display a website's country with an accessible flag and country name; omit it when unknown
-- [ ] Save and list favorite websites for logged-in users
+- [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
+- [x] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
 - [ ] Ad placement (Yektanet allowed in CSP; card/footer slots without harming CLS)
-- [ ] About / FAQ / Terms / contact response handling / footer completion
-- [ ] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
+- [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)
+- [x] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
 
 Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metrics-agent**, and **conversion-monetization-agent** as listed in *Agent skills — profitability track*. Add **ad-ops** and **competitive-intel** skills when ads/competitors become active work.
 
@@ -236,6 +240,7 @@ Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metri
 - [ ] Tag synonyms / merge UI for staff
 - [ ] Public user profiles (optional, privacy-first)
 - [ ] Import user-exported browser bookmarks (Firefox/Chromium); confirm entries before submitting them
+- [ ] Add staff email replies to contact messages after defining sender configuration, reply policy, delivery/error handling, and privacy requirements
 
 ---
 

@@ -1,6 +1,6 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
-**Updated:** 2026-12-05
+**Updated:** 2026-12-06
 **Phase 0:** complete
 **Phase 1:** complete as of 2026-12-02
 **Current focus:** Phase 2
@@ -33,7 +33,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] CSRF on all staff AJAX
 - [x] Soft-delete trash, optional reason, deleting actor, and role-based restore
 - [x] Useful rating/report columns in moderation tables
-- [x] Required rejection reason for staff status changes
+- [x] Optional rejection reason for staff status changes
 
 ### Permissions / lifecycle
 - [x] Document page redirects (302) and forbidden staff AJAX (403 JSON)
@@ -74,8 +74,10 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Favicon proxy/cache; dark mode
 - Product rate limits; approval emails
 - [x] Bulk admin tools
-- Ads placement (Yektanet); About/FAQ/Terms/footer
-- Claim site; bookmarks; view counts; link checker; tag merge
+- Ads placement (Yektanet)
+- [x] About/FAQ/Terms/contact feedback/footer completion
+- Claim site; link checker; tag merge
+- [x] Private saved websites for logged-in users
 - CI, staging, Sentry, backups, Passenger docs
  - TopAI benchmark gaps: Persian assisted discovery, richer listing filters/attributes,
   category/use-case indexes, sorting and curated lists, verified-listing workflow,

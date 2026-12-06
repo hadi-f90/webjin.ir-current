@@ -193,6 +193,22 @@
                     <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                     <span class="d-md-none ms-1">بازدید</span>
                 </a>
+                {% if user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
+                <form method="post" action="{% url 'toggle_favorite_website' website.slug %}" class="d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-primary btn-lg" type="submit"
+                        aria-pressed="{{ is_favorite|yesno:'true,false' }}">
+                        <i class="bi {% if is_favorite %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %}"
+                            aria-hidden="true"></i>
+                        {% if is_favorite %}حذف از علاقه‌مندی‌ها{% else %}افزودن به علاقه‌مندی‌ها{% endif %}
+                    </button>
+                </form>
+                {% elif not user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
+                <a class="btn btn-outline-primary btn-lg" href="{% url 'login' %}">
+                    <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
+                    برای ذخیره وارد شوید
+                </a>
+                {% endif %}
                 {% if not website.is_deleted and not is_noindex %}
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3" role="group"
                     aria-label="اشتراک‌گذاری وب‌سایت">
