@@ -157,12 +157,21 @@ product, security, and Persian-RTL requirements before implementation.
   after capacity, pricing, refund, and editorial-review policy are defined.
 - [ ] Keep featured placement visibly labeled and enforce one or more standard slots by policy,
   avoiding ad-like rankings in ordinary relevance/order.
-- [ ] Add homepage/category/search placement boosts with an auditable campaign, start/end time,
-  budget/fee state, disclosure, and staff controls.
-- [ ] Add a deal/offer module: official offer, expiration, discount code, disclosure, staff
-  approval, alert subscription, and a user-requested-deal queue.
+
+#### Advertising inventory and promotion
+
+- [ ] Create an advertising inventory for WebJin-owned placements (for example, suggested websites,
+  the left sidebar, cards, and footer). Let staff manage which slots are available to rent, campaign
+  dates, capacity, pricing/fee state, disclosure, and campaign controls; keep these placements
+  distinct from Yektanet network ads.
+- [ ] Let subscribers request promotion for their own websites. Define subscriber eligibility and
+  commercial terms before launch, and route requests through staff review and campaign setup.
+  Requests or payment must not bypass website moderation, guarantee ranking, or change organic
+  ranking.
 - [ ] Separate paid placement analytics from organic popularity metrics; never alter a site's
   rating, reviews, or organic relevance solely because it is paid.
+
+- [ ] Add a deal/offer module: official offer, expiration, discount code, disclosure, staff approval, alert subscription, and a user-requested-deal queue.
 
 ### 3A — Personalization and content (Phase 3)
 - [ ] Add “for you” recommendations only after consent/privacy and recommendation quality rules;
@@ -224,7 +233,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [x] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
-- [ ] Ad placement (Yektanet allowed in CSP; card/footer slots without harming CLS)
+- [ ] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
 - [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)
 - [x] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
 

@@ -74,7 +74,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Favicon proxy/cache; dark mode
 - Product rate limits; approval emails
 - [x] Bulk admin tools
-- Ads placement (Yektanet)
+- Yektanet display ads in reserved card/footer space; manage WebJin-owned rentable ad slots and subscriber promotion requests separately from network ads
 - [x] About/FAQ/Terms/contact feedback/footer completion
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
@@ -88,16 +88,16 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 
 ## Display limits
 
-Popular tags 10 · search suggestions 5+5 · featured 6 · detail reviews 10.  
+Popular tags 10 · search suggestions 5+5 · featured 6 · detail reviews 10.
 No app-level max tags per website.
 
 ---
 
 ## Agent skills (profitability)
 
-**Now:** business-model, growth, analytics-metrics, conversion-monetization, seo  
-**Phase 2:** ad-ops-publisher, competitive-intel  
-**Phase 3:** partnerships-bd, lifecycle-crm  
+**Now:** business-model, growth, analytics-metrics, conversion-monetization, seo
+**Phase 2:** ad-ops-publisher, competitive-intel
+**Phase 3:** partnerships-bd, lifecycle-crm
 
 See `.ai_files/roadmap.md` § Agent skills — profitability track.
 ## TopAI.tools benchmark gap phase mapping
@@ -120,7 +120,7 @@ See `.ai_files/roadmap.md` § Agent skills — profitability track.
 - [ ] Verification, deal, and advertising disclosure pages
 - [ ] Paid submission tracks
 - [ ] Visibly labeled featured placement
-- [ ] Auditable placement campaigns
+- [ ] WebJin-owned ad-slot inventory with auditable rental campaigns and subscriber promotion requests
 - [ ] Deal/offer module
 - [ ] Separation of paid-placement and organic analytics
 
