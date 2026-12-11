@@ -233,7 +233,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [x] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
-- [ ] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
+- [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
 - [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)
 - [x] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
 

@@ -169,6 +169,8 @@
                 <h5>توضیحات</h5>
                 <p>{{ website.description }}</p>
 
+                {% include '_ad_slot.html' with ad_slot_name='detail-inline' ad_slot_class='ad-slot-rectangle my-4' %}
+
                 <hr>
                 <!-- Owner Info (Hidden if requested) -->
                 {% if not website.hide_owner_info %}

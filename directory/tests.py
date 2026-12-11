@@ -62,6 +62,21 @@ class SeoMetadataTests(TestCase):
             status=Website.STATUS_APPROVED,
         )
 
+    def test_yektanet_loader_and_reserved_ad_slots_are_rendered(self):
+        index_response = self.client.get(reverse("index"))
+        detail_response = self.client.get(self.website.get_absolute_url())
+
+        self.assertContains(index_response, "cdn.yektanet.com/superscript/")
+        self.assertContains(index_response, 'data-ad-slot="index-inline"')
+        self.assertContains(index_response, 'data-ad-slot="footer-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="detail-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="footer-inline"')
+        self.assertContains(detail_response, "aria-label=\"فضای تبلیغاتی\"")
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
+        self.assertIn("min-height: 90px", custom_css)
+        self.assertIn("min-height: 250px", custom_css)
+        self.assertIn("min-height: 280px", custom_css)
+
     def test_approved_detail_has_canonical_open_graph_and_json_ld(self):
         response = self.client.get(self.website.get_absolute_url())
 

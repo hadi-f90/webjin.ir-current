@@ -74,7 +74,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Favicon proxy/cache; dark mode
 - Product rate limits; approval emails
 - [x] Bulk admin tools
-- Yektanet display ads in reserved card/footer space; manage WebJin-owned rentable ad slots and subscriber promotion requests separately from network ads
+- [x] Yektanet display ads in reserved card/footer space; manage WebJin-owned rentable ad slots and subscriber promotion requests separately from network ads
 - [x] About/FAQ/Terms/contact feedback/footer completion
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
