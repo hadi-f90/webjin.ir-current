@@ -1,49 +1,38 @@
 {% load static %}
-<!-- Navigation -->
 <nav class="navbar navbar-expand-lg navbar-theme sticky-top shadow-theme">
     <div class="container">
-        <!-- Brand -->
-        <a class="navbar-brand text-primary fw-bold" href="{% url 'index' %}">
+        <a class="navbar-brand text-primary fw-bold brand" href="{% url 'index' %}">
             <img src="{% static 'images/logo-mark.svg' %}" alt="" width="32" height="32"
-                class="align-middle me-2"> وب‌جین: راهنمای وب ایران
+                class="align-middle brand-logo"> <span>وب‌جین</span>
         </a>
-
-        <!-- Mobile Toggler -->
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
-            <span class="navbar-toggler-icon"></span>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"
+            aria-controls="navbarMain" aria-expanded="false" aria-label="نمایش فهرست">
+            <span class="navbar-toggler-icon" aria-hidden="true"></span>
         </button>
-
-        <!-- Collapsible Content -->
         <div class="collapse navbar-collapse" id="navbarMain">
-            <!-- Public Navigation -->
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0 public-navigation">
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'index' %}">
-                        <i class="bi bi-house-door me-1"></i> خانه
-                    </a>
+                    <a class="nav-link" href="{% url 'index' %}"><i class="bi bi-house-door me-1" aria-hidden="true"></i> خانه</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'submit_website' %}">
-                        <i class="bi bi-plus-circle me-1"></i> ثبت وب‌سایت
-                    </a>
+                    <a class="nav-link" href="{% url 'submit_website' %}"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> ثبت وب‌سایت</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'contact_page' %}">
-                        <i class="bi bi-envelope me-1"></i> ارتباط با ما
-                    </a>
+                    <a class="nav-link" href="{% url 'faq' %}"><i class="bi bi-question-circle me-1" aria-hidden="true"></i> پرسش‌های متداول</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'about' %}"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> درباره</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'contact_page' %}"><i class="bi bi-envelope me-1" aria-hidden="true"></i> تماس</a>
                 </li>
             </ul>
-
-            <!-- User Navigation -->
-            <ul class="navbar-nav mb-2 mb-lg-0">
+            <ul class="navbar-nav align-items-lg-center mb-2 mb-lg-0 user-navigation">
                 {% if user.is_authenticated %}
-                <!-- User Dropdown -->
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown"
                         role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span class="user-avatar me-2">
-                            {{ user.username|slice:":1"|upper }}
-                        </span>
+                        <span class="user-avatar me-2" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
                         <span class="d-none d-md-inline">{{ user.username }}</span>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end dropdown-menu-theme" aria-labelledby="userDropdown">
@@ -77,23 +66,20 @@
                 </li>
                 {% else %}
                 <li class="nav-item">
-                    <a class="nav-link text-primary" href="{% url 'login' %}">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> ورود
-                    </a>
+                    <a class="nav-link text-primary" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> ورود</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link btn btn-outline-primary btn-sm ms-2 px-3" href="{% url 'register' %}">
-                        <i class="bi bi-person-plus me-1"></i> ثبت‌نام
+                    <a class="nav-link btn btn-outline-primary btn-sm ms-lg-2 px-3" href="{% url 'register' %}">
+                        <i class="bi bi-person-plus me-1" aria-hidden="true"></i> ثبت‌نام
                     </a>
                 </li>
                 {% endif %}
-
-                <!-- Theme Toggle -->
-                <li class="nav-item ms-2">
+                <li class="nav-item ms-lg-2">
                     <button class="nav-link text-primary d-flex align-items-center" id="themeToggle"
                         type="button" aria-label="حالت نمایش: هماهنگ با دستگاه"
-                        title="حالت نمایش: هماهنگ با دستگاه" style="cursor: pointer; background: none; border: none;">
-                        <i class="bi bi-moon-fill" id="themeIcon" style="font-size: 1.1rem;"></i>
+                        title="حالت نمایش: هماهنگ با دستگاه">
+                        <i class="bi bi-circle-half" id="themeIcon" aria-hidden="true"></i>
+                        <span class="d-lg-none ms-2">حالت نمایش</span>
                     </button>
                 </li>
             </ul>

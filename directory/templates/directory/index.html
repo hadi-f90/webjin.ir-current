@@ -24,216 +24,203 @@
 {% endblock %}
 
 {% block content %}
-<!-- Big Search Bar -->
-<div class="search-box mb-5">
-    <form method="get" action="{% url 'index' %}" class="position-relative">
-        <div class="input-group input-group-lg">
-            <input type="text" name="search" class="form-control" placeholder="جستجو در وب‌سایت‌ها..."
-                value="{{ request.GET.search|default:'' }}" id="searchInput" autocomplete="off"
-                data-suggestions-url="{% url 'search_suggestions' %}" aria-controls="searchResults"
-                aria-autocomplete="list">
-            <button class="btn btn-primary" type="submit">
-                <i class="bi bi-search"></i>
-            </button>
+<div class="row g-3">
+    <section class="col-lg-8 order-1 order-md-2" aria-label="فهرست وب‌سایت‌ها">
+        <div class="card compact-card search-box">
+            <div class="card-body">
+                <h1 class="h5 mb-2">
+                    {% if selected_category %}
+                    <span class="d-inline-flex align-items-center gap-2">
+                        <i class="bi {{ selected_category.icon }}" aria-hidden="true"></i>{{ selected_category.name }}
+                    </span>
+                    {% elif selected_tag %}
+                    <i class="bi bi-tags" aria-hidden="true"></i> {{ selected_tag.name }}
+                    {% elif tag_slug %}
+                    <i class="bi bi-tags" aria-hidden="true"></i> {{ tag_slug }}
+                    {% elif request.GET.search %}
+                    نتایج جستجو
+                    {% else %}
+                    فهرست وب‌سایت‌های ایرانی و فارسی
+                    {% endif %}
+                </h1>
+                {% if not selected_category and not selected_tag and not request.GET.search %}
+                <p class="small text-muted mb-2">وب‌سایت‌های ایرانی و فارسی را بر اساس دسته‌بندی و برچسب پیدا کنید.</p>
+                {% endif %}
+                <form method="get" action="{% url 'index' %}" class="position-relative">
+                    <div class="input-group">
+                        <input type="search" name="search" class="form-control" placeholder="جستجو در وب‌سایت‌ها…"
+                            value="{{ request.GET.search|default:'' }}" id="searchInput" autocomplete="off"
+                            data-suggestions-url="{% url 'search_suggestions' %}" aria-controls="searchResults"
+                            aria-autocomplete="list" aria-label="جستجو در وب‌سایت‌ها">
+                        <button class="btn btn-primary" type="submit" aria-label="جستجو">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="searchResults" class="search-results d-none" role="region" aria-live="polite"
+                        aria-label="پیشنهادهای جستجو"></div>
+                </form>
+            </div>
         </div>
-        <!-- Search Suggestions -->
-        <div id="searchResults" class="search-results d-none" role="region" aria-live="polite"
-            aria-label="پیشنهادهای جستجو"></div>
-    </form>
-</div>
 
-{% include '_ad_slot.html' with ad_slot_name='index-inline' ad_slot_class='ad-slot-wide mb-4' %}
+        {% include '_ad_slot.html' with ad_slot_name='index-inline' ad_slot_class='ad-slot-wide my-3' %}
 
-<button class="btn btn-outline-secondary d-md-none mb-3" type="button"
-    data-bs-toggle="collapse" data-bs-target="#discoveryFilters"
-    aria-expanded="false" aria-controls="discoveryFilters">
-    <i class="bi bi-funnel" aria-hidden="true"></i> فیلتر دسته‌بندی و برچسب
-</button>
+        <button class="btn btn-sm btn-outline-secondary d-lg-none mb-2" type="button"
+            data-bs-toggle="collapse" data-bs-target="#discoveryFilters"
+            aria-expanded="false" aria-controls="discoveryFilters">
+            <i class="bi bi-funnel" aria-hidden="true"></i> دسته‌بندی و برچسب‌ها
+        </button>
 
-<div class="row">
-    <!-- Main Content -->
-    <div class="col-md-9 order-1 order-md-2">
-        <!-- Featured/Random Websites -->
         {% if not request.GET.search and not selected_category and not tag_slug and featured_websites %}
-        <div class="card mb-4 border-info">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0"><i class="bi bi-stars"></i> وب‌سایت‌های پیشنهادی</h5>
+        <section class="card compact-card mb-3" aria-labelledby="featuredWebsitesTitle">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0" id="featuredWebsitesTitle">
+                    <i class="bi bi-stars text-warning" aria-hidden="true"></i>                     وب‌سایت‌های ایرانی و فارسی پیشنهادی
+                </h2>
+                <span class="small text-muted">منتخب وب‌جین</span>
             </div>
             <div class="card-body">
-                <div class="row">
+                <div class="featured-list">
                     {% for website in featured_websites %}
-                    <div class="col-md-4 col-sm-6 mb-3">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <div>
-                                    {% website_asset website 'thumbnail' as thumbnail %}
-                                    {% if not thumbnail %}{% website_asset website 'screenshot' as thumbnail %}{% endif %}
-                                    {% if thumbnail %}
-                                    <a href="{% url 'website_detail' website.slug %}" class="d-block mb-2">
-                                        <img class="website-card-image" src="{% url 'public_website_media' thumbnail.pk %}"
-                                            alt="تصویر {{ website.title }}" width="640" height="480" loading="lazy"
-                                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                    <a class="featured-item text-decoration-none" href="{% url 'website_detail' website.slug %}">
+                        {{ website|website_icon:32 }}
+                        <span class="min-w-0">
+                            <strong class="d-block text-truncate small">{{ website.title }}</strong>
+                            <small class="text-muted">
+                                {% if website.total_ratings %}★ {{ website.average_rating|floatformat:1|to_hindi }}{% endif %}
+                                {% if website.category %} · {{ website.category.name }}{% endif %}
+                            </small>
+                        </span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            {% if request.GET.search %}
+            <p class="small text-muted mb-0">نتایج جستجو{% if page_obj.paginator.count %} · {{ page_obj.paginator.count|to_hindi }} وب‌سایت{% endif %}</p>
+            {% elif selected_category or selected_tag or tag_slug %}
+            <a class="small text-decoration-none" href="{% url 'index' %}"><i class="bi bi-arrow-right" aria-hidden="true"></i> پاک‌کردن فیلتر</a>
+            {% endif %}
+        </div>
+
+        <div class="website-list">
+            {% for website in page_obj %}
+            <article class="card card-theme website-list-card">
+                <div class="website-list-row">
+                    {% website_asset website 'thumbnail' as thumbnail %}
+                    {% if not thumbnail %}{% website_asset website 'screenshot' as thumbnail %}{% endif %}
+                    {% if thumbnail %}
+                    <a class="website-list-media" href="{% url 'website_detail' website.slug %}" tabindex="-1" aria-hidden="true">
+                        <img class="website-list-image" src="{% url 'public_website_media' thumbnail.pk %}"
+                            alt="" width="160" height="120" loading="lazy"
+                            data-fallback-text="{{ website.title|slice:':1' }}"
+                            data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                    </a>
+                    {% endif %}
+                    <div class="website-list-content">
+                        <div class="d-flex align-items-start gap-2">
+                            {{ website|website_icon:32 }}
+                            <div class="flex-grow-1 min-w-0">
+                                <h2 class="website-list-title text-truncate">
+                                    <a class="text-decoration-none" href="{% url 'website_detail' website.slug %}">{{ website.title }}</a>
+                                </h2>
+                                <div class="website-list-meta">
+                                    {% if website.total_ratings > 0 %}
+                                    <span><i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
+                                        {{ website.average_rating|floatformat:1|to_hindi }}
+                                        <span class="visually-hidden">از ۵</span>
+                                    </span>
+                                    {% endif %}
+                                    {% if website.category %}
+                                    <a href="?category={{ website.category.slug }}" class="chip text-decoration-none">
+                                        <i class="bi bi-folder" aria-hidden="true"></i>{{ website.category.name }}
                                     </a>
                                     {% endif %}
-                                    <div class="d-flex align-items-center gap-2">
-                                        {{ website|website_icon:32 }}
-                                        <h6 class="mb-0"><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></h6>
-                                    </div>
                                     {% website_country website as country_display %}
-                                    {% if country_display %}<p class="small text-muted mb-1">{{ country_display }}</p>{% endif %}
-                                    <p class="small text-muted mb-0">{{ website.description|truncate_persian:50 }}</p>
+                                    {% if country_display %}<span>{{ country_display }}</span>{% endif %}
+                                </div>
+                                <p class="website-list-description">{{ website.description|truncate_persian:110 }}</p>
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer"
+                                        class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> بازدید
+                                    </a>
+                                    <a href="{% url 'website_detail' website.slug %}" class="btn btn-sm btn-light">
+                                        جزئیات <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                                    </a>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    {% endfor %}
                 </div>
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Website List -->
-        <h1 class="mb-3 fs-4">
-            {% if selected_category %}
-            <span class="d-inline-flex align-items-center gap-2">
-                <i class="bi {{ selected_category.icon }}"></i>
-                <span>{{ selected_category.name }}</span>
-            </span>
-            {% elif tag_slug and selected_tag %}
-            <i class="bi bi-tags"></i> <span>{{ selected_tag.name }}</span>
-            {% elif tag_slug %}
-            <i class="bi bi-tags"></i> <span>{{ tag_slug }}</span>
-            {% elif request.GET.search %}
-            نتایج جستجو
-            {% else %}
-            فهرست وب‌سایت‌های ایرانی و فارسی
-            {% endif %}
-        </h1>
-        {% if not selected_category and not selected_tag and not request.GET.search %}
-        <p>در وب‌جین می‌توانید وب‌سایت‌های ایرانی و فارسی را بر اساس دسته‌بندی و برچسب پیدا کنید.</p>
-        <h2 class="h5 mb-3">جستجو در فهرست وب‌سایت‌های ایرانی و فارسی</h2>
-        {% endif %}
-
-        <div class="row">
-            {% for website in page_obj %}
-            <div class="col-md-6 col-lg-4 mb-4">
-                <div class="card website-card h-100">
-                    <div class="card-body">
-                        {% website_asset website 'thumbnail' as thumbnail %}
-                        {% if not thumbnail %}{% website_asset website 'screenshot' as thumbnail %}{% endif %}
-                        {% if thumbnail %}
-                        <a href="{% url 'website_detail' website.slug %}" class="d-block mb-3">
-                            <img class="website-card-image" src="{% url 'public_website_media' thumbnail.pk %}"
-                                alt="تصویر {{ website.title }}" width="640" height="480" loading="lazy"
-                                data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
-                        </a>
-                        {% endif %}
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            {{ website|website_icon:32 }}
-                            <h5 class="card-title mb-0">
-                                <a href="{% url 'website_detail' website.slug %}" class="text-decoration-none">
-                                    {{ website.title }}
-                                </a>
-                            </h5>
-                        </div>
-                        {% website_country website as country_display %}
-                        {% if country_display %}<p class="small text-muted mb-2">{{ country_display }}</p>{% endif %}
-                        <p class="card-text text-muted small">{{ website.description|truncate_persian:75 }}</p>
-                        {% if website.category %}
-                        <a href="?category={{ website.category.slug }}" class="badge bg-primary">{{ website.category.name }}</a>
-                        {% endif %}
-                        {% if website.total_ratings > 0 %}
-                        <span class="badge bg-warning text-dark">
-                            ⭐ {{ website.average_rating|floatformat:1|to_hindi }}
-                        </span>
-                        {% endif %}
-                    </div>
-                    <div class="card-footer bg-transparent">
-                        <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-box-arrow-up-right"></i> بازدید
-                        </a>
-                        <a href="{% url 'website_detail' website.slug %}" class="btn btn-sm btn-outline-secondary">
-                            جزئیات
-                        </a>
-                    </div>
-                </div>
-            </div>
+            </article>
             {% empty %}
-            <div class="col-12">
-                <div class="card card-theme text-center">
-                    <div class="card-body py-5">
-                        <i class="bi bi-search text-muted fs-2" aria-hidden="true"></i>
-                        <p class="text-muted mt-3 mb-2">
-                            {% if request.GET.search %}
-                            برای این جستجو وب‌سایتی پیدا نشد.
-                            {% elif selected_category %}
-                            در این دسته‌بندی وب‌سایتی برای نمایش وجود ندارد.
-                            {% elif tag_slug %}
-                            برای این برچسب وب‌سایتی پیدا نشد.
-                            {% else %}
-                            هنوز وب‌سایتی برای نمایش وجود ندارد.
-                            {% endif %}
-                        </p>
-                        <a href="{% url 'index' %}" class="btn btn-outline-primary">نمایش همه وب‌سایت‌ها</a>
-                    </div>
+            <div class="card card-theme text-center">
+                <div class="card-body py-4">
+                    <i class="bi bi-search text-muted fs-3" aria-hidden="true"></i>
+                    <p class="text-muted mt-2 mb-3">
+                        {% if request.GET.search %}
+                        برای این جستجو وب‌سایتی پیدا نشد.
+                        {% elif selected_category %}
+                        در این دسته‌بندی وب‌سایتی برای نمایش وجود ندارد.
+                        {% elif tag_slug %}
+                        برای این برچسب وب‌سایتی پیدا نشد.
+                        {% else %}
+                        هنوز وب‌سایتی برای نمایش وجود ندارد.
+                        {% endif %}
+                    </p>
+                    <a href="{% url 'index' %}" class="btn btn-sm btn-outline-primary">نمایش همه وب‌سایت‌ها</a>
                 </div>
             </div>
             {% endfor %}
         </div>
 
-        <!-- Pagination -->
         {% include 'directory/_paginator.html' %}
-    </div>
+    </section>
 
-    <!-- Sidebar -->
-    <div class="col-md-3 order-2 order-md-1">
-      <div class="collapse d-md-block" id="discoveryFilters">
-        <!-- Categories -->
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <h6 class="mb-0"><i class="bi bi-folder"></i> دسته‌بندی‌ها</h6>
-            </div>
-            <div class="list-group list-group-flush">
-                <a href="{% url 'index' %}"
-                    class="list-group-item list-group-item-action {% if not selected_category %}active{% endif %}">
-                    همه وب‌سایت‌ها
-                </a>
-                {% for category in categories %}
-                <a href="?category={{ category.slug }}"
-                    class="list-group-item list-group-item-action {% if selected_category and selected_category.slug == category.slug %}active{% endif %}">
-                    <i class="{{ category.icon }}"></i> {{ category.name }}
-                    <span class="badge bg-secondary float-end">{{ category.website_count|to_hindi }}</span>
-                </a>
-                {% empty %}
-                <p class="list-group-item text-muted mb-0">دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
-                {% endfor %}
-            </div>
-        </div>
+    <aside class="col-lg-4 order-2 order-md-1">
+        <div class="collapse d-lg-block" id="discoveryFilters">
+            <section class="card compact-card mb-3" aria-labelledby="categoryFilterTitle">
+                <div class="card-header" id="categoryFilterTitle">
+                    <i class="bi bi-folder text-primary" aria-hidden="true"></i> دسته‌بندی‌ها
+                </div>
+                <div class="list-group list-group-flush">
+                    <a href="{% url 'index' %}"
+                        class="list-group-item list-group-item-action d-flex justify-content-between {% if not selected_category %}active{% endif %}">
+                        <span>همه وب‌سایت‌ها</span>
+                        {% if not selected_category %}<i class="bi bi-check2" aria-hidden="true"></i>{% endif %}
+                    </a>
+                    {% for category in categories %}
+                    <a href="?category={{ category.slug }}"
+                        class="list-group-item list-group-item-action d-flex justify-content-between {% if selected_category and selected_category.slug == category.slug %}active{% endif %}">
+                        <span><i class="{{ category.icon }}" aria-hidden="true"></i> {{ category.name }}</span>
+                        <span class="badge bg-light text-secondary">{{ category.website_count|to_hindi }}</span>
+                    </a>
+                    {% empty %}
+                    <p class="list-group-item text-muted mb-0">دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
+                    {% endfor %}
+                </div>
+            </section>
 
-        <!-- Popular Tags Accordion -->
-        <div class="card mb-4">
-            <div class="card-header bg-secondary text-white">
-                <button class="btn btn-link text-white text-decoration-none p-0 w-100 text-start"
-                    type="button" data-bs-toggle="collapse" data-bs-target="#tagsCollapse"
-                    aria-expanded="true" aria-controls="tagsCollapse">
-                    <i class="bi bi-tags"></i> برچسب‌های محبوب
-                </button>
-            </div>
-            <div id="tagsCollapse" class="collapse show">
-                <div class="card-body">
+            <section class="card compact-card mb-3" aria-labelledby="popularTagsTitle">
+                <h2 class="card-header h6 mb-0" id="popularTagsTitle">
+                    <i class="bi bi-tags text-primary" aria-hidden="true"></i> برچسب‌های محبوب
+                </h2>
+                <div class="card-body d-flex flex-wrap gap-1">
                     {% for tag in all_tags %}
-                    <a href="?tag={{ tag.slug }}" class="badge bg-light text-dark text-decoration-none mb-1">
-                        {{ tag.name }} ({{ tag.website_count|to_hindi }})
+                    <a href="?tag={{ tag.slug }}" class="chip text-decoration-none">
+                        {{ tag.name }} <span class="text-muted">({{ tag.website_count|to_hindi }})</span>
                     </a>
                     {% empty %}
                     <p class="text-muted mb-0">برچسبی برای نمایش وجود ندارد.</p>
                     {% endfor %}
                 </div>
-            </div>
+            </section>
         </div>
-      </div>
-    </div>
-  </div>
+    </aside>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -286,10 +273,9 @@
             });
     });
 
-    // Hide suggestions when clicking outside
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('.search-box')) {
-            document.getElementById('searchResults').classList.add('d-none');
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('.search-box')) {
+            resultsDiv.classList.add('d-none');
         }
     });
 </script>

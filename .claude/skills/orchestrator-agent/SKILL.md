@@ -61,11 +61,11 @@ Phase 1 is done only when: anonymous submit > pending > staff approve (modals wo
 |---|---|---|
 | D-01 | `admin_dashboard` view omits `pending_count`, `report_count`, `users`, `recent_reviews`; template reads them | **Resolved 2026-11-24** — context now supplies counts, records, and active category/tag counts |
 | D-02 | CSP nonce now covers submit/edit/dashboard and Yektanet loader; index inline search and Yektanet connect/frame origins still need browser follow-up | security |
-| D-03 | Two base templates and two theme systems (`directory/base.html` lacks theme variables) | ui-ux |
+| D-03 | **Resolved 2026-12-11** — all public, contact, and error templates use `directory/base.html`; shared theme tokens are in `custom.css` | ui-ux |
 | D-04 | `edit_website.html` uses undefined `safeTagName`; inline `onclick` with raw tag names | ui-ux + security |
 | D-05 | Edit-resets-to-pending rule: conventions say reset, view resets only on major change, messages differ | **Resolved 2026-11-24** — owner-facing edits of approved websites always re-queue with a clear message; dashboard staff edits preserve status |
 | D-06 | Legacy `.claude/agents/*` skill copies or missing canonical skills | documentation |
-| D-07 | Success page and about page promise emails/addresses that do not exist | facts-register |
+| D-07 | **Resolved 2026-12-11** — success/about pages describe only implemented submission and contact flows | facts-register |
 | D-08 | Duplicate Persian utilities (`farsi/templatetags/utils.py` vs `farsi_tags.py`) | persian-qa |
 
 ## Decision log
