@@ -5,14 +5,14 @@
 {% block extra_css %}
 <style>
     .admin-dashboard {
-        --admin-panel-bg: #fff;
-        --admin-content-bg: #f8fafc;
-        --admin-border-color: #e2e8f0;
-        --admin-nav-text: #64748b;
-        --admin-nav-hover-bg: #f1f5f9;
-        --admin-nav-active-text: #2563eb;
-        --admin-table-head-bg: #f8f9fa;
-        --admin-table-head-text: #212529;
+        --admin-panel-bg: var(--card-bg, #fff);
+        --admin-content-bg: var(--bg-primary, #f4f6f8);
+        --admin-border-color: var(--border-color, #e4e9ee);
+        --admin-nav-text: var(--text-secondary, #667482);
+        --admin-nav-hover-bg: var(--bg-secondary, #f8fafc);
+        --admin-nav-active-text: var(--link-color, #087f8c);
+        --admin-table-head-bg: var(--bg-secondary, #f8fafc);
+        --admin-table-head-text: var(--text-primary, #17212b);
     }
 
     [data-theme="dark"] .admin-dashboard {
@@ -21,15 +21,17 @@
         --admin-border-color: var(--border-color, #373b3e);
         --admin-nav-text: var(--text-secondary, #adb5bd);
         --admin-nav-hover-bg: var(--bg-tertiary, #2b3035);
-        --admin-nav-active-text: var(--link-color, #6ea8fe);
+        --admin-nav-active-text: var(--link-color, #5cc4cb);
         --admin-table-head-bg: var(--bg-tertiary, #2b3035);
         --admin-table-head-text: var(--text-primary, #f8f9fa);
     }
 
     .sidebar {
-        min-height: calc(100vh - 100px);
+        min-height: 0;
         background: var(--admin-panel-bg);
-        border-left: 1px solid var(--admin-border-color);
+        border: 1px solid var(--admin-border-color);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
     }
 
     .sidebar .nav-link {
@@ -58,20 +60,23 @@
 
     .content-area {
         background: var(--admin-content-bg);
-        min-height: calc(100vh - 100px);
+        min-height: 0;
         padding: 20px;
-        border-radius: 12px;
+        border: 1px solid var(--admin-border-color);
+        border-radius: 16px;
     }
 
     .card {
-        border: none;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--admin-border-color);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
     }
 
     .stat-card {
-        border-radius: 12px;
+        border-radius: 16px;
         padding: 20px;
-        color: white;
+        color: var(--text-primary);
+        background: var(--admin-panel-bg);
     }
 
     .admin-dashboard .card-header.bg-white {
@@ -122,6 +127,17 @@
 <input type="hidden" id="csrfToken" value="{{ csrf_token }}">
 
 <div class="container-fluid admin-dashboard">
+    <header class="admin-dashboard-heading">
+        <div>
+            <p class="admin-dashboard-eyebrow mb-1">مرکز کنترل وب‌جین / مدیریت</p>
+            <h1>داشبورد مدیریت</h1>
+            <p class="mb-0">وب‌سایت‌ها، گزارش‌ها و بخش‌های مدیریتی را از اینجا پیگیری کنید.</p>
+        </div>
+        <a class="btn btn-outline-primary" href="{% url 'index' %}">
+            <i class="bi bi-box-arrow-up-left" aria-hidden="true"></i>
+            مشاهده وب‌سایت
+        </a>
+    </header>
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-2 sidebar p-3">

@@ -1092,6 +1092,15 @@ class IndexViewTests(TestCase):
         response = self.client.get(reverse('index'))
         self.assertEqual(response.status_code, 200)
 
+    def test_homepage_hero_keeps_live_search_and_submission_routes(self):
+        response = self.client.get(reverse('index'))
+
+        self.assertContains(response, 'id="homePageTitle"')
+        self.assertContains(response, 'وب‌سایت‌های ایرانی و فارسی مناسب خود را پیدا کنید')
+        self.assertContains(response, 'id="searchInput"')
+        self.assertContains(response, 'id="searchResults"')
+        self.assertContains(response, reverse('submit_website'))
+
     def test_index_shows_only_approved_websites(self):
         """Test only approved websites are shown."""
         Website.objects.create(
@@ -1281,6 +1290,22 @@ class WebsiteDetailViewTests(TestCase):
         """Test detail view returns 200 for approved website."""
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         self.assertEqual(response.status_code, 200)
+
+    def test_detail_hero_links_to_website_and_approved_reviews(self):
+        Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Approved review',
+            is_approved=True,
+        )
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug})
+        )
+
+        self.assertContains(response, 'class="detail-domain-link"')
+        self.assertContains(response, 'href="#websiteReviews"')
+        self.assertContains(response, 'id="websiteReviews"')
 
     def test_detail_view_404_for_pending(self):
         """Test detail view returns 404 for pending website."""
@@ -1806,6 +1831,46 @@ class UserDashboardViewTests(TestCase):
 
         self.assertContains(response, 'My Site')
 
+    def test_dashboard_tabs_keep_live_sections_and_existing_post_actions(self):
+        self.website.status = Website.STATUS_APPROVED
+        self.website.save(update_fields=('status',))
+        pending_website = Website.objects.create(
+            title='My Pending Site',
+            url='https://pending-owner.example',
+            created_by=self.user,
+        )
+        review = Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='My dashboard review',
+        )
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'id="mySitesTab"')
+        self.assertContains(response, 'id="favoritesTab"')
+        self.assertContains(response, 'id="deletedSitesTab"')
+        self.assertContains(response, 'id="myReviewsTab"')
+        self.assertContains(response, 'My dashboard review')
+        self.assertContains(
+            response,
+            reverse('website_detail', kwargs={'slug': pending_website.slug}),
+        )
+        self.assertContains(
+            response,
+            reverse('delete_my_website', kwargs={'pk': self.website.pk}),
+        )
+        self.assertContains(
+            response,
+            reverse('delete_my_review', kwargs={'pk': review.pk}),
+        )
+        self.assertContains(
+            response,
+            reverse('toggle_favorite_website', kwargs={'slug': self.website.slug}),
+        )
+
     def test_delete_website_requires_post(self):
         self.client.force_login(self.user)
 
@@ -2165,6 +2230,8 @@ class AdminDashboardViewTests(TestCase):
         self.client.login(username='admin', password='pass123')
         response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'داشبورد مدیریت')
+        self.assertContains(response, reverse('index'))
 
     def test_admin_dashboard_shows_pending(self):
         """Test pending websites are shown."""
@@ -3408,6 +3475,30 @@ class PerformanceTests(TestCase):
 
 class StaticPagesTests(TestCase):
     """Tests for static pages."""
+
+    def test_site_redesign_is_shared_across_public_and_contact_pages(self):
+        route_names = (
+            'index',
+            'about',
+            'faq',
+            'terms',
+            'contact_page',
+            'login',
+            'register',
+            'submit_website',
+            'success',
+        )
+
+        for route_name in route_names:
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, '<html lang="fa" dir="rtl">')
+                self.assertContains(response, 'class="site-main')
+                self.assertContains(response, 'custom.css?v=4')
+                self.assertContains(response, reverse('about'))
+                self.assertContains(response, reverse('contact_page'))
 
     def test_story_5_about_page_uses_contact_form_only(self):
         """Test about page renders."""

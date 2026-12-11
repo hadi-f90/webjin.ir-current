@@ -33,12 +33,10 @@
 {% endblock %}
 
 {% block content %}
-<!-- Edit Button (moved inside content block) -->
-
-
-<div class="row">
-    <div class="col-md-8">
-        <nav aria-label="breadcrumb">
+<div class="website-detail-page">
+<div class="row website-detail-layout">
+    <div class="col-md-8 website-detail-primary">
+        <nav class="detail-breadcrumb" aria-label="مسیر صفحه">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'index' %}">خانه</a></li>
                 {% if website.category %}
@@ -49,7 +47,7 @@
             </ol>
         </nav>
 
-        <div class="card mb-4 card-theme">
+        <div class="card mb-4 card-theme detail-hero-card">
             <div class="card-body">
                 {% if website.is_deleted %}
                 <div class="alert alert-warning" role="status">
@@ -72,15 +70,19 @@
                     {% endif %}
                 </div>
                 {% endif %}
-                <div class="row">
+                <div class="row detail-title-row">
                     <div class="col-md-10">
-                        <div class="d-flex align-items-center gap-3 mb-3">
+                        <div class="d-flex align-items-center gap-3 mb-3 detail-title">
                             <!-- Website Icon -->
                             {{ website|website_icon:64 }}
-                            <h1 class="mb-0 fs-2">{{ website.title }}</h1>
+                            <div>
+                                <h1 class="mb-0 fs-2">{{ website.title }}</h1>
+                                <a class="detail-domain-link" href="{{ website.url }}" target="_blank"
+                                    rel="noopener noreferrer" dir="ltr">{{ website.url }}</a>
+                            </div>
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 detail-edit-column">
                         {% if can_edit_website %}
                         <div class="mb-3">
                             <a href="{% url 'edit_website' website.slug %}"
@@ -97,7 +99,7 @@
                 {% website_asset website 'thumbnail' as website_thumbnail %}
                 {% website_asset website 'screenshot' as website_screenshot %}
                 {% if website_thumbnail or website_screenshot %}
-                <div class="row g-3 mb-4" aria-label="تصاویر وب‌سایت">
+                <div class="row g-3 mb-4 detail-media-grid" aria-label="تصاویر وب‌سایت">
                     {% if website_thumbnail %}
                     <div class="{% if website_screenshot %}col-md-4{% else %}col-12{% endif %}">
                         <img class="website-detail-image" src="{% url 'public_website_media' website_thumbnail.pk %}"
@@ -116,7 +118,7 @@
                 {% endif %}
 
                 <!-- Rating Display -->
-                <div class="mb-2">
+                <div class="mb-3 detail-rating-line">
                     {% if website.total_ratings > 0 %}
                     <span class="text-warning">
                         {% for i in "12345" %}
@@ -132,10 +134,15 @@
                     {% else %}
                     <span class="text-muted">بدون امتیاز</span>
                     {% endif %}
+                    {% if approved_review_count and not website.is_deleted %}
+                    <a class="detail-review-link" href="#websiteReviews">
+                        {{ approved_review_count|to_hindi }} دیدگاه تأییدشده
+                    </a>
+                    {% endif %}
                 </div>
 
                 {% if not website.is_deleted %}
-                <section class="website-statistics mb-3" aria-label="آمار وب‌سایت">
+                <section class="website-statistics mb-3 detail-statistics" aria-label="آمار وب‌سایت">
                     <h2 class="h6">آمار وب‌سایت</h2>
                     <ul class="list-inline mb-0">
                         <li class="list-inline-item">امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
@@ -147,16 +154,12 @@
                 </section>
                 {% endif %}
 
-                <p class="text-muted">
-                    <i class="bi bi-link-45deg"></i>
-                    <a href="{{ website.url }}" target="_blank">{{ website.url }}</a>
-                </p>
-
                 {% website_country website as country_display %}
                 {% if country_display %}
                 <p class="website-country mb-3">{{ country_display }}</p>
                 {% endif %}
 
+                <div class="detail-chips mb-3">
                 {% if website.category %}
                 <span class="badge bg-primary-theme">{{ website.category.name }}</span>
                 {% endif %}
@@ -164,6 +167,7 @@
                 {% for tag in website.tags.all %}
                 <a href="?tag={{ tag.slug }}" class="badge bg-secondary-theme text-decoration-none">{{ tag.name }}</a>
                 {% endfor %}
+                </div>
 
                 <hr>
                 <h5>توضیحات</h5>
@@ -294,7 +298,7 @@
 
         {% if not website.is_deleted %}
         <!-- Rating Section -->
-        <div class="card mb-4 card-theme">
+        <div class="card mb-4 card-theme detail-action-card">
             <div class="card-header bg-warning text-dark">
                 <h5 class="mb-0">امتیازدهی</h5>
             </div>
@@ -325,9 +329,10 @@
         </div>
 
         <!-- Review Section -->
-        <div class="card mb-4 card-theme">
+        <div class="card mb-4 card-theme detail-action-card" id="websiteReviews"
+            aria-labelledby="websiteReviewsTitle">
             <div class="card-header bg-info text-white">
-                <h5 class="mb-0">دیدگاه‌های دیگر کاربران</h5>
+                <h5 class="mb-0" id="websiteReviewsTitle">دیدگاه‌های دیگر کاربران</h5>
             </div>
             <div class="card-body">
                 {% if user.is_authenticated %}
@@ -369,7 +374,7 @@
     </div>
 
     {% if not website.is_deleted %}
-    <div class="col-md-4">
+    <div class="col-md-4 website-detail-sidebar">
         <div class="card card-theme">
             <div class="card-header bg-primary text-white">
                 <h5 class="mb-0">وب‌سایت‌های مرتبط</h5>
@@ -385,8 +390,9 @@
                 <div class="list-group-item">وب‌سایت مرتبطی پیدا نشد</div>
                 {% endfor %}
             </div>
-            {% endif %}
         </div>
     </div>
+    {% endif %}
+</div>
 </div>
 {% endblock %}

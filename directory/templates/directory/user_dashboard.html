@@ -1,181 +1,288 @@
 {% extends 'directory/base.html' %}
 {% load farsi_tags %}
-{% block title %}پنل کاربری{% endblock %}
+
+{% block title %}پنل کاربری - وب‌جین{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">پنل کاربری</h2>
+<div class="user-dashboard-page">
+    <header class="user-dashboard-header">
+        <div>
+            <p class="user-dashboard-eyebrow">حساب کاربری شما</p>
+            <h1>پنل کاربری</h1>
+            <p class="mb-0">وب‌سایت‌ها، علاقه‌مندی‌ها و دیدگاه‌های خود را مدیریت کنید.</p>
+        </div>
+        <a class="btn btn-primary" href="{% url 'submit_website' %}">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            ثبت وب‌سایت
+        </a>
+    </header>
 
-<div class="row">
-    <div class="col-md-12 mb-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">وب‌سایت‌های موردعلاقه</h5>
-            </div>
-            <div class="card-body">
-                {% if favorite_websites %}
-                <ul class="list-group list-group-flush">
-                    {% for favorite in favorite_websites %}
-                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <section class="user-dashboard-stats" aria-label="خلاصه حساب کاربری">
+        <article class="user-stat-card">
+            <span class="user-stat-icon"><i class="bi bi-globe2" aria-hidden="true"></i></span>
+            <span class="user-stat-value">{{ my_websites|length|to_hindi }}</span>
+            <span class="user-stat-label">وب‌سایت ثبت‌شده</span>
+        </article>
+        <article class="user-stat-card">
+            <span class="user-stat-icon"><i class="bi bi-bookmark-heart" aria-hidden="true"></i></span>
+            <span class="user-stat-value">{{ favorite_websites|length|to_hindi }}</span>
+            <span class="user-stat-label">علاقه‌مندی</span>
+        </article>
+        <article class="user-stat-card">
+            <span class="user-stat-icon"><i class="bi bi-star" aria-hidden="true"></i></span>
+            <span class="user-stat-value">{{ my_ratings|length|to_hindi }}</span>
+            <span class="user-stat-label">امتیاز ثبت‌شده</span>
+        </article>
+        <article class="user-stat-card">
+            <span class="user-stat-icon"><i class="bi bi-chat-left-text" aria-hidden="true"></i></span>
+            <span class="user-stat-value">{{ my_reviews|length|to_hindi }}</span>
+            <span class="user-stat-label">دیدگاه</span>
+        </article>
+    </section>
+
+    <div class="user-dashboard-layout">
+        <aside class="user-dashboard-sidebar">
+            <p class="user-dashboard-nav-title">بخش‌های پنل</p>
+            <nav class="nav nav-pills flex-column" id="userDashboardTabs" role="tablist"
+                aria-label="بخش‌های پنل کاربری">
+                <button class="nav-link active" id="mySitesTab" data-bs-toggle="tab"
+                    data-bs-target="#mySitesPanel" type="button" role="tab"
+                    aria-controls="mySitesPanel" aria-selected="true">
+                    <i class="bi bi-globe2" aria-hidden="true"></i>
+                    وب‌سایت‌های من
+                    <span>{{ my_websites|length|to_hindi }}</span>
+                </button>
+                <button class="nav-link" id="favoritesTab" data-bs-toggle="tab"
+                    data-bs-target="#favoritesPanel" type="button" role="tab"
+                    aria-controls="favoritesPanel" aria-selected="false">
+                    <i class="bi bi-bookmark-heart" aria-hidden="true"></i>
+                    علاقه‌مندی‌ها
+                    <span>{{ favorite_websites|length|to_hindi }}</span>
+                </button>
+                <button class="nav-link" id="deletedSitesTab" data-bs-toggle="tab"
+                    data-bs-target="#deletedSitesPanel" type="button" role="tab"
+                    aria-controls="deletedSitesPanel" aria-selected="false">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                    حذف‌شده‌ها
+                    <span>{{ deleted_websites|length|to_hindi }}</span>
+                </button>
+                <button class="nav-link" id="myReviewsTab" data-bs-toggle="tab"
+                    data-bs-target="#myReviewsPanel" type="button" role="tab"
+                    aria-controls="myReviewsPanel" aria-selected="false">
+                    <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                    دیدگاه‌های من
+                    <span>{{ my_reviews|length|to_hindi }}</span>
+                </button>
+            </nav>
+        </aside>
+
+        <main class="user-dashboard-main">
+            <div class="tab-content" id="userDashboardTabContent">
+                <section class="tab-pane fade show active" id="mySitesPanel" role="tabpanel"
+                    aria-labelledby="mySitesTab" tabindex="0">
+                    <div class="dashboard-section-heading">
                         <div>
-                            {% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}
-                            <a href="{% url 'website_detail' favorite.website.slug %}">{{ favorite.website.title }}</a>
-                            {% else %}
-                            <span class="text-muted">این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.</span>
-                            {% endif %}
-                            <small class="d-block text-muted">{{ favorite.created_at|to_jalali|to_hindi }}</small>
+                            <h2>وب‌سایت‌های من</h2>
+                            <p>وضعیت بررسی و اطلاعات ثبت‌شده را پیگیری کنید.</p>
                         </div>
-                        <form method="post"
-                            action="{% url 'toggle_favorite_website' favorite.website.slug %}">
-                            {% csrf_token %}
-                            <input type="hidden" name="return_to" value="dashboard">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                <i class="bi bi-bookmark-x" aria-hidden="true"></i>
-                                حذف از علاقه‌مندی‌ها
-                            </button>
-                        </form>
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% else %}
-                <p class="text-muted mb-0">هنوز وب‌سایتی به علاقه‌مندی‌ها اضافه نکرده‌اید.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+                    </div>
+                    <div class="table-responsive user-dashboard-table-wrap">
+                        <table class="table user-dashboard-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">وب‌سایت</th>
+                                    <th scope="col">وضعیت</th>
+                                    <th scope="col">تاریخ ثبت</th>
+                                    <th scope="col">آمار</th>
+                                    <th scope="col">عملیات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for website in my_websites %}
+                                <tr>
+                                    <td>
+                                        <div class="dashboard-website-name">{{ website.title }}</div>
+                                        <a class="dashboard-website-url" href="{{ website.url }}" target="_blank"
+                                            rel="noopener noreferrer" dir="ltr">{{ website.url }}</a>
+                                    </td>
+                                    <td>
+                                        {% if website.status == website_status_approved %}
+                                        <span class="status-pill status-approved">تأییدشده</span>
+                                        {% elif website.status == website_status_pending %}
+                                        <span class="status-pill status-pending">در انتظار بررسی</span>
+                                        {% else %}
+                                        <span class="status-pill status-rejected">ردشده</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ website.created_at|to_jalali|to_hindi }}</td>
+                                    <td>
+                                        <small class="d-flex flex-column">
+                                            <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                            <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <div class="dashboard-actions">
+                                            <a class="btn btn-sm btn-outline-primary"
+                                                href="{% url 'website_detail' website.slug %}">
+                                                {% if website.status == website_status_approved %}مشاهده{% else %}جزئیات{% endif %}
+                                            </a>
+                                            <a class="btn btn-sm btn-outline-secondary"
+                                                href="{% url 'edit_website' website.slug %}">ویرایش</a>
+                                            <form method="post" action="{% url 'delete_my_website' website.pk %}"
+                                                class="dashboard-delete-form">
+                                                {% csrf_token %}
+                                                <label class="visually-hidden"
+                                                    for="deletionReason{{ website.pk }}">دلیل حذف وب‌سایت</label>
+                                                <input class="form-control form-control-sm" type="text"
+                                                    id="deletionReason{{ website.pk }}" name="deletion_reason"
+                                                    placeholder="دلیل حذف (اختیاری)">
+                                                <button class="btn btn-sm btn-outline-danger" type="submit"
+                                                    aria-label="حذف {{ website.title }}">حذف</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5">
+                                        <div class="dashboard-empty-state">
+                                            <i class="bi bi-globe2" aria-hidden="true"></i>
+                                            <p>هنوز وب‌سایتی ثبت نکرده‌اید.</p>
+                                            <a class="btn btn-sm btn-primary" href="{% url 'submit_website' %}">
+                                                ثبت اولین وب‌سایت
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
 
-    <!-- My Websites -->
-    <div class="col-md-12 mb-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">وب‌سایت‌های ثبت شده توسط من</h5>
-            </div>
-            <div class="card-body">
-                {% if my_websites %}
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>عنوان</th>
-                            <th>وضعیت</th>
-                            <th>تاریخ</th>
-                            <th>آمار</th>
-                            <th>عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for website in my_websites %}
-                        <tr>
-                            <td>
-                                <a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a>
-                            </td>
-                            <td>
-                                {% if website.status == 'approved' %}
-                                <span class="badge bg-success">تأیید شده</span>
-                                {% elif website.status == 'pending' %}
-                                <span class="badge bg-warning">در انتظار</span>
+                <section class="tab-pane fade" id="favoritesPanel" role="tabpanel"
+                    aria-labelledby="favoritesTab" tabindex="0">
+                    <div class="dashboard-section-heading">
+                        <div>
+                            <h2>علاقه‌مندی‌ها</h2>
+                            <p>وب‌سایت‌هایی که برای دسترسی سریع ذخیره کرده‌اید.</p>
+                        </div>
+                    </div>
+                    <div class="user-dashboard-cards">
+                        {% for favorite in favorite_websites %}
+                        <article class="dashboard-favorite-card">
+                            <div>
+                                {% if favorite.website.status == website_status_approved and not favorite.website.is_deleted %}
+                                <h3>{{ favorite.website.title }}</h3>
+                                <a href="{{ favorite.website.url }}" target="_blank" rel="noopener noreferrer"
+                                    dir="ltr">{{ favorite.website.url }}</a>
+                                <a class="d-block" href="{% url 'website_detail' favorite.website.slug %}">
+                                    مشاهده جزئیات
+                                </a>
                                 {% else %}
-                                <span class="badge bg-danger">رد شده</span>
+                                <p class="mb-1">این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.</p>
                                 {% endif %}
-                            </td>
-                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
-                            <td>
-                                <small class="d-flex flex-column">
-                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
-                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
-                                </small>
-                            </td>
-                            <td>
-                                <form method="post" action="{% url 'delete_my_website' website.pk %}">
+                                <span class="d-block small text-muted">
+                                    ذخیره‌شده در {{ favorite.created_at|to_jalali|to_hindi }}
+                                </span>
+                            </div>
+                            <div class="dashboard-actions">
+                                {% if favorite.website.status == website_status_approved and not favorite.website.is_deleted %}
+                                <a class="btn btn-sm btn-outline-primary"
+                                    href="{% url 'website_detail' favorite.website.slug %}">مشاهده وب‌سایت</a>
+                                {% endif %}
+                                <form method="post"
+                                    action="{% url 'toggle_favorite_website' favorite.website.slug %}">
                                     {% csrf_token %}
-                                    <label class="form-label small" for="deletionReason{{ website.pk }}">دلیل حذف (اختیاری)</label>
-                                    <textarea class="form-control form-control-sm mb-2" id="deletionReason{{ website.pk }}"
-                                        name="deletion_reason" rows="2"></textarea>
-                                    <button type="submit" class="btn btn-sm btn-danger">حذف از فهرست</button>
+                                    <input type="hidden" name="return_to" value="dashboard">
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">حذف از علاقه‌مندی‌ها</button>
                                 </form>
-                            </td>
-                        </tr>
+                            </div>
+                        </article>
+                        {% empty %}
+                        <div class="dashboard-empty-state">
+                            <i class="bi bi-bookmark-heart" aria-hidden="true"></i>
+                            <p>هنوز وب‌سایتی به علاقه‌مندی‌ها اضافه نکرده‌اید.</p>
+                        </div>
                         {% endfor %}
-                    </tbody>
-                </table>
-                {% else %}
-                <p class="text-muted">هنوز وب‌سایتی ثبت نکرده‌اید.</p>
-                {% endif %}
-            </div>
-        </div>
+                    </div>
+                </section>
 
-        <div class="card mt-3">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0">وب‌سایت‌های حذف‌شده</h5>
-            </div>
-            <div class="card-body">
-                {% if deleted_websites %}
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>عنوان</th>
-                                <th>دلیل</th>
-                                <th>انتقال‌دهنده</th>
-                                <th>عملیات</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for website in deleted_websites %}
-                            <tr>
-                                <td><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></td>
-                                <td>{{ website.deletion_reason|default:"دلیلی ثبت نشده است." }}</td>
-                                <td>
-                                    {% if website.deleted_by %}
+                <section class="tab-pane fade" id="deletedSitesPanel" role="tabpanel"
+                    aria-labelledby="deletedSitesTab" tabindex="0">
+                    <div class="dashboard-section-heading">
+                        <div>
+                            <h2>وب‌سایت‌های حذف‌شده</h2>
+                            <p>وب‌سایت‌هایی را که خودتان حذف کرده‌اید، در صورت مجاز بودن بازگردانید.</p>
+                        </div>
+                    </div>
+                    <div class="user-dashboard-cards">
+                        {% for website in deleted_websites %}
+                        <article class="dashboard-favorite-card dashboard-deleted-card">
+                            <div>
+                                <h3><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></h3>
+                                <p class="mb-1">{{ website.deletion_reason|default:"دلیلی ثبت نشده است." }}</p>
+                                {% if website.deleted_by %}
+                                <p class="small text-muted mb-2">
+                                    انتقال‌دهنده:
                                     {{ website.deleted_by.get_full_name|default:website.deleted_by.username }}
-                                    {% else %}—{% endif %}
-                                </td>
-                                <td>
-                                    {% if website.deleted_by_id == user.id %}
-                                    <form method="post" action="{% url 'restore_my_website' website.pk %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-success">بازگردانی</button>
-                                    </form>
-                                    {% else %}
-                                    <span class="text-muted">بازگردانی فقط با دسترسی کارکنان</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="text-muted mb-0">وب‌سایتی در این بخش وجود ندارد.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+                                </p>
+                                {% endif %}
+                                <span class="status-pill status-unavailable">حذف‌شده</span>
+                            </div>
+                            {% if website.deleted_by_id == request.user.id %}
+                            <form method="post" action="{% url 'restore_my_website' website.pk %}">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-success" type="submit">
+                                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                    بازگردانی
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">بازگردانی فقط برای حذف‌کنندهٔ وب‌سایت ممکن است.</span>
+                            {% endif %}
+                        </article>
+                        {% empty %}
+                        <div class="dashboard-empty-state">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            <p>وب‌سایت حذف‌شده‌ای ندارید.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
 
-    <!-- My Reviews -->
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">دیدگاه‌های من</h5>
+                <section class="tab-pane fade" id="myReviewsPanel" role="tabpanel"
+                    aria-labelledby="myReviewsTab" tabindex="0">
+                    <div class="dashboard-section-heading">
+                        <div>
+                            <h2>دیدگاه‌های من</h2>
+                            <p>دیدگاه‌های ثبت‌شده برای وب‌سایت‌ها را مرور کنید.</p>
+                        </div>
+                    </div>
+                    <div class="user-dashboard-cards">
+                        {% for review in my_reviews %}
+                        <article class="dashboard-review-card">
+                            <div class="dashboard-review-meta">
+                                <strong>{{ review.website.title }}</strong>
+                                <span>{{ review.created_at|to_jalali|to_hindi }}</span>
+                            </div>
+                            <p>{{ review.content }}</p>
+                            <form method="post" action="{% url 'delete_my_review' review.pk %}">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger" type="submit">حذف دیدگاه</button>
+                            </form>
+                        </article>
+                        {% empty %}
+                        <div class="dashboard-empty-state">
+                            <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                            <p>هنوز دیدگاهی ثبت نکرده‌اید.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
             </div>
-            <div class="card-body">
-                {% if my_reviews %}
-                {% for review in my_reviews %}
-                <div class="border-bottom pb-3 mb-3">
-                    <strong>{{ review.website.title }}</strong>
-                    <p class="mb-1">{{ review.content }}</p>
-                    <small class="text-muted">
-                        {{ review.created_at|to_jalali|to_hindi }}
-                        <form method="post" action="{% url 'delete_my_review' review.pk %}" class="d-inline">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-link btn-sm text-danger p-0">حذف</button>
-                        </form>
-                    </small>
-                </div>
-                {% endfor %}
-                {% else %}
-                <p class="text-muted">شما هنوز دیدگاهی ثبت نکرده‌اید.</p>
-                {% endif %}
-            </div>
-        </div>
+        </main>
     </div>
 </div>
 {% endblock %}

@@ -24,15 +24,21 @@
 {% endblock %}
 
 {% block content %}
-<!-- Big Search Bar -->
-<div class="search-box mb-5">
+<div class="home-page">
+<section class="home-hero mb-4" aria-labelledby="homePageTitle">
+    <div class="home-hero-copy">
+        <p class="home-eyebrow mb-1">راهنمای وب ایران</p>
+        <h1 id="homePageTitle">وب‌سایت‌های ایرانی و فارسی مناسب خود را پیدا کنید</h1>
+        <p class="mb-0">جستجو و کشف وب‌سایت‌های ایرانی و فارسی بر اساس دسته‌بندی و موضوع</p>
+    </div>
+    <div class="search-box mb-0">
     <form method="get" action="{% url 'index' %}" class="position-relative">
         <div class="input-group input-group-lg">
             <input type="text" name="search" class="form-control" placeholder="جستجو در وب‌سایت‌ها..."
                 value="{{ request.GET.search|default:'' }}" id="searchInput" autocomplete="off"
                 data-suggestions-url="{% url 'search_suggestions' %}" aria-controls="searchResults"
                 aria-autocomplete="list">
-            <button class="btn btn-primary" type="submit">
+            <button class="btn btn-primary" type="submit" aria-label="جستجو">
                 <i class="bi bi-search"></i>
             </button>
         </div>
@@ -41,6 +47,7 @@
             aria-label="پیشنهادهای جستجو"></div>
     </form>
 </div>
+</section>
 
 {% include '_ad_slot.html' with ad_slot_name='index-inline' ad_slot_class='ad-slot-wide mb-4' %}
 
@@ -93,7 +100,7 @@
         {% endif %}
 
         <!-- Website List -->
-        <h1 class="mb-3 fs-4">
+        <h2 class="home-results-title mb-3 fs-4">
             {% if selected_category %}
             <span class="d-inline-flex align-items-center gap-2">
                 <i class="bi {{ selected_category.icon }}"></i>
@@ -108,7 +115,7 @@
             {% else %}
             فهرست وب‌سایت‌های ایرانی و فارسی
             {% endif %}
-        </h1>
+        </h2>
         {% if not selected_category and not selected_tag and not request.GET.search %}
         <p>در وب‌جین می‌توانید وب‌سایت‌های ایرانی و فارسی را بر اساس دسته‌بندی و برچسب پیدا کنید.</p>
         <h2 class="h5 mb-3">جستجو در فهرست وب‌سایت‌های ایرانی و فارسی</h2>
@@ -183,6 +190,18 @@
 
         <!-- Pagination -->
         {% include 'directory/_paginator.html' %}
+
+        <section class="home-submit-callout card card-theme mt-4" aria-labelledby="homeSubmitTitle">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h2 class="h5 mb-1" id="homeSubmitTitle">وب‌سایتی را می‌شناسید که باید در وب‌جین باشد؟</h2>
+                    <p class="text-muted mb-0">پیشنهاد خود را ثبت کنید؛ پس از بررسی کارکنان به فهرست افزوده می‌شود.</p>
+                </div>
+                <a class="btn btn-primary" href="{% url 'submit_website' %}">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> ثبت وب‌سایت
+                </a>
+            </div>
+        </section>
     </div>
 
     <!-- Sidebar -->
@@ -234,6 +253,7 @@
       </div>
     </div>
   </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}

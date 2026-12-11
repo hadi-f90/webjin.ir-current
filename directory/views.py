@@ -723,7 +723,7 @@ def user_dashboard(request):
         is_deleted=True,
     ).select_related('deleted_by')
     my_ratings = Rating.objects.filter(user=request.user)
-    my_reviews = Review.objects.filter(user=request.user)
+    my_reviews = Review.objects.filter(user=request.user).select_related('website')
     favorite_websites = WebsiteFavorite.objects.filter(
         user=request.user,
     ).select_related('website')
@@ -734,6 +734,9 @@ def user_dashboard(request):
         'my_ratings': my_ratings,
         'my_reviews': my_reviews,
         'favorite_websites': favorite_websites,
+        'website_status_approved': Website.STATUS_APPROVED,
+        'website_status_pending': Website.STATUS_PENDING,
+        'website_status_rejected': Website.STATUS_REJECTED,
         'is_noindex': True,
         'seo_title': 'پنل کاربری',
     }

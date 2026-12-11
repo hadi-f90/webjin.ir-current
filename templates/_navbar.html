@@ -9,8 +9,9 @@
         </a>
 
         <!-- Mobile Toggler -->
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
-            <span class="navbar-toggler-icon"></span>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"
+            aria-controls="navbarMain" aria-expanded="false" aria-label="باز کردن منوی اصلی">
+            <span class="navbar-toggler-icon" aria-hidden="true"></span>
         </button>
 
         <!-- Collapsible Content -->
@@ -30,6 +31,11 @@
                 <li class="nav-item">
                     <a class="nav-link" href="{% url 'contact_page' %}">
                         <i class="bi bi-envelope me-1"></i> ارتباط با ما
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'about' %}">
+                        <i class="bi bi-info-circle me-1"></i> درباره وب‌جین
                     </a>
                 </li>
             </ul>
