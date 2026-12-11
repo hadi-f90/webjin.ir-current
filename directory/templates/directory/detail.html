@@ -33,30 +33,24 @@
 {% endblock %}
 
 {% block content %}
-<!-- Edit Button (moved inside content block) -->
+<nav aria-label="مسیر صفحه">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">خانه</a></li>
+        {% if website.category %}
+        <li class="breadcrumb-item"><a href="{% url 'index' %}?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ website.title }}</li>
+    </ol>
+</nav>
 
-
-<div class="row">
-    <div class="col-md-8">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{% url 'index' %}">خانه</a></li>
-                {% if website.category %}
-                <li class="breadcrumb-item"><a
-                        href="{% url 'index' %}?category={{ website.category.slug }}">{{ website.category.name }}</a></li>
-                {% endif %}
-                <li class="breadcrumb-item active">{{ website.title }}</li>
-            </ol>
-        </nav>
-
-        <div class="card mb-4 card-theme">
+<div class="row g-3">
+    <main class="col-lg-8">
+        <article class="card card-theme compact-card mb-3">
             <div class="card-body">
                 {% if website.is_deleted %}
-                <div class="alert alert-warning" role="status">
+                <div class="alert alert-warning py-2 mb-3" role="status">
                     <strong>این وب‌سایت در بخش حذف‌شده‌ها قرار دارد.</strong>
-                    {% if website.deletion_reason %}
-                    <p class="mb-1">دلیل: {{ website.deletion_reason }}</p>
-                    {% endif %}
+                    {% if website.deletion_reason %}<div class="small mt-1">دلیل: {{ website.deletion_reason }}</div>{% endif %}
                     {% if website.deleted_by %}
                     <small>انتقال‌دهنده: {{ website.deleted_by.get_full_name|default:website.deleted_by.username }}</small>
                     {% endif %}
@@ -67,195 +61,177 @@
                             aria-label="بازگردانی وب‌سایت" title="بازگردانی وب‌سایت">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                             <span class="d-md-none ms-1">بازگردانی</span>
+                            <span class="d-none d-md-inline ms-1">بازگردانی وب‌سایت</span>
                         </button>
                     </form>
                     {% endif %}
                 </div>
                 {% endif %}
-                <div class="row">
-                    <div class="col-md-10">
-                        <div class="d-flex align-items-center gap-3 mb-3">
-                            <!-- Website Icon -->
-                            {{ website|website_icon:64 }}
+
+                <header class="detail-header">
+                    {{ website|website_icon:48 }}
+                    <div class="detail-header-main">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
                             <h1 class="mb-0 fs-2">{{ website.title }}</h1>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        {% if can_edit_website %}
-                        <div class="mb-3">
-                            <a href="{% url 'edit_website' website.slug %}"
-                                class="btn btn-sm btn-outline-primary end"
+                            {% if can_edit_website %}
+                            <a href="{% url 'edit_website' website.slug %}" class="btn btn-sm btn-outline-secondary flex-shrink-0"
                                 aria-label="ویرایش وب‌سایت" title="ویرایش وب‌سایت">
                                 <i class="bi bi-pencil" aria-hidden="true"></i>
                                 <span class="d-md-none ms-1">ویرایش</span>
+                                <span class="d-none d-md-inline ms-1">ویرایش</span>
                             </a>
+                            {% endif %}
                         </div>
-                        {% endif %}
+                        <div class="detail-meta mt-1">
+                            {% if website.total_ratings > 0 %}
+                            <span class="text-warning"><i class="bi bi-star-fill" aria-hidden="true"></i>
+                                {{ website.average_rating|floatformat:1|to_hindi }} از ۵
+                                <span class="text-muted">({{ website.total_ratings|to_hindi }} امتیاز)</span>
+                            </span>
+                            {% else %}
+                            <span>بدون امتیاز</span>
+                            {% endif %}
+                            {% if not website.is_deleted %}
+                            <span><i class="bi bi-eye" aria-hidden="true"></i> {{ website.view_count|to_hindi }} بازدید</span>
+                            <span><i class="bi bi-chat" aria-hidden="true"></i> {{ approved_review_count|to_hindi }} دیدگاه</span>
+                            {% endif %}
+                            {% website_country website as country_display %}
+                            {% if country_display %}<span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ country_display }}</span>{% endif %}
+                            <span><i class="bi bi-calendar3" aria-hidden="true"></i> {{ website.created_at|to_jalali|to_hindi }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            {% if website.category %}
+                            <a href="{% url 'index' %}?category={{ website.category.slug }}" class="chip text-decoration-none">
+                                <i class="bi bi-folder" aria-hidden="true"></i> {{ website.category.name }}
+                            </a>
+                            {% endif %}
+                            {% for tag in website.tags.all %}
+                            <a href="{% url 'index' %}?tag={{ tag.slug }}" class="chip text-decoration-none">
+                                <i class="bi bi-tag" aria-hidden="true"></i> {{ tag.name }}
+                            </a>
+                            {% endfor %}
+                        </div>
                     </div>
-                </div>
+                </header>
 
                 {% website_asset website 'thumbnail' as website_thumbnail %}
                 {% website_asset website 'screenshot' as website_screenshot %}
                 {% if website_thumbnail or website_screenshot %}
-                <div class="row g-3 mb-4" aria-label="تصاویر وب‌سایت">
+                <div class="row g-2 mt-2" aria-label="تصاویر وب‌سایت">
                     {% if website_thumbnail %}
-                    <div class="{% if website_screenshot %}col-md-4{% else %}col-12{% endif %}">
-                        <img class="website-detail-image" src="{% url 'public_website_media' website_thumbnail.pk %}"
+                    <div class="{% if website_screenshot %}col-sm-4{% else %}col-12{% endif %}">
+                        <img class="detail-screenshot" src="{% url 'public_website_media' website_thumbnail.pk %}"
                             alt="تصویر بندانگشتی {{ website.title }}" width="640" height="480" loading="lazy"
-                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                            data-fallback-text="{{ website.title|slice:':1' }}"
+                            data-fallback-label="تصویر وب‌سایت در دسترس نیست">
                     </div>
                     {% endif %}
                     {% if website_screenshot %}
-                    <div class="{% if website_thumbnail %}col-md-8{% else %}col-12{% endif %}">
-                        <img class="website-detail-image" src="{% url 'public_website_media' website_screenshot.pk %}"
+                    <div class="{% if website_thumbnail %}col-sm-8{% else %}col-12{% endif %}">
+                        <img class="detail-screenshot" src="{% url 'public_website_media' website_screenshot.pk %}"
                             alt="تصویر صفحهٔ {{ website.title }}" width="1600" height="1000" loading="lazy"
-                            data-fallback-text="تصویر در دسترس نیست" data-fallback-label="تصویر وب‌سایت در دسترس نیست">
+                            data-fallback-text="{{ website.title|slice:':1' }}"
+                            data-fallback-label="تصویر وب‌سایت در دسترس نیست">
                     </div>
                     {% endif %}
                 </div>
                 {% endif %}
 
-                <!-- Rating Display -->
-                <div class="mb-2">
-                    {% if website.total_ratings > 0 %}
-                    <span class="text-warning">
-                        {% for i in "12345" %}
-                        {% if forloop.counter <= website.average_rating|floatformat:0|to_hindi %}
-                        ⭐
-                        {% else %}
-                        ☆
-                        {% endif %}
-                        {% endfor %}
-                    </span>
-                    <span class="text-muted">({{ website.average_rating|floatformat:1|to_hindi }} / ۵ -
-                        {{ website.total_ratings|to_hindi }} دیدگاه)</span>
-                    {% else %}
-                    <span class="text-muted">بدون امتیاز</span>
-                    {% endif %}
-                </div>
-
                 {% if not website.is_deleted %}
-                <section class="website-statistics mb-3" aria-label="آمار وب‌سایت">
-                    <h2 class="h6">آمار وب‌سایت</h2>
-                    <ul class="list-inline mb-0">
-                        <li class="list-inline-item">امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
-                        <li class="list-inline-item">تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
-                        <li class="list-inline-item">دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
-                        <li class="list-inline-item">بازدید: {{ website.view_count|to_hindi }}</li>
-                        <li class="list-inline-item">ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
+                <section class="mt-3" aria-label="آمار وب‌سایت">
+                    <h2 class="section-label">آمار وب‌سایت</h2>
+                    <ul class="website-statistics-list">
+                        <li><i class="bi bi-star" aria-hidden="true"></i> امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
+                        <li><i class="bi bi-star-fill" aria-hidden="true"></i> تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
+                        <li><i class="bi bi-chat" aria-hidden="true"></i> دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
+                        <li><i class="bi bi-eye" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</li>
+                        <li><i class="bi bi-calendar3" aria-hidden="true"></i> ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
                     </ul>
                 </section>
                 {% endif %}
 
-                <p class="text-muted">
-                    <i class="bi bi-link-45deg"></i>
-                    <a href="{{ website.url }}" target="_blank">{{ website.url }}</a>
-                </p>
+                <hr class="my-3">
+                <div class="d-flex flex-column gap-2">
+                    <p class="small text-break mb-0">
+                        <i class="bi bi-link-45deg text-primary" aria-hidden="true"></i>
+                        <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer">{{ website.url }}</a>
+                    </p>
+                    <section>
+                        <h2 class="section-label">توضیحات</h2>
+                        <p class="mb-0">{{ website.description }}</p>
+                    </section>
+                    {% include '_ad_slot.html' with ad_slot_name='detail-inline' ad_slot_class='ad-slot-rectangle my-2' %}
+                    <section>
+                        <h2 class="section-label">اطلاعات تماس</h2>
+                        {% if not website.hide_owner_info %}
+                        {% if website.owner_name or website.owner_email %}
+                        <div class="contact-inline">
+                            {% if website.owner_name %}<span><i class="bi bi-person" aria-hidden="true"></i> {{ website.owner_name }}</span>{% endif %}
+                            {% if website.owner_email %}<a href="mailto:{{ website.owner_email }}"><i class="bi bi-envelope" aria-hidden="true"></i> {{ website.owner_email }}</a>{% endif %}
+                        </div>
+                        {% else %}
+                        <p class="text-muted small mb-0">اطلاعات تماس ثبت نشده است.</p>
+                        {% endif %}
+                        {% else %}
+                        <p class="text-muted small mb-0"><i class="bi bi-eye-slash" aria-hidden="true"></i> اطلاعات صاحب وب‌سایت پنهان شده است.</p>
+                        {% endif %}
+                    </section>
+                </div>
 
-                {% website_country website as country_display %}
-                {% if country_display %}
-                <p class="website-country mb-3">{{ country_display }}</p>
-                {% endif %}
+                <div class="detail-actions mt-3">
+                    <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm"
+                        aria-label="بازدید از وب‌سایت" title="بازدید از وب‌سایت">
+                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                        <span class="d-md-none ms-1">بازدید</span>
+                        <span class="d-none d-md-inline ms-1">بازدید از وب‌سایت</span>
+                    </a>
+                    {% if user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
+                    <form method="post" action="{% url 'toggle_favorite_website' website.slug %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-primary" type="submit" aria-pressed="{{ is_favorite|yesno:'true,false' }}">
+                            <i class="bi {% if is_favorite %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %}" aria-hidden="true"></i>
+                            {% if is_favorite %}حذف از علاقه‌مندی‌ها{% else %}افزودن به علاقه‌مندی‌ها{% endif %}
+                        </button>
+                    </form>
+                    {% elif not user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'login' %}">
+                        <i class="bi bi-bookmark-plus" aria-hidden="true"></i> برای ذخیره وارد شوید
+                    </a>
+                    {% endif %}
+                </div>
 
-                {% if website.category %}
-                <span class="badge bg-primary-theme">{{ website.category.name }}</span>
-                {% endif %}
-
-                {% for tag in website.tags.all %}
-                <a href="?tag={{ tag.slug }}" class="badge bg-secondary-theme text-decoration-none">{{ tag.name }}</a>
-                {% endfor %}
-
-                <hr>
-                <h5>توضیحات</h5>
-                <p>{{ website.description }}</p>
-
-                {% include '_ad_slot.html' with ad_slot_name='detail-inline' ad_slot_class='ad-slot-rectangle my-4' %}
-
-                <hr>
-                <!-- Owner Info (Hidden if requested) -->
-                {% if not website.hide_owner_info %}
-                {% if website.owner_name or website.owner_email %}
-                <h5>اطلاعات تماس</h5>
-                {% if website.owner_name %}
-                <p><i class="bi bi-person"></i> {{ website.owner_name }}</p>
-                {% endif %}
-                {% if website.owner_email %}
-                <p><i class="bi bi-envelope"></i> <a href="mailto:{{ website.owner_email }}">{{ website.owner_email }}</a></p>
-                {% endif %}
-                {% else %}
-                <p class="text-muted">اطلاعات تماس ثبت نشده است.</p>
-                {% endif %}
-                {% else %}
-                <p class="text-muted"><i class="bi bi-eye-slash"></i> اطلاعات صاحب وب‌سایت پنهان شده است.</p>
-                {% endif %}
-
-                <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer"
-                    class="btn btn-primary btn-lg" aria-label="بازدید از وب‌سایت"
-                    title="بازدید از وب‌سایت">
-                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                    <span class="d-md-none ms-1">بازدید</span>
-                </a>
-                {% if user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
-                <form method="post" action="{% url 'toggle_favorite_website' website.slug %}" class="d-inline">
-                    {% csrf_token %}
-                    <button class="btn btn-outline-primary btn-lg" type="submit"
-                        aria-pressed="{{ is_favorite|yesno:'true,false' }}">
-                        <i class="bi {% if is_favorite %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %}"
-                            aria-hidden="true"></i>
-                        {% if is_favorite %}حذف از علاقه‌مندی‌ها{% else %}افزودن به علاقه‌مندی‌ها{% endif %}
-                    </button>
-                </form>
-                {% elif not user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
-                <a class="btn btn-outline-primary btn-lg" href="{% url 'login' %}">
-                    <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
-                    برای ذخیره وارد شوید
-                </a>
-                {% endif %}
                 {% if not website.is_deleted and not is_noindex %}
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-3" role="group"
-                    aria-label="اشتراک‌گذاری وب‌سایت">
-                    <button id="copyWebsiteLink" class="btn btn-outline-secondary" type="button"
-                        data-copy-url="{{ canonical_url }}" aria-label="کپی پیوند"
-                        title="کپی پیوند">
+                <div class="share-actions mt-2" role="group" aria-label="اشتراک‌گذاری وب‌سایت">
+                    <button id="copyWebsiteLink" class="btn btn-sm btn-outline-secondary" type="button"
+                        data-copy-url="{{ canonical_url }}" aria-label="کپی پیوند" title="کپی پیوند">
                         <i class="bi bi-link-45deg" aria-hidden="true"></i>
                         <span class="d-md-none ms-1">کپی پیوند</span>
+                        <span class="d-none d-md-inline ms-1">کپی پیوند</span>
                     </button>
-                    <a class="btn btn-outline-primary" aria-label="اشتراک‌گذاری در تلگرام"
+                    <a class="btn btn-sm btn-outline-primary" aria-label="اشتراک‌گذاری در تلگرام"
                         title="اشتراک‌گذاری در تلگرام"
                         href="https://t.me/share/url?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
-                        target="_blank" rel="noopener noreferrer">
-                        <i class="bi bi-telegram" aria-hidden="true"></i>
-                        <span class="d-md-none ms-1">تلگرام</span>
-                    </a>
-                    <a class="btn btn-outline-success" aria-label="اشتراک‌گذاری در واتساپ"
+                        target="_blank" rel="noopener noreferrer"><i class="bi bi-telegram" aria-hidden="true"></i> تلگرام</a>
+                    <a class="btn btn-sm btn-outline-success" aria-label="اشتراک‌گذاری در واتساپ"
                         title="اشتراک‌گذاری در واتساپ"
                         href="https://wa.me/?text={{ canonical_url|urlencode }}"
-                        target="_blank" rel="noopener noreferrer">
-                        <i class="bi bi-whatsapp" aria-hidden="true"></i>
-                        <span class="d-md-none ms-1">واتساپ</span>
-                    </a>
-                    <a class="btn btn-outline-dark" aria-label="اشتراک‌گذاری در X"
-                        title="اشتراک‌گذاری در X"
+                        target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> واتساپ</a>
+                    <a class="btn btn-sm btn-outline-dark" aria-label="اشتراک‌گذاری در X" title="اشتراک‌گذاری در X"
                         href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
-                        target="_blank" rel="noopener noreferrer">
-                        <span class="fw-bold fs-5" aria-hidden="true">X</span>
-                        <span class="d-md-none ms-1">X</span>
-                    </a>
+                        target="_blank"                         rel="noopener noreferrer"><span class="fw-bold fs-5" aria-hidden="true">X</span> <span class="visually-hidden">اشتراک در X</span></a>
                     <span id="shareStatus" class="small text-muted" role="status" aria-live="polite"></span>
                 </div>
                 {% endif %}
-                <hr>
+
                 {% if not website.is_deleted %}
-                <!-- Report Section (Accordion) -->
-                <div class="accordion mb-4 card-theme" id="reportAccordion">
-                    <div class="accordion-item border-danger">
+                <div class="accordion mt-3" id="reportAccordion">
+                    <div class="accordion-item">
                         <h2 class="accordion-header" id="reportHeading">
-                            <button class="accordion-button collapsed bg-danger text-white" type="button"
+                            <button class="accordion-button collapsed py-2" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#reportCollapse"
                                 aria-expanded="false" aria-controls="reportCollapse"
                                 aria-label="گزارش مشکل" title="گزارش مشکل">
-                                <i class="bi bi-flag me-2" aria-hidden="true"></i>
-                                <span class="d-md-none">گزارش مشکل</span>
+                                <i class="bi bi-flag me-2" aria-hidden="true"></i> گزارش مشکل
                             </button>
                         </h2>
                         <div id="reportCollapse" class="accordion-collapse collapse" aria-labelledby="reportHeading"
@@ -263,24 +239,21 @@
                             <div class="accordion-body">
                                 {% if user.is_authenticated %}
                                 {% if user_report %}
-                                <div class="alert alert-warning">
-                                    <i class="bi bi-check-circle me-2"></i>
-                                    شما قبلاً این وب‌سایت را گزارش کرده‌اید.
+                                <div class="alert alert-warning py-2 mb-0">
+                                    <i class="bi bi-check-circle me-2" aria-hidden="true"></i> شما قبلاً این وب‌سایت را گزارش کرده‌اید.
                                 </div>
                                 {% else %}
                                 <form method="post" action="{% url 'report_website' website.slug %}">
                                     {% csrf_token %}
                                     {{ report_form.as_p }}
-                                    <button type="submit" class="btn btn-danger"
+                                    <button type="submit" class="btn btn-sm btn-danger"
                                         aria-label="ارسال گزارش" title="ارسال گزارش">
-                                        <i class="bi bi-send me-1" aria-hidden="true"></i>
-                                        <span class="d-md-none ms-1">ارسال گزارش</span>
+                                        <i class="bi bi-send me-1" aria-hidden="true"></i> ارسال گزارش
                                     </button>
                                 </form>
                                 {% endif %}
                                 {% else %}
-                                <p class="text-muted mb-0">
-                                    <i class="bi bi-info-circle me-1"></i>
+                                <p class="text-muted mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>
                                     برای گزارش باید <a href="{% url 'login' %}">وارد شوید</a>
                                 </p>
                                 {% endif %}
@@ -290,103 +263,95 @@
                 </div>
                 {% endif %}
             </div>
-        </div>
+        </article>
 
         {% if not website.is_deleted %}
-        <!-- Rating Section -->
-        <div class="card mb-4 card-theme">
-            <div class="card-header bg-warning text-dark">
-                <h5 class="mb-0">امتیازدهی</h5>
-            </div>
+        <section class="card compact-card mb-3" aria-labelledby="ratingTitle">
+            <h2 class="card-header h6 mb-0" id="ratingTitle"><i class="bi bi-star text-warning" aria-hidden="true"></i> امتیازدهی</h2>
             <div class="card-body">
                 {% if user.is_authenticated %}
                 {% if user_rating %}
-                <p class="text-success">امتیاز شما: {{ user_rating.rating|to_hindi }} ⭐</p>
+                <p class="text-success mb-0">امتیاز شما: {{ user_rating.rating|to_hindi }} ⭐</p>
                 {% else %}
                 <form method="post" action="{% url 'rate_website' website.slug %}">
                     {% csrf_token %}
-                    <div class="btn-group" role="group">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="ثبت امتیاز">
                         {% for i in "12345" %}
-                        <button type="submit" name="rating" value="{{ forloop.counter }}"
-                            class="btn btn-outline-warning"
-                            aria-label="امتیاز {{ forloop.counter|to_hindi }} از ۵"
-                            title="امتیاز {{ forloop.counter|to_hindi }} از ۵">
-                            {{ forloop.counter|to_hindi }}
-                            <i class="bi bi-star-fill" aria-hidden="true"></i>
+                        <button type="submit" name="rating" value="{{ forloop.counter }}" class="btn btn-outline-warning"
+                            aria-label="امتیاز {{ forloop.counter|to_hindi }} از ۵" title="امتیاز {{ forloop.counter|to_hindi }} از ۵">
+                            {{ forloop.counter|to_hindi }} <i class="bi bi-star-fill" aria-hidden="true"></i>
                         </button>
                         {% endfor %}
                     </div>
                 </form>
                 {% endif %}
                 {% else %}
-                <p class="text-muted">برای امتیازدهی باید <a href="{% url 'login' %}">وارد شوید</a></p>
+                <p class="text-muted mb-0">برای امتیازدهی باید <a href="{% url 'login' %}">وارد شوید</a></p>
                 {% endif %}
             </div>
-        </div>
+        </section>
 
-        <!-- Review Section -->
-        <div class="card mb-4 card-theme">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">دیدگاه‌های دیگر کاربران</h5>
+        <section class="card compact-card mb-3" aria-labelledby="reviewsTitle">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0" id="reviewsTitle"><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه‌های کاربران</h2>
+                <span class="badge text-bg-light">{{ approved_review_count|to_hindi }}</span>
             </div>
             <div class="card-body">
                 {% if user.is_authenticated %}
                 {% if user_review %}
-                <div class="alert alert-info">
+                <div class="alert alert-info py-2">
                     <strong>دیدگاه شما:</strong>
-                    <p>{{ user_review.content }}</p>
+                    <p class="mb-1">{{ user_review.content }}</p>
                     <small class="text-muted">{{ user_review.created_at|to_jalali|to_hindi }}</small>
                 </div>
                 {% else %}
                 <form method="post" action="{% url 'review_website' website.slug %}">
                     {% csrf_token %}
                     {{ review_form.as_p }}
-                    <button type="submit" class="btn btn-primary" aria-label="ثبت دیدگاه"
-                        title="ثبت دیدگاه">
-                        <i class="bi bi-send" aria-hidden="true"></i>
-                        <span class="d-md-none ms-1">ثبت دیدگاه</span>
+                    <button type="submit" class="btn btn-sm btn-primary"
+                        aria-label="ثبت دیدگاه" title="ثبت دیدگاه">
+                        <i class="bi bi-send" aria-hidden="true"></i> ثبت دیدگاه
                     </button>
                 </form>
                 {% endif %}
                 {% else %}
-                <p class="text-muted">برای نوشتن دیدگاه باید <a href="{% url 'login' %}">وارد شوید</a></p>
+                <p class="text-muted small mb-2">برای نوشتن دیدگاه باید <a href="{% url 'login' %}">وارد شوید</a></p>
                 {% endif %}
-
-                <hr>
                 {% for review in reviews %}
-                <div class="border-bottom pb-3 mb-3">
-                    <strong>{{ review.user.username }}</strong>
-                    <small class="text-muted">{{ review.created_at|to_jalali|to_hindi }}</small>
-                    <p class="mb-0">{{ review.content }}</p>
-                </div>
+                <article class="review-item">
+                    <div class="d-flex justify-content-between gap-2">
+                        <strong class="small">{{ review.user.username }}</strong>
+                        <time class="small text-muted">{{ review.created_at|to_jalali|to_hindi }}</time>
+                    </div>
+                    <p class="small mb-0 mt-1">{{ review.content }}</p>
+                </article>
                 {% empty %}
-                <p class="text-muted">هنوز دیدگاهی ثبت نشده است.</p>
+                <p class="text-muted small mb-0">هنوز دیدگاهی ثبت نشده است.</p>
                 {% endfor %}
             </div>
-        </div>
+        </section>
         {% endif %}
-
-    </div>
+    </main>
 
     {% if not website.is_deleted %}
-    <div class="col-md-4">
-        <div class="card card-theme">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">وب‌سایت‌های مرتبط</h5>
-            </div>
+    <aside class="col-lg-4">
+        <section class="card compact-card mb-3" aria-labelledby="relatedWebsitesTitle">
+            <h2 class="card-header h6 mb-0" id="relatedWebsitesTitle">
+                <i class="bi bi-globe2 text-primary" aria-hidden="true"></i> وب‌سایت‌های مرتبط
+            </h2>
             <div class="list-group list-group-flush">
                 {% for related in related_websites %}
-                <a href="{% url 'website_detail' related.slug %}" class="list-group-item list-group-item-action">
-                    <strong>{{ related.title }}</strong>
-                    <br>
-                    <small class="text-muted">{{ related.description|truncate_persian:10 }}</small>
+                <a href="{% url 'website_detail' related.slug %}" class="list-group-item list-group-item-action py-2">
+                    <strong class="d-block small">{{ related.title }}</strong>
+                    <small class="text-muted">{{ related.description|truncate_persian:50 }}</small>
                 </a>
                 {% empty %}
-                <div class="list-group-item">وب‌سایت مرتبطی پیدا نشد</div>
+                <div class="list-group-item text-muted small">وب‌سایت مرتبطی پیدا نشد.</div>
                 {% endfor %}
             </div>
-            {% endif %}
-        </div>
-    </div>
+        </section>
+        {% include '_ad_slot.html' with ad_slot_name='detail-sidebar' ad_slot_class='ad-slot-rectangle' %}
+    </aside>
+    {% endif %}
 </div>
 {% endblock %}
