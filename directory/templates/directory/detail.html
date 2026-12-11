@@ -71,15 +71,24 @@
                 <header class="detail-header">
                     {{ website|website_icon:48 }}
                     <div class="detail-header-main">
-                        <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="d-flex align-items-start gap-2">
                             <h1 class="mb-0 fs-2">{{ website.title }}</h1>
                             {% if can_edit_website %}
                             <a href="{% url 'edit_website' website.slug %}" class="btn btn-sm btn-outline-secondary flex-shrink-0"
                                 aria-label="ویرایش وب‌سایت" title="ویرایش وب‌سایت">
                                 <i class="bi bi-pencil" aria-hidden="true"></i>
                                 <span class="d-md-none ms-1">ویرایش</span>
-                                <span class="d-none d-md-inline ms-1">ویرایش</span>
                             </a>
+                            <form method="post" action="{% url 'toggle_favorite_website' website.slug %}">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-primary" type="submit" aria-pressed="{{ is_favorite|yesno:'true,false' }}">
+                                <i class="bi {% if is_favorite %}bi-bookmark-check-fill
+                                aria-label="حذف از علاقه‌مندی‌ها" title="حذف از علاقه‌مندی‌ها"
+                                {% else %}bi-bookmark-plus
+                                aria-label="افزودن به علاقه‌مندی‌ها" title="افزودن به علاقه‌مندی‌ها"
+                                {% endif %}" ></i>
+                            </button>
+                    </form>
                             {% endif %}
                         </div>
                         <div class="detail-meta mt-1">
@@ -137,19 +146,6 @@
                 </div>
                 {% endif %}
 
-                {% if not website.is_deleted %}
-                <section class="mt-3" aria-label="آمار وب‌سایت">
-                    <h2 class="section-label">آمار وب‌سایت</h2>
-                    <ul class="website-statistics-list">
-                        <li><i class="bi bi-star" aria-hidden="true"></i> امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
-                        <li><i class="bi bi-star-fill" aria-hidden="true"></i> تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
-                        <li><i class="bi bi-chat" aria-hidden="true"></i> دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
-                        <li><i class="bi bi-eye" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</li>
-                        <li><i class="bi bi-calendar3" aria-hidden="true"></i> ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
-                    </ul>
-                </section>
-                {% endif %}
-
                 <hr class="my-3">
                 <div class="d-flex flex-column gap-2">
                     <p class="small text-break mb-0">
@@ -178,28 +174,6 @@
                     </section>
                 </div>
 
-                <div class="detail-actions mt-3">
-                    <a href="{{ website.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm"
-                        aria-label="بازدید از وب‌سایت" title="بازدید از وب‌سایت">
-                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                        <span class="d-md-none ms-1">بازدید</span>
-                        <span class="d-none d-md-inline ms-1">بازدید از وب‌سایت</span>
-                    </a>
-                    {% if user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
-                    <form method="post" action="{% url 'toggle_favorite_website' website.slug %}">
-                        {% csrf_token %}
-                        <button class="btn btn-sm btn-outline-primary" type="submit" aria-pressed="{{ is_favorite|yesno:'true,false' }}">
-                            <i class="bi {% if is_favorite %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %}" aria-hidden="true"></i>
-                            {% if is_favorite %}حذف از علاقه‌مندی‌ها{% else %}افزودن به علاقه‌مندی‌ها{% endif %}
-                        </button>
-                    </form>
-                    {% elif not user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
-                    <a class="btn btn-sm btn-outline-primary" href="{% url 'login' %}">
-                        <i class="bi bi-bookmark-plus" aria-hidden="true"></i> برای ذخیره وارد شوید
-                    </a>
-                    {% endif %}
-                </div>
-
                 {% if not website.is_deleted and not is_noindex %}
                 <div class="share-actions mt-2" role="group" aria-label="اشتراک‌گذاری وب‌سایت">
                     <button id="copyWebsiteLink" class="btn btn-sm btn-outline-secondary" type="button"
@@ -211,14 +185,14 @@
                     <a class="btn btn-sm btn-outline-primary" aria-label="اشتراک‌گذاری در تلگرام"
                         title="اشتراک‌گذاری در تلگرام"
                         href="https://t.me/share/url?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
-                        target="_blank" rel="noopener noreferrer"><i class="bi bi-telegram" aria-hidden="true"></i> تلگرام</a>
+                        target="_blank" rel="noopener noreferrer"><i class="bi bi-telegram" ></i></a>
                     <a class="btn btn-sm btn-outline-success" aria-label="اشتراک‌گذاری در واتساپ"
                         title="اشتراک‌گذاری در واتساپ"
                         href="https://wa.me/?text={{ canonical_url|urlencode }}"
-                        target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> واتساپ</a>
+                        target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> </a>
                     <a class="btn btn-sm btn-outline-dark" aria-label="اشتراک‌گذاری در X" title="اشتراک‌گذاری در X"
                         href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&amp;text={{ website.title|urlencode }}"
-                        target="_blank"                         rel="noopener noreferrer"><span class="fw-bold fs-5" aria-hidden="true">X</span> <span class="visually-hidden">اشتراک در X</span></a>
+                        target="_blank"                         rel="noopener noreferrer"><span class="fw-bold fs-5" aria-hidden="true">X</span> <span class="visually-hidden"></span></a>
                     <span id="shareStatus" class="small text-muted" role="status" aria-live="polite"></span>
                 </div>
                 {% endif %}
@@ -227,7 +201,7 @@
                 <div class="accordion mt-3" id="reportAccordion">
                     <div class="accordion-item">
                         <h2 class="accordion-header" id="reportHeading">
-                            <button class="accordion-button collapsed py-2" type="button"
+                            <button class="accordion-button btn-danger collapsed py-2" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#reportCollapse"
                                 aria-expanded="false" aria-controls="reportCollapse"
                                 aria-label="گزارش مشکل" title="گزارش مشکل">

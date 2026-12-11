@@ -25,7 +25,7 @@
 
 {% block content %}
 <div class="row g-3">
-    <section class="col-lg-8 order-1 order-md-2" aria-label="فهرست وب‌سایت‌ها">
+    <section class="col-lg-9 order-1 order-md-2" aria-label="فهرست وب‌سایت‌ها">
         <div class="card compact-card search-box">
             <div class="card-body">
                 <h1 class="h5 mb-2">
@@ -48,11 +48,11 @@
                 {% endif %}
                 <form method="get" action="{% url 'index' %}" class="position-relative">
                     <div class="input-group">
-                        <input type="search" name="search" class="form-control" placeholder="جستجو در وب‌سایت‌ها…"
-                            value="{{ request.GET.search|default:'' }}" id="searchInput" autocomplete="off"
+                        <input type="search" name="search" class="form-control rounded-start" placeholder="جستجو در وب‌سایت‌ها…"
+                            value="{{ request.GET.search|default:'' }}" id="searchInput" autocomplete="on"
                             data-suggestions-url="{% url 'search_suggestions' %}" aria-controls="searchResults"
                             aria-autocomplete="list" aria-label="جستجو در وب‌سایت‌ها">
-                        <button class="btn btn-primary" type="submit" aria-label="جستجو">
+                        <button class="btn btn-primary rounded-end" type="submit" aria-label="جستجو">
                             <i class="bi bi-search" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -180,7 +180,7 @@
         {% include 'directory/_paginator.html' %}
     </section>
 
-    <aside class="col-lg-4 order-2 order-md-1">
+    <aside class="col-lg-3 order-2 order-md-1">
         <div class="collapse d-lg-block" id="discoveryFilters">
             <section class="card compact-card mb-3" aria-labelledby="categoryFilterTitle">
                 <div class="card-header" id="categoryFilterTitle">
