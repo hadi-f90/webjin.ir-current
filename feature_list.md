@@ -1,6 +1,6 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
-**Updated:** 2026-12-06
+**Updated:** 2026-12-11
 **Phase 0:** complete
 **Phase 1:** complete as of 2026-12-02
 **Current focus:** Phase 2
@@ -67,6 +67,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Fix staff access and keyword editing in django-check-seo
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [x] Compact RTL redesign across public, detail, account, staff, static, contact, success, and error templates while retaining existing workflows
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [ ] System theme, practical color-blindness-friendly accessibility improvements

@@ -3,13 +3,18 @@
 {% block title %}پنل کاربری{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">پنل کاربری</h2>
+<div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">پنل کاربری</h1>
+    <a class="btn btn-sm btn-primary" href="{% url 'submit_website' %}">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i> ثبت وب‌سایت
+    </a>
+</div>
 
 <div class="row">
-    <div class="col-md-12 mb-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">وب‌سایت‌های موردعلاقه</h5>
+    <div class="col-lg-6 mb-3">
+        <div class="card compact-card">
+            <div class="card-header">
+                <h2 class="h6 mb-0"><i class="bi bi-bookmark-heart text-primary" aria-hidden="true"></i> وب‌سایت‌های موردعلاقه</h2>
             </div>
             <div class="card-body">
                 {% if favorite_websites %}
@@ -44,14 +49,15 @@
     </div>
 
     <!-- My Websites -->
-    <div class="col-md-12 mb-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">وب‌سایت‌های ثبت شده توسط من</h5>
+    <div class="col-lg-6 mb-3">
+        <div class="card compact-card">
+            <div class="card-header">
+                <h2 class="h6 mb-0"><i class="bi bi-globe2 text-primary" aria-hidden="true"></i> وب‌سایت‌های ثبت‌شده توسط من</h2>
             </div>
             <div class="card-body">
                 {% if my_websites %}
-                <table class="table">
+                <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
                             <th>عنوان</th>
@@ -96,20 +102,21 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
                 {% else %}
                 <p class="text-muted">هنوز وب‌سایتی ثبت نکرده‌اید.</p>
                 {% endif %}
             </div>
         </div>
 
-        <div class="card mt-3">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0">وب‌سایت‌های حذف‌شده</h5>
+        <div class="card compact-card mt-3">
+            <div class="card-header">
+                <h2 class="h6 mb-0"><i class="bi bi-trash text-secondary" aria-hidden="true"></i> وب‌سایت‌های حذف‌شده</h2>
             </div>
             <div class="card-body">
                 {% if deleted_websites %}
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table table-sm align-middle mb-0">
                         <thead>
                             <tr>
                                 <th>عنوان</th>
@@ -151,10 +158,10 @@
     </div>
 
     <!-- My Reviews -->
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">دیدگاه‌های من</h5>
+    <div class="col-lg-6">
+        <div class="card compact-card">
+            <div class="card-header">
+                <h2 class="h6 mb-0"><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه‌های من</h2>
             </div>
             <div class="card-body">
                 {% if my_reviews %}

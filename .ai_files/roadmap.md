@@ -223,7 +223,8 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
-- [ ] make detail view page more compact and clean by removing unnecessary whitespace and improving layout and uisng icons for statistics and actions
+- [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
+- [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
 - [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
 - [x] Dark mode toggle
 - [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
