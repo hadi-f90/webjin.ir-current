@@ -2173,6 +2173,62 @@ class AdminDashboardViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pending Site')
 
+    def test_story_4_dashboard_links_approved_website_to_specific_seo_check(self):
+        website = Website.objects.create(
+            title='SEO listing',
+            url='https://seo-listing.example',
+            slug='seo-listing',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{website.slug}%2F"',
+        )
+        self.assertContains(response, 'target="_blank" rel="noopener"')
+
+    def test_story_4_dashboard_omits_seo_check_for_non_public_websites(self):
+        rejected_website = Website.objects.create(
+            title='Rejected SEO listing',
+            url='https://rejected-seo-listing.example',
+            slug='rejected-seo-listing',
+            status=Website.STATUS_REJECTED,
+            created_by=self.user,
+            category=self.category,
+        )
+        deleted_website = Website.objects.create(
+            title='Deleted SEO listing',
+            url='https://deleted-seo-listing.example',
+            slug='deleted-seo-listing',
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{self.pending_website.slug}%2F',
+        )
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{rejected_website.slug}%2F',
+        )
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{deleted_website.slug}%2F',
+        )
+
     def test_admin_dashboard_filters_websites_by_search_and_category(self):
         other_category = Category.objects.create(
             name='Other Category',
@@ -3692,6 +3748,28 @@ class StaffSEOCheckerAccessTests(TestCase):
         response = self.client.get('/django-check-seo/?page=/')
 
         self.assertEqual(response.status_code, 200)
+
+    def test_story_4_staff_seo_checker_analyzes_selected_website_page(self):
+        staff_user = User.objects.create_user(
+            'seo-page-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        website = Website.objects.create(
+            title='Selected SEO page',
+            url='https://selected-seo-page.example',
+            status=Website.STATUS_APPROVED,
+            created_by=staff_user,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': website.slug})},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Selected SEO page', response.context['text'])
 
     @override_settings(ALLOWED_HOSTS=['webjin.ir', 'testserver'])
     def test_staff_checker_fetches_relative_page_using_validated_host(self):

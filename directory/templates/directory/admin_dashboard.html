@@ -444,6 +444,12 @@
                                             <td><span class="badge bg-success">تأیید</span></td>
                                             <td>
                                                 <div class="btn-group">
+                                                    {% url 'website_detail' website.slug as website_detail_path %}
+                                                    <a class="btn btn-sm btn-outline-info"
+                                                        href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
+                                                        target="_blank" rel="noopener">
+                                                        <i class="bi bi-search" aria-hidden="true"></i> بررسی سئو
+                                                    </a>
                                                     <button class="btn btn-sm btn-outline-primary"
                                                         data-bs-toggle="modal" data-bs-target="#editWebsiteModal"
                                                         data-action="{% url 'edit_website_ajax' website.pk %}"

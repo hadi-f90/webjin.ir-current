@@ -243,6 +243,7 @@ Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metri
 
 ## Phase 3 — Engagement & quality
 
+- [ ] Cached or scheduled SEO checks for approved website detail pages, with a staff dashboard list of pages with poor results and actionable guidance; do not crawl all listings synchronously on dashboard requests.
 - [ ] “Claim this website” ownership verification (DNS or email domain)
 - [ ] View counts per site (privacy-respecting, no required third-party analytics)
 - [ ] Periodic website availability checker and last-checked status on detail pages; keep checks server-side, SSRF-safe, and account for reachability from Iran

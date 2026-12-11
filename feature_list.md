@@ -71,6 +71,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
 - [x] Share buttons (copy link + social)
+- [ ] Phase 3: cached or scheduled SEO quality overview for approved website pages, with actionable guidance
 - Favicon proxy/cache; dark mode
 - Product rate limits; approval emails
 - [x] Bulk admin tools
