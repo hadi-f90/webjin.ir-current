@@ -3,9 +3,17 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from directory.countries import COUNTRY_NAMES, country_flag_emoji
-from directory.models import WebsiteMedia
+from directory.models import AdvertisingScript, WebsiteMedia
 
 register = template.Library()
+
+
+@register.simple_tag
+def advertising_script():
+    configuration = AdvertisingScript.get_configuration()
+    if not configuration.is_enabled:
+        return ''
+    return configuration.script_text
 
 
 @register.filter

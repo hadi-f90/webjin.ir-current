@@ -17,6 +17,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -28,6 +29,7 @@ from farsi.templatetags.farsi_tags import to_hindi, to_jalali
 from unittest.mock import patch, MagicMock
 from PIL import Image
 from .models import (
+    AdvertisingScript,
     Website,
     WebsiteFavorite,
     WebsiteMedia,
@@ -50,6 +52,7 @@ from taggit.models import Tag
 
 class SeoMetadataTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.category = Category.objects.create(
             name="ابزارها",
             slug="tools",
@@ -77,6 +80,67 @@ class SeoMetadataTests(TestCase):
         self.assertIn("min-height: 250px", custom_css)
         self.assertIn("min-height: 280px", custom_css)
 
+    def test_staff_can_update_advertising_script(self):
+        staff = User.objects.create_user(
+            username="advertising-staff",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {
+                "script_text": "window.yektanetTestScript = true;",
+                "is_enabled": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("admin_dashboard") + "?section=manage-advertising#manage-advertising",
+        )
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertTrue(configuration.is_enabled)
+        self.assertEqual(
+            configuration.script_text,
+            "window.yektanetTestScript = true;",
+        )
+
+        index_response = self.client.get(reverse("index"))
+        self.assertContains(index_response, "window.yektanetTestScript = true;")
+
+    def test_advertising_script_management_requires_staff(self):
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {"script_text": "window.test = true;", "is_enabled": "on"},
+        )
+        self.assertEqual(response.status_code, 302)
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertNotEqual(
+            configuration.script_text,
+            "window.test = true;",
+        )
+
+    def test_staff_can_disable_advertising_script(self):
+        staff = User.objects.create_user(
+            username="advertising-off-staff",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {"script_text": "window.disabledTestScript = true;"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertFalse(configuration.is_enabled)
+
+        index_response = self.client.get(reverse("index"))
+        self.assertNotContains(index_response, "window.disabledTestScript")
     def test_approved_detail_has_canonical_open_graph_and_json_ld(self):
         response = self.client.get(self.website.get_absolute_url())
 
@@ -3247,6 +3311,7 @@ class PerformanceTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('testuser', 'test@test.com', 'pass123')
         self.category = Category.objects.create(name='Test', slug='test')
+        AdvertisingScript.get_configuration()
 
     def test_index_query_count(self):
         """Test index view doesn't make excessive queries."""

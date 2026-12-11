@@ -1,10 +1,50 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.utils.text import slugify
 import uuid
 from taggit.managers import TaggableManager
 from .storage import private_media_storage
 from .countries import COUNTRY_CHOICES
+
+
+class AdvertisingScript(models.Model):
+    script_text = models.TextField(
+        'اسکریپت تبلیغاتی',
+        blank=True,
+        default='',
+    )
+    is_enabled = models.BooleanField(
+        'بارگذاری تبلیغ فعال باشد',
+        default=True,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'اسکریپت تبلیغاتی'
+        verbose_name_plural = 'اسکریپت تبلیغاتی'
+
+    def __str__(self):
+        return 'تنظیمات اسکریپت تبلیغاتی'
+
+    @classmethod
+    def get_configuration(cls):
+        configuration = cache.get('advertising_script_configuration')
+        if configuration is not None:
+            return configuration
+        configuration, _created = cls.objects.get_or_create(
+            pk=1,
+            defaults={
+                'script_text': '',
+                'is_enabled': True,
+            },
+        )
+        cache.set('advertising_script_configuration', configuration, timeout=300)
+        return configuration
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.set('advertising_script_configuration', self, timeout=300)
 
 class Category(models.Model):
     name = models.CharField(max_length=100)

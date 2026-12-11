@@ -46,6 +46,11 @@ urlpatterns = [
     # Admin
     path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
     path(
+        'admin-dashboard/advertising-script/',
+        views.update_advertising_script,
+        name='update_advertising_script',
+    ),
+    path(
         'admin-dashboard/contact/<int:pk>/status/',
         views.update_contact_spam_status,
         name='update_contact_spam_status',

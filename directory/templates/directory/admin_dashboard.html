@@ -128,7 +128,7 @@
             <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' %} active{% endif %}"
+                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} active{% endif %}"
                         href="#dashboard-overview" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-house-door"></i> نمای کلی
                     </a>
@@ -194,6 +194,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link{% if active_section == 'manage-advertising' %} active{% endif %}"
+                        href="#manage-advertising" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-badge-ad"></i> تبلیغات
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="{% url 'Index' %}?page=/" target="_blank" rel="noopener">
                         <i class="bi bi-search"></i> بررسی سئو
                     </a>
@@ -206,7 +212,7 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' %} show active{% endif %}"
+                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} show active{% endif %}"
                     id="dashboard-overview" role="tabpanel">
                     <h3 class="mb-4">نمای کلی سیستم</h3>
                     <div class="row mb-4">
@@ -937,6 +943,42 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade{% if active_section == 'manage-advertising' %} show active{% endif %}"
+                    id="manage-advertising" role="tabpanel">
+                    <h3 class="mb-4">مدیریت تبلیغات Yektanet</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            <form method="post" action="{% url 'update_advertising_script' %}">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    {{ advertising_script_form.script_text.label_tag }}
+                                    {{ advertising_script_form.script_text }}
+                                    {% if advertising_script_form.script_text.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ advertising_script_form.script_text.errors|join:" " }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="form-text">
+                                        فقط کد جاوااسکریپت داخل تگ <code>&lt;script&gt;</code> را وارد کنید؛ تگ‌های <code>&lt;script&gt;</code> را درج نکنید.
+                                    </div>
+                                </div>
+                                <div class="form-check mb-3">
+                                    {{ advertising_script_form.is_enabled }}
+                                    <label class="form-check-label" for="{{ advertising_script_form.is_enabled.id_for_label }}">
+                                        {{ advertising_script_form.is_enabled.label }}
+                                    </label>
+                                </div>
+                                {% if advertising_script.updated_at %}
+                                <p class="small text-muted">آخرین به‌روزرسانی: {{ advertising_script.updated_at|to_jalali|to_hindi }}</p>
+                                {% endif %}
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="bi bi-save" aria-hidden="true"></i> ذخیره اسکریپت
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
 

@@ -24,10 +24,11 @@ do not replace or alter organic website discovery.
      - [x] The loader remains in the shared base-template head include.
      - [x] Slots use reusable template partials and namespaced `data-ad-slot`
        values.
+   - [x] Staff can update or disable the JavaScript through `manage-advertising`.
 
 ## In Scope / Out of Scope
 - In scope: Yektanet loader, reserved public discovery/detail/footer surfaces,
-  disclosure labels, and CLS reservation.
+  disclosure labels, CLS reservation, and staff script configuration.
 - Out of scope: WebJin-owned ad inventory, pricing, campaigns, subscriber
   promotion requests, and paid placement analytics.
 

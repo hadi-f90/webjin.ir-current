@@ -20,6 +20,7 @@ import json
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib.admin.views.decorators import staff_member_required
 from .models import (
+    AdvertisingScript,
     Website,
     WebsiteFavorite,
     WebsiteMedia,
@@ -30,6 +31,7 @@ from .models import (
 )
 from contact.models import Contact
 from .forms import (
+    AdvertisingScriptForm,
     WebsiteSubmitForm,
     PublicWebsiteSubmitForm,
     RatingForm,
@@ -946,8 +948,15 @@ def admin_dashboard(request):
     if selected_contact_id and selected_contact_id.isdecimal():
         selected_contact = Contact.objects.filter(pk=int(selected_contact_id)).first()
     active_section = request.GET.get('section')
-    if active_section not in {'manage-sites', 'manage-contacts', 'manage-media'}:
+    if active_section not in {
+        'manage-sites',
+        'manage-contacts',
+        'manage-media',
+        'manage-advertising',
+    }:
         active_section = 'dashboard-overview'
+    advertising_script = AdvertisingScript.get_configuration()
+    advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
 
     # For the dashboard, we might want to count websites per tag
     # taggit handles this, but we can annotate if needed
@@ -975,6 +984,8 @@ def admin_dashboard(request):
         'active_section': active_section,
         'website_query': website_query,
         'category_slug': category_slug,
+        'advertising_script_form': advertising_script_form,
+        'advertising_script': advertising_script,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
@@ -1101,6 +1112,22 @@ def review_website_media(request, pk):
 def _contact_dashboard_redirect():
     return redirect(
         f"{reverse('admin_dashboard')}?section=manage-contacts#manage-contacts"
+    )
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_advertising_script(request):
+    advertising_script = AdvertisingScript.get_configuration()
+    form = AdvertisingScriptForm(request.POST, instance=advertising_script)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'اسکریپت تبلیغاتی به‌روزرسانی شد.')
+    else:
+        for error in form.errors.values():
+            messages.error(request, ' '.join(error))
+    return redirect(
+        f"{reverse('admin_dashboard')}?section=manage-advertising#manage-advertising"
     )
 
 

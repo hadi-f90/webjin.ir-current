@@ -1,5 +1,12 @@
 from django.contrib import admin
-from .models import Category, Rating, Report, Review, Website
+from .models import AdvertisingScript, Category, Rating, Report, Review, Website
+
+
+@admin.register(AdvertisingScript)
+class AdvertisingScriptAdmin(admin.ModelAdmin):
+    list_display = ['__str__', 'is_enabled', 'updated_at']
+    readonly_fields = ['updated_at']
+    fields = ['script_text', 'is_enabled', 'updated_at']
 
 
 @admin.register(Category)
