@@ -18,10 +18,38 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .models import Website
+from .models import AdvertisingScript, Website
 from .countries import suggest_country_code
 from taggit.models import Tag
 from captcha.fields import CaptchaField
+
+
+class AdvertisingScriptForm(forms.ModelForm):
+    class Meta:
+        model = AdvertisingScript
+        fields = ['script_text', 'is_enabled']
+        labels = {
+            'script_text': 'کد جاوااسکریپت تبلیغاتی',
+            'is_enabled': 'بارگذاری تبلیغات',
+        }
+        widgets = {
+            'script_text': forms.Textarea(
+                attrs={
+                    'class': 'form-control font-monospace',
+                    'rows': 16,
+                    'dir': 'ltr',
+                    'spellcheck': 'false',
+                }
+            ),
+        }
+
+    def clean_script_text(self):
+        script_text = self.cleaned_data['script_text'].strip()
+        if script_text and '<script' in script_text.lower():
+            raise ValidationError(
+                'تگ‌های <script> را وارد نکنید؛ فقط کد جاوااسکریپت داخل تگ را درج کنید.'
+            )
+        return script_text
 
 
 def _compress_uploaded_image(uploaded_image, max_dimensions):

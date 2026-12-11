@@ -1,32 +1,20 @@
-{% extends '_base.html' %}
+{% extends 'directory/base.html' %}
 
-{% block title %}خطای ۴۰۱ صفحه‌ی مدیریت{% endblock %}
-
-{% block head %}
-    <meta name="description" content="" />
-    <meta name="author" content="" />
-{% endblock head %}
+{% block title %}نیاز به احراز هویت{% endblock %}
 
 {% block content %}
-    <body>
-        <div id="layoutError">
-            <div id="layoutError_content">
-                <main>
-                    <div class="container">
-                        <div class="row justify-content-center">
-                            <div class="col-lg-6">
-                                <div class="text-center mt-4">
-                                    <h1 class="display-1">۴۰۱</h1>
-                                    <p class="lead">غیر مجاز</p>
-                                    <p>اجازه‌ی دسترسی به این محتوا را ندارید</p>
-                                    <a href="{% url 'index' %}">
-                                        <i class="fas fa-arrow-right me-1"></i>
-                                        بازگشت به صفحه‌ی پیش‌خوان
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </main>
-            </div>
-{% endblock content %}
+<div class="text-center py-5">
+    <div class="error-page">
+        <div class="error-icon mb-4">
+            <i class="bi bi-person-lock text-warning fs-1" aria-hidden="true"></i>
+        </div>
+        <h1 class="display-1 fw-bold text-warning mb-2">۴۰۱</h1>
+        <h2 class="mb-3">نیاز به ورود</h2>
+        <p class="lead text-muted mb-4">برای دسترسی به این بخش، ابتدا وارد حساب کاربری خود شوید.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a href="{% url 'login' %}" class="btn btn-primary btn-lg px-4">ورود</a>
+            <a href="{% url 'index' %}" class="btn btn-outline-primary btn-lg px-4">بازگشت به خانه</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

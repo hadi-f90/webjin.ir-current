@@ -1,6 +1,6 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
-**Updated:** 2026-11-24
+**Updated:** 2026-12-06
 **Phase 0:** complete
 **Phase 1:** complete as of 2026-12-02
 **Current focus:** Phase 2
@@ -33,7 +33,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] CSRF on all staff AJAX
 - [x] Soft-delete trash, optional reason, deleting actor, and role-based restore
 - [x] Useful rating/report columns in moderation tables
-- [x] Required rejection reason for staff status changes
+- [x] Optional rejection reason for staff status changes
 
 ### Permissions / lifecycle
 - [x] Document page redirects (302) and forbidden staff AJAX (403 JSON)
@@ -64,15 +64,21 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 
 ## Phase 2+ (summary — see roadmap)
 - [x] SEO: per-page meta, Open Graph, sitemap, structured data
-- [ ] Fix staff access and keyword editing in django-check-seo
+- [x] Fix staff access and keyword editing in django-check-seo
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
-- [ ] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
-- [ ] Contact inbox in staff dashboard and authenticated username prefill in contact form
+- [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
+- [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
-- Favicon/thumbnail proxy; share buttons; dark mode
-- Product rate limits; approval emails; bulk admin tools
-- Ads placement (Yektanet); About/FAQ/Terms/footer
-- Claim site; bookmarks; view counts; link checker; tag merge
+- [x] Share buttons (copy link + social)
+- [ ] Phase 3: cached or scheduled SEO quality overview for approved website pages, with actionable guidance
+- Favicon proxy/cache; dark mode
+- Product rate limits; approval emails
+- [x] Bulk admin tools
+- [x] Yektanet display ads in reserved card/footer space; manage WebJin-owned rentable ad slots and subscriber promotion requests separately from network ads
+- [x] About/FAQ/Terms/contact feedback/footer completion
+- Claim site; link checker; tag merge
+- [x] Private saved websites for logged-in users
 - CI, staging, Sentry, backups, Passenger docs
  - TopAI benchmark gaps: Persian assisted discovery, richer listing filters/attributes,
   category/use-case indexes, sorting and curated lists, verified-listing workflow,
@@ -83,16 +89,16 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 
 ## Display limits
 
-Popular tags 10 · search suggestions 5+5 · featured 6 · detail reviews 10.  
+Popular tags 10 · search suggestions 5+5 · featured 6 · detail reviews 10.
 No app-level max tags per website.
 
 ---
 
 ## Agent skills (profitability)
 
-**Now:** business-model, growth, analytics-metrics, conversion-monetization, seo  
-**Phase 2:** ad-ops-publisher, competitive-intel  
-**Phase 3:** partnerships-bd, lifecycle-crm  
+**Now:** business-model, growth, analytics-metrics, conversion-monetization, seo
+**Phase 2:** ad-ops-publisher, competitive-intel
+**Phase 3:** partnerships-bd, lifecycle-crm
 
 See `.ai_files/roadmap.md` § Agent skills — profitability track.
 ## TopAI.tools benchmark gap phase mapping
@@ -115,7 +121,7 @@ See `.ai_files/roadmap.md` § Agent skills — profitability track.
 - [ ] Verification, deal, and advertising disclosure pages
 - [ ] Paid submission tracks
 - [ ] Visibly labeled featured placement
-- [ ] Auditable placement campaigns
+- [ ] WebJin-owned ad-slot inventory with auditable rental campaigns and subscriber promotion requests
 - [ ] Deal/offer module
 - [ ] Separation of paid-placement and organic analytics
 

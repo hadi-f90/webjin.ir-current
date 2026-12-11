@@ -22,6 +22,11 @@ urlpatterns = [
     path('success/', views.success, name='success'),
     path('website/<persian_slug:slug>/', views.website_detail, name='website_detail'),
     path('website/<persian_slug:slug>/edit/', views.edit_website, name='edit_website'),
+    path(
+        'website/<persian_slug:slug>/favorite/',
+        views.toggle_favorite_website,
+        name='toggle_favorite_website',
+    ),
 
     # Actions
     path('website/<slug:slug>/rate/', views.rate_website, name='rate_website'),
@@ -35,10 +40,16 @@ urlpatterns = [
 
     # Static pages
     path('about/', views.about, name='about'),
+    path('faq/', views.faq, name='faq'),
     path('terms/', views.terms, name='terms'),
 
     # Admin
     path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path(
+        'admin-dashboard/advertising-script/',
+        views.update_advertising_script,
+        name='update_advertising_script',
+    ),
     path(
         'admin-dashboard/contact/<int:pk>/status/',
         views.update_contact_spam_status,
@@ -72,6 +83,11 @@ urlpatterns = [
         'ajax/update-status/<int:pk>/',
         views.update_website_status_ajax,
         name='update_website_status_ajax',
+    ),
+    path(
+        'ajax/bulk-update-status/',
+        views.bulk_update_website_status_ajax,
+        name='bulk_update_website_status_ajax',
     ),
     path('ajax/edit-website/<int:pk>/', views.edit_website_ajax, name='edit_website_ajax'),
     path('resolve-report/<int:pk>/', views.resolve_report_ajax, name='resolve_report_ajax'),

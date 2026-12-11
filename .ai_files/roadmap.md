@@ -157,12 +157,21 @@ product, security, and Persian-RTL requirements before implementation.
   after capacity, pricing, refund, and editorial-review policy are defined.
 - [ ] Keep featured placement visibly labeled and enforce one or more standard slots by policy,
   avoiding ad-like rankings in ordinary relevance/order.
-- [ ] Add homepage/category/search placement boosts with an auditable campaign, start/end time,
-  budget/fee state, disclosure, and staff controls.
-- [ ] Add a deal/offer module: official offer, expiration, discount code, disclosure, staff
-  approval, alert subscription, and a user-requested-deal queue.
+
+#### Advertising inventory and promotion
+
+- [ ] Create an advertising inventory for WebJin-owned placements (for example, suggested websites,
+  the left sidebar, cards, and footer). Let staff manage which slots are available to rent, campaign
+  dates, capacity, pricing/fee state, disclosure, and campaign controls; keep these placements
+  distinct from Yektanet network ads.
+- [ ] Let subscribers request promotion for their own websites. Define subscriber eligibility and
+  commercial terms before launch, and route requests through staff review and campaign setup.
+  Requests or payment must not bypass website moderation, guarantee ranking, or change organic
+  ranking.
 - [ ] Separate paid placement analytics from organic popularity metrics; never alter a site's
   rating, reviews, or organic relevance solely because it is paid.
+
+- [ ] Add a deal/offer module: official offer, expiration, discount code, disclosure, staff approval, alert subscription, and a user-requested-deal queue.
 
 ### 3A — Personalization and content (Phase 3)
 - [ ] Add “for you” recommendations only after consent/privacy and recommendation quality rules;
@@ -200,29 +209,33 @@ product, security, and Persian-RTL requirements before implementation.
 ## Phase 2 — Polish & trust
 
 - [x] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
-- [ ] Repair staff access and verify django-check-seo checker and keyword editing
+- [x] Repair staff access and verify django-check-seo checker and keyword editing
 - [ ] Cache favicon and staff-approve it before public display
-- [ ] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
-- [ ] Monthly self-hosted screenshots with SSRF safeguards and staff approval before replacement
-- [ ] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
-- [ ] Share buttons (copy link + social)
+- [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
+- [x] Monthly self-hosted screenshot candidate command with SSRF safeguards and staff approval before replacement (host scheduler required)
+- [x] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
+- [x] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
-- [ ] Admin dashboard: filters, search, bulk approve/reject
-- [ ] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
+- [x] Admin dashboard: filters, search, bulk approve/reject
+- [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
 - [ ] Review moderation queue (`is_approved` used consistently)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
-- [ ] Dark mode toggle
-- [ ] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
+- [ ] Staff dashboard: bulk tag/category merge and synonym management
+- [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
+- [ ] make detail view page more compact and clean by removing unnecessary whitespace and improving layout and uisng icons for statistics and actions
+- [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
+- [x] Dark mode toggle
+- [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
 - [x] `to_jalali` optional format argument (farsi API polish)
-- [ ] Prefill the contact form's name with the logged-in username and prevent editing
-- [ ] Store and display a website's country with an accessible flag and country name; omit it when unknown
-- [ ] Save and list favorite websites for logged-in users
+- [x] Prefill the contact form's name with the logged-in username and prevent editing
+- [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
+- [x] Save and list favorite websites for logged-in users
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
-- [ ] Ad placement (Yektanet allowed in CSP; card/footer slots without harming CLS)
-- [ ] About / FAQ / Terms / contact response handling / footer completion
-- [ ] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
+- [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
+- [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)
+- [x] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
 
 Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metrics-agent**, and **conversion-monetization-agent** as listed in *Agent skills — profitability track*. Add **ad-ops** and **competitive-intel** skills when ads/competitors become active work.
 
@@ -230,12 +243,14 @@ Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metri
 
 ## Phase 3 — Engagement & quality
 
+- [ ] Cached or scheduled SEO checks for approved website detail pages, with a staff dashboard list of pages with poor results and actionable guidance; do not crawl all listings synchronously on dashboard requests.
 - [ ] “Claim this website” ownership verification (DNS or email domain)
 - [ ] View counts per site (privacy-respecting, no required third-party analytics)
 - [ ] Periodic website availability checker and last-checked status on detail pages; keep checks server-side, SSRF-safe, and account for reachability from Iran
 - [ ] Tag synonyms / merge UI for staff
 - [ ] Public user profiles (optional, privacy-first)
 - [ ] Import user-exported browser bookmarks (Firefox/Chromium); confirm entries before submitting them
+- [ ] Add staff email replies to contact messages after defining sender configuration, reply policy, delivery/error handling, and privacy requirements
 
 ---
 

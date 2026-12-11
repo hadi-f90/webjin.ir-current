@@ -56,10 +56,29 @@ recommendations, pagination, and detail-page actions.
      - [x] The index inline script carries the per-response CSP nonce.
      - [x] Suggestion titles and types are rendered as text; the script does not
        interpolate server data into `innerHTML`.
+7. As a visitor, I want to share a public website, so that I can send its
+   canonical page to other people.
+   - Acceptance criteria:
+     - [x] The public detail page offers a copy-link control and announces
+       success or failure accessibly.
+     - [x] Telegram, WhatsApp, and X share links include the canonical page URL;
+       the page title is URL-encoded where supported.
+     - [x] Share controls are not rendered for deleted or non-indexable details.
+8. As a visitor or website owner, I want detail-page actions to use recognizable
+   icons without losing their accessible names, so that controls stay compact
+   and understandable across screen sizes.
+   - Acceptance criteria:
+     - [x] Action controls use decorative matching icons and retain Persian
+       accessible names and tooltips.
+     - [x] Short visible action labels appear beside the icons on narrow
+       screens; desktop keeps the compact icon treatment.
+     - [x] Informational text and rating values remain visible, and each rating
+       control exposes its value accessibly.
 
 ## In Scope / Out of Scope
 - In scope: Phase 1.4 discovery, empty states, filters, pagination, contact
-  fallbacks, rating/review/report feedback, and safe search suggestions.
+  fallbacks, rating/review/report feedback, safe search suggestions, and public
+  detail-page sharing and responsive icon-first detail actions.
 - Out of scope: paid/sponsored placements, new ranking models, view counts,
   SEO metadata, and new database fields.
 
@@ -71,6 +90,8 @@ recommendations, pagination, and detail-page actions.
   timestamp.
 - Sponsored or advertised listings may replace this policy only after the
   Phase 2 monetization and disclosure decisions are approved.
+- Share targets are Telegram, WhatsApp, and X; the copy control has a fallback
+  for browsers without the Clipboard API.
 - No open questions.
 
 ## Names introduced
@@ -79,6 +100,9 @@ recommendations, pagination, and detail-page actions.
 | Related name | `websites` | Plural `snake_case` reverse relation |
 | Template context key | `page_range` | English `snake_case` |
 | DOM id | `reportHeading` | English `camelCase` |
+| DOM id | `copyWebsiteLink`, `shareStatus` | English `camelCase`; action/entity/element and accessible status |
+| Data attribute | `data-copy-url` | kebab-case; mirrors the JavaScript dataset key |
+| Responsive display utility | `d-md-none` | Existing Bootstrap utility; visible labels are limited to narrow viewports |
 | Template partial | `_paginator.html` | English `snake_case.html`; partial starts with `_` |
 | CI workflow file | `phase-one-smoke.yml` | English lowercase kebab-case |
 
@@ -86,3 +110,5 @@ recommendations, pagination, and detail-page actions.
 - 2026-11-24: Owner selected a temporary blend of random, recent, and rated
   recommendations; future sponsored/advertised placements remain out of scope.
 - 2026-11-24: Added measurable Phase 1.4 discovery and accessibility criteria.
+- 2026-12-05: Added and verified canonical-link copy and Telegram, WhatsApp, and X sharing on public detail pages.
+- 2026-12-05: Converted detail-page action labels to accessible icon-first controls with narrow-screen text labels; informational content and rating values remain visible.

@@ -180,6 +180,9 @@ bash scripts/clean_junk.sh                 # remove dump/tmp junk
 
 - Keep changes minimal and scoped to the requested task
 - Run or update tests for the area you touch
+- When a requested roadmap/feature item is fully implemented and verified, mark its matching
+  checkbox as `[x]` in `.ai_files/roadmap.md` and `feature_list.md`, and include a ready-to-use
+  PR title and summary in the final handoff
 - Prefer existing patterns in `directory/views.py` and forms
 - Load `farsi_tags` in any template that uses Persian filters
 - Put secrets only in environment variables

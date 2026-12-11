@@ -10,7 +10,7 @@ from .models import Contact
 class ContactFormFeedbackTests(TestCase):
     """Cover contact AJAX feedback and its ordinary HTML POST fallback."""
 
-    def test_ajax_invalid_fields_and_captcha_return_field_errors(self):
+    def test_story_5_ajax_invalid_fields_and_captcha_return_field_errors(self):
         response = self.client.post(
             reverse('contact_page'),
             {},
@@ -29,7 +29,7 @@ class ContactFormFeedbackTests(TestCase):
         self.assertEqual(Contact.objects.count(), 0)
 
     @patch('captcha.fields.CaptchaField.clean', return_value='human')
-    def test_ajax_success_saves_once_and_queues_visible_message(self, _captcha_clean):
+    def test_story_5_ajax_success_saves_once_and_queues_visible_message(self, _captcha_clean):
         response = self.client.post(
             reverse('contact_page'),
             {
@@ -54,7 +54,7 @@ class ContactFormFeedbackTests(TestCase):
         queued_messages = list(get_messages(response.wsgi_request))
         self.assertEqual([message.message for message in queued_messages], [payload['message']])
 
-    def test_html_invalid_post_rerenders_form_with_errors(self):
+    def test_story_5_html_invalid_post_rerenders_form_with_errors(self):
         response = self.client.post(reverse('contact_page'), {})
 
         self.assertEqual(response.status_code, 200)
@@ -64,7 +64,7 @@ class ContactFormFeedbackTests(TestCase):
         self.assertEqual(Contact.objects.count(), 0)
 
     @patch('captcha.fields.CaptchaField.clean', return_value='human')
-    def test_html_success_post_redirects_and_queues_success_message(self, _captcha_clean):
+    def test_story_5_html_success_post_redirects_and_queues_success_message(self, _captcha_clean):
         response = self.client.post(
             reverse('contact_page'),
             {
@@ -177,6 +177,38 @@ class ContactFormFeedbackTests(TestCase):
         )
         contact.refresh_from_db()
         self.assertEqual(contact.spam_status, 1)
+
+    def test_story_1_staff_can_open_contact_detail_and_delete_message(self):
+        staff_user = User.objects.create_user(
+            'staff-detail-user',
+            password='pass12345',
+            is_staff=True,
+        )
+        contact = Contact.objects.create(
+            name='Detail sender',
+            email='detail@example.com',
+            subject=1,
+            message='Full detail message.',
+        )
+        self.client.force_login(staff_user)
+
+        detail_response = self.client.get(
+            reverse('admin_dashboard'),
+            {'section': 'manage-contacts', 'contact': contact.pk},
+        )
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.context['selected_contact'], contact)
+        self.assertContains(detail_response, 'Full detail message.')
+
+        delete_response = self.client.post(
+            reverse('delete_contact_message', args=[contact.pk]),
+        )
+        self.assertRedirects(
+            delete_response,
+            f"{reverse('admin_dashboard')}?section=manage-contacts#manage-contacts",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Contact.objects.filter(pk=contact.pk).exists())
 
     def test_story_1_non_staff_cannot_update_contact_spam_status(self):
         user = User.objects.create_user('regular-user', password='pass12345')

@@ -17,7 +17,7 @@ or an owner statement. External provenance may be asserted only when a
 verifiable source URL is provided.
 
 ## Tags
-`[VERIFIED]` code or owner confirms | `[NOT TRUE YET]` feature missing (planned phase noted) | `[CONTRADICTS]` conflicts with conventions or another text | `[UNKNOWN]` needs the owner.
+`[VERIFIED]` code or owner confirms | `[NOT TRUE YET]` feature missing (planned phase noted) | `[CONTRADICTS]` conflicts with conventions or another text | `[UNKNOWN]` needs the owner | `[RESOLVED]` an outdated claim was removed or replaced with verified wording.
 
 ## Procedure
 1. List every claim in the changed text (what happens, who sees it, how fast, what is stored).
@@ -29,12 +29,13 @@ verifiable source URL is provided.
 | Text | Claim | Status | Fix |
 |---|---|---|---|
 | `success.html` | "you will receive an email after approval" | `[NOT TRUE YET]` (no mail code; roadmap Phase 2) | "نتیجه در پنل کاربری قابل مشاهده است" or build mail first |
-| `about.html` | "or send an email to us" | `[NOT TRUE YET]` (no address published) | point to the contact form only |
-| `about.html` | "نظرات کاربران واقعی" | `[CONTRADICTS]` reviews auto-approved, no identity checks | "نظرات کاربران ثبت‌نام‌شده" |
-| `terms.html` | "the team does not review site content" | `[CONTRADICTS]` lifecycle is moderated approval | owner/legal wording; state what moderation does and does not check |
-| `terms.html` | "your information is protected" | `[CONTRADICTS]` `owner_email` is public unless `hide_owner_info` is ticked (default off) | default to hidden, or state it plainly |
+| `about.html` | Contact can be made through an unpublished email address | `[RESOLVED]` | Point only to the contact form |
+| `about.html` | Reviews are from "real users" | `[RESOLVED]` | Describe the available rating/review/report actions without claiming identity verification |
+| `terms.html` | The team does not review submitted websites | `[RESOLVED]` | State that listings are moderated for publication, without implying security or quality certification |
+| `terms.html` | User information is protected | `[RESOLVED]` | Explain that owner contact information may be public unless hidden |
+| `faq.html` | Listings start pending; edits through the website edit form re-enter review while dashboard edits preserve status; country display needs staff confirmation | `[VERIFIED]` | `submit_website`, `edit_website`, staff dashboard edits, and country confirmation controls enforce these behaviors |
 | `submit.html` | "published after review" | `[VERIFIED]` pending > staff approve | keep |
-| `_footer.html` | "© ۱۴۰۵" hard-coded | `[UNKNOWN]` goes stale | compute with `to_jalali` |
+| `_footer.html` | "© ۱۴۰۵" hard-coded | `[RESOLVED]` | Remove the stale fixed year; retain the factual site identity |
 | Persian numbers on detail | "N دیدگاه" shows `total_ratings` | `[CONTRADICTS]` counts ratings, not reviews | label «امتیاز» |
 
 ## Rules

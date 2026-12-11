@@ -1,34 +1,58 @@
+import http.client
+import ipaddress
+import json
 import os
 import re
-import json
+import socket
 import subprocess
 import sys
-from io import BytesIO
+from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 from datetime import timedelta
 from decimal import Decimal
 from django.contrib import admin
 from django.test import TestCase, Client, RequestFactory, override_settings
-from django.contrib.auth.models import User, Permission
+from django.contrib.auth.models import AnonymousUser, User, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.template.loader import render_to_string
 from django.utils import timezone
+from farsi.templatetags.farsi_tags import to_hindi, to_jalali
 from unittest.mock import patch, MagicMock
 from PIL import Image
-from .models import Website, WebsiteMedia, Category, Rating, Review, Report
+from .models import (
+    AdvertisingScript,
+    Website,
+    WebsiteFavorite,
+    WebsiteMedia,
+    Category,
+    Rating,
+    Review,
+    Report,
+)
 from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
 from .countries import country_flag_emoji, suggest_country_code
+from .screenshot_capture import (
+    ScreenshotCaptureError,
+    _connect_public_address,
+    _start_public_only_proxy,
+    capture_website_screenshot,
+    validate_capture_url,
+)
 from taggit.models import Tag
 
 
 class SeoMetadataTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.category = Category.objects.create(
             name="ابزارها",
             slug="tools",
@@ -41,6 +65,82 @@ class SeoMetadataTests(TestCase):
             status=Website.STATUS_APPROVED,
         )
 
+    def test_yektanet_loader_and_reserved_ad_slots_are_rendered(self):
+        index_response = self.client.get(reverse("index"))
+        detail_response = self.client.get(self.website.get_absolute_url())
+
+        self.assertContains(index_response, "cdn.yektanet.com/superscript/")
+        self.assertContains(index_response, 'data-ad-slot="index-inline"')
+        self.assertContains(index_response, 'data-ad-slot="footer-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="detail-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="footer-inline"')
+        self.assertContains(detail_response, "aria-label=\"فضای تبلیغاتی\"")
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
+        self.assertIn("min-height: 90px", custom_css)
+        self.assertIn("min-height: 250px", custom_css)
+        self.assertIn("min-height: 280px", custom_css)
+
+    def test_staff_can_update_advertising_script(self):
+        staff = User.objects.create_user(
+            username="advertising-staff",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {
+                "script_text": "window.yektanetTestScript = true;",
+                "is_enabled": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("admin_dashboard") + "?section=manage-advertising#manage-advertising",
+        )
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertTrue(configuration.is_enabled)
+        self.assertEqual(
+            configuration.script_text,
+            "window.yektanetTestScript = true;",
+        )
+
+        index_response = self.client.get(reverse("index"))
+        self.assertContains(index_response, "window.yektanetTestScript = true;")
+
+    def test_advertising_script_management_requires_staff(self):
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {"script_text": "window.test = true;", "is_enabled": "on"},
+        )
+        self.assertEqual(response.status_code, 302)
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertNotEqual(
+            configuration.script_text,
+            "window.test = true;",
+        )
+
+    def test_staff_can_disable_advertising_script(self):
+        staff = User.objects.create_user(
+            username="advertising-off-staff",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {"script_text": "window.disabledTestScript = true;"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertFalse(configuration.is_enabled)
+
+        index_response = self.client.get(reverse("index"))
+        self.assertNotContains(index_response, "window.disabledTestScript")
     def test_approved_detail_has_canonical_open_graph_and_json_ld(self):
         response = self.client.get(self.website.get_absolute_url())
 
@@ -2073,6 +2173,232 @@ class AdminDashboardViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pending Site')
 
+    def test_story_4_dashboard_links_approved_website_to_specific_seo_check(self):
+        website = Website.objects.create(
+            title='SEO listing',
+            url='https://seo-listing.example',
+            slug='seo-listing',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{website.slug}%2F"',
+        )
+        self.assertContains(response, 'target="_blank" rel="noopener"')
+
+    def test_story_4_dashboard_omits_seo_check_for_non_public_websites(self):
+        rejected_website = Website.objects.create(
+            title='Rejected SEO listing',
+            url='https://rejected-seo-listing.example',
+            slug='rejected-seo-listing',
+            status=Website.STATUS_REJECTED,
+            created_by=self.user,
+            category=self.category,
+        )
+        deleted_website = Website.objects.create(
+            title='Deleted SEO listing',
+            url='https://deleted-seo-listing.example',
+            slug='deleted-seo-listing',
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{self.pending_website.slug}%2F',
+        )
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{rejected_website.slug}%2F',
+        )
+        self.assertNotContains(
+            response,
+            f'/django-check-seo/?page=%2Fwebsite%2F{deleted_website.slug}%2F',
+        )
+
+    def test_admin_dashboard_filters_websites_by_search_and_category(self):
+        other_category = Category.objects.create(
+            name='Other Category',
+            slug='other-category',
+        )
+        matching = Website.objects.create(
+            title='Search Needle',
+            url='https://needle.example',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=self.category,
+        )
+        Website.objects.create(
+            title='Search Needle',
+            url='https://other.example',
+            status=Website.STATUS_APPROVED,
+            created_by=self.user,
+            category=other_category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-sites',
+                'website_query': 'needle',
+                'category_slug': self.category.slug,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-sites')
+        self.assertEqual(list(response.context['approved']), [matching])
+
+    def test_bulk_website_status_approval(self):
+        second_pending = Website.objects.create(
+            title='Second Pending',
+            url='https://second-pending.example',
+            status=Website.STATUS_PENDING,
+            created_by=self.user,
+            category=self.category,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk, second_pending.pk],
+                'status': Website.STATUS_APPROVED,
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['updated_count'], 2)
+        self.pending_website.refresh_from_db()
+        second_pending.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_APPROVED)
+        self.assertEqual(second_pending.status, Website.STATUS_APPROVED)
+
+    def test_story_1_bulk_website_rejection_allows_optional_reason(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk],
+                'status': Website.STATUS_REJECTED,
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.pending_website.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_REJECTED)
+        self.assertEqual(self.pending_website.rejection_reason, '')
+
+    def test_story_1_bulk_rejection_trims_a_supplied_reason(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('bulk_update_website_status_ajax'),
+            {
+                'website_ids': [self.pending_website.pk],
+                'status': Website.STATUS_REJECTED,
+                'rejection_reason': '  دلیل کوتاه  ',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.pending_website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.pending_website.rejection_reason, 'دلیل کوتاه')
+
+    def test_story_1_bulk_status_rejects_invalid_input_without_changes(self):
+        self.client.force_login(self.admin)
+        invalid_payloads = (
+            {'status': Website.STATUS_APPROVED},
+            {'website_ids': ['not-an-id'], 'status': Website.STATUS_APPROVED},
+            {'website_ids': [self.pending_website.pk], 'status': 'invalid'},
+        )
+
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    reverse('bulk_update_website_status_ajax'),
+                    payload,
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()['status'], 'error')
+
+        self.pending_website.refresh_from_db()
+        self.assertEqual(self.pending_website.status, Website.STATUS_PENDING)
+        self.assertEqual(self.pending_website.rejection_reason, '')
+
+    def test_story_1_bulk_status_rejects_anonymous_and_non_staff_requests(self):
+        endpoint = reverse('bulk_update_website_status_ajax')
+        payload = {
+            'website_ids': [self.pending_website.pk],
+            'status': Website.STATUS_APPROVED,
+        }
+
+        anonymous_response = Client().post(
+            endpoint,
+            payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(anonymous_response.status_code, 403)
+        self.assertEqual(anonymous_response.json()['status'], 'error')
+
+        self.client.force_login(self.user)
+        non_staff_response = self.client.post(
+            endpoint,
+            payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(non_staff_response.status_code, 403)
+        self.assertEqual(non_staff_response.json()['status'], 'error')
+
+    def test_story_4_admin_dashboard_statistics_include_staff_only_report_count(self):
+        Rating.objects.create(website=self.pending_website, user=self.user, rating=4)
+        self.pending_website.update_rating()
+        Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='دیدگاه آماری',
+            is_approved=True,
+        )
+        Report.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            report_type='broken',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        staff_website = response.context['pending'][0]
+        self.assertEqual(staff_website.average_rating, 4)
+        self.assertEqual(staff_website.total_ratings, 1)
+        self.assertEqual(staff_website.approved_review_count, 1)
+        self.assertEqual(staff_website.report_count, 1)
+        self.assertContains(response, 'گزارش باز: ۱')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.pending_website.created_at)),
+        )
+
     def test_admin_dashboard_supplies_counts_and_recent_records(self):
         approved = Website.objects.create(
             title='Approved Site',
@@ -2184,6 +2510,8 @@ class AjaxWebsiteEndpointTests(TestCase):
     def test_approve_website(self):
         """Test approving website via AJAX."""
         self.client.login(username='admin', password='pass123')
+        self.website.rejection_reason = 'دلیل قبلی'
+        self.website.save(update_fields=('rejection_reason',))
 
         response = self.client.post(
             reverse('approve_website', kwargs={'pk': self.website.pk}),
@@ -2192,6 +2520,7 @@ class AjaxWebsiteEndpointTests(TestCase):
 
         self.website.refresh_from_db()
         self.assertEqual(self.website.status, 'approved')
+        self.assertEqual(self.website.rejection_reason, '')
         self.assertEqual(response.json()['status'], 'success')
 
     def test_reject_website(self):
@@ -2208,20 +2537,48 @@ class AjaxWebsiteEndpointTests(TestCase):
         self.assertEqual(self.website.status, 'rejected')
         self.assertEqual(self.website.rejection_reason, 'لینک یا محتوای مناسب نیست.')
 
-    def test_reject_website_requires_reason(self):
-        self.client.login(username='admin', password='pass123')
+    def test_story_1_reject_endpoint_allows_an_empty_reason(self):
+        self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
-            {'status': 'rejected', 'rejection_reason': '   '},
+            reverse('reject_website_ajax', kwargs={'pk': self.website.pk}),
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
 
         self.website.refresh_from_db()
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()['status'], 'error')
-        self.assertEqual(self.website.status, 'pending')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.assertEqual(self.website.status, Website.STATUS_REJECTED)
         self.assertEqual(self.website.rejection_reason, '')
+
+    def test_story_1_reject_website_allows_optional_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': 'rejected'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'success')
+        self.assertIn('رد شده', response.json()['message'])
+        self.assertEqual(self.website.status, Website.STATUS_REJECTED)
+        self.assertEqual(self.website.rejection_reason, '')
+
+    def test_story_1_reject_website_trims_supplied_optional_reason(self):
+        self.client.login(username='admin', password='pass123')
+
+        response = self.client.post(
+            reverse('update_website_status_ajax', kwargs={'pk': self.website.pk}),
+            {'status': Website.STATUS_REJECTED, 'rejection_reason': '  نامرتبط  '},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.website.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.website.rejection_reason, 'نامرتبط')
 
     def test_delete_website(self):
         """Test staff deletion moves a website to trash."""
@@ -2469,6 +2826,11 @@ class StaffAjaxCsrfTests(TestCase):
             ('reject_website_ajax', {'pk': self.website.pk}, {}),
             ('delete_website_ajax', {'pk': self.website.pk}, {}),
             ('update_website_status_ajax', {'pk': self.website.pk}, {'status': 'approved'}),
+            (
+                'bulk_update_website_status_ajax',
+                {},
+                {'website_ids': [self.website.pk], 'status': 'approved'},
+            ),
             (
                 'edit_website_ajax',
                 {'pk': self.website.pk},
@@ -2818,6 +3180,26 @@ class ErrorHandlingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['page_obj']), 0)  # empty page, not English string
 
+    def test_story_2_error_pages_extend_shared_directory_chrome(self):
+        expected_content = {
+            '401.html': ('نیاز به ورود', reverse('login')),
+            '403.html': ('دسترسی ممنوع!', reverse('index')),
+            '404.html': ('صفحه پیدا نشد!', reverse('index')),
+            '500.html': ('خطای سرور!', reverse('index')),
+        }
+        for template_name in ('401.html', '403.html', '404.html', '500.html'):
+            with self.subTest(template=template_name):
+                content = render_to_string(
+                    template_name,
+                    {'user': AnonymousUser()},
+                )
+                self.assertEqual(content.count('<body>'), 1)
+                self.assertIn('navbar-theme', content)
+                self.assertIn('footer-theme', content)
+                expected_message, recovery_url = expected_content[template_name]
+                self.assertIn(expected_message, content)
+                self.assertIn(f'href="{recovery_url}"', content)
+
 
 # =============================================================================
 # INTEGRATION TESTS
@@ -2985,6 +3367,7 @@ class PerformanceTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('testuser', 'test@test.com', 'pass123')
         self.category = Category.objects.create(name='Test', slug='test')
+        AdvertisingScript.get_configuration()
 
     def test_index_query_count(self):
         """Test index view doesn't make excessive queries."""
@@ -3026,17 +3409,30 @@ class PerformanceTests(TestCase):
 class StaticPagesTests(TestCase):
     """Tests for static pages."""
 
-    def test_about_page(self):
+    def test_story_5_about_page_uses_contact_form_only(self):
         """Test about page renders."""
         response = self.client.get(reverse('about'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'دایرکتوری')
+        self.assertContains(response, 'وب‌جین')
+        self.assertContains(response, reverse('contact_page'))
 
-    def test_terms_page(self):
+    def test_story_5_terms_page_matches_current_behavior(self):
         """Test terms page renders."""
         response = self.client.get(reverse('terms'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'قوانین')
+        self.assertContains(response, 'تضمینی دربارهٔ کیفیت')
+        self.assertContains(response, 'پنهان‌کردن این اطلاعات')
+
+    def test_story_5_faq_page_and_footer_links_render(self):
+        response = self.client.get(reverse('faq'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'پرسش‌های متداول')
+        for route_name in ('about', 'faq', 'terms', 'contact_page'):
+            with self.subTest(route=route_name):
+                self.assertContains(response, reverse(route_name))
+        self.assertNotContains(response, '۱۴۰۵')
 
     def test_success_page(self):
         """Test success page renders."""
@@ -3095,7 +3491,7 @@ class WebsiteViewCountTests(TestCase):
             created_by=self.owner,
         )
 
-    def test_story_3_public_detail_get_increments_aggregate_count(self):
+    def test_story_4_public_detail_get_increments_aggregate_count(self):
         response = self.client.get(self.website.get_absolute_url())
 
         self.assertEqual(response.status_code, 200)
@@ -3103,7 +3499,11 @@ class WebsiteViewCountTests(TestCase):
         self.assertEqual(self.website.view_count, 1)
         self.assertContains(response, 'بازدید: ۱')
 
-    def test_story_3_authenticated_owner_does_not_increment_count(self):
+        self.client.get(self.website.get_absolute_url())
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 2)
+
+    def test_story_4_authenticated_owner_does_not_increment_count(self):
         self.client.force_login(self.owner)
 
         response = self.client.get(self.website.get_absolute_url())
@@ -3112,7 +3512,7 @@ class WebsiteViewCountTests(TestCase):
         self.website.refresh_from_db()
         self.assertEqual(self.website.view_count, 0)
 
-    def test_story_3_staff_does_not_increment_count(self):
+    def test_story_4_staff_does_not_increment_count(self):
         staff_user = User.objects.create_user(
             'website-staff',
             password='pass12345',
@@ -3126,7 +3526,7 @@ class WebsiteViewCountTests(TestCase):
         self.website.refresh_from_db()
         self.assertEqual(self.website.view_count, 0)
 
-    def test_story_3_pending_website_does_not_accrue_public_views(self):
+    def test_story_4_pending_website_does_not_accrue_public_views(self):
         pending_website = Website.objects.create(
             title='Pending Website',
             url='https://pending.example',
@@ -3138,6 +3538,202 @@ class WebsiteViewCountTests(TestCase):
         self.assertEqual(response.status_code, 404)
         pending_website.refresh_from_db()
         self.assertEqual(pending_website.view_count, 0)
+
+    def test_story_4_detail_statistics_show_approved_reviews_and_keep_reports_private(self):
+        Rating.objects.create(website=self.website, user=self.owner, rating=5)
+        self.website.update_rating()
+        Review.objects.create(
+            website=self.website,
+            user=self.owner,
+            content='دیدگاه تأییدشده',
+            is_approved=True,
+        )
+        unapproved_user = User.objects.create_user(
+            'unapproved-reviewer',
+            password='pass12345',
+        )
+        Review.objects.create(
+            website=self.website,
+            user=unapproved_user,
+            content='دیدگاه تأییدنشده',
+            is_approved=False,
+        )
+        Report.objects.create(
+            website=self.website,
+            user=self.owner,
+            report_type='broken',
+        )
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'امتیاز میانگین: ۵.۰')
+        self.assertContains(response, 'تعداد امتیازها: ۱')
+        self.assertContains(response, 'دیدگاه‌های تأییدشده: ۱')
+        self.assertContains(response, 'ثبت‌شده در:')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.website.created_at)),
+        )
+        self.assertNotContains(response, 'گزارش باز:')
+
+        self.client.force_login(self.owner)
+        owner_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(owner_response, 'گزارش باز:')
+
+    def test_story_4_non_get_and_deleted_detail_requests_do_not_increment_views(self):
+        response = self.client.post(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+        self.website.is_deleted = True
+        self.website.save(update_fields=('is_deleted',))
+        deleted_response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(deleted_response.status_code, 404)
+        self.website.refresh_from_db()
+        self.assertEqual(self.website.view_count, 0)
+
+    def test_story_4_owner_dashboard_lists_website_statistics(self):
+        Rating.objects.create(website=self.website, user=self.owner, rating=3)
+        self.website.update_rating()
+        Review.objects.create(
+            website=self.website,
+            user=self.owner,
+            content='دیدگاه مالک',
+            is_approved=True,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'امتیاز: ۳.۰ از ۵ (۱)')
+        self.assertContains(response, 'دیدگاه: ۱؛ بازدید: ۰')
+        self.assertContains(
+            response,
+            to_hindi(to_jalali(self.website.created_at)),
+        )
+
+
+class WebsiteFavoriteTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('favorite-user', password='pass12345')
+        self.other_user = User.objects.create_user(
+            'other-favorite-user',
+            password='pass12345',
+        )
+        self.website = Website.objects.create(
+            title='Favorite Website',
+            url='https://favorite.example',
+            status=Website.STATUS_APPROVED,
+        )
+
+    def test_story_3_logged_in_user_can_save_and_remove_favorite(self):
+        self.client.force_login(self.user)
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            kwargs={'slug': self.website.slug},
+        )
+
+        save_response = self.client.post(favorite_url)
+
+        self.assertRedirects(save_response, self.website.get_absolute_url())
+        self.assertTrue(
+            WebsiteFavorite.objects.filter(user=self.user, website=self.website).exists()
+        )
+        self.assertContains(
+            self.client.get(self.website.get_absolute_url()),
+            'حذف از علاقه‌مندی‌ها',
+        )
+
+        remove_response = self.client.post(
+            favorite_url,
+            {'return_to': 'dashboard'},
+        )
+
+        self.assertRedirects(remove_response, reverse('user_dashboard'))
+        self.assertFalse(WebsiteFavorite.objects.filter(user=self.user).exists())
+
+    def test_story_3_favorites_are_private_to_the_saving_user(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+
+        public_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(public_response, 'حذف از علاقه‌مندی‌ها')
+        self.assertNotContains(public_response, 'علاقه‌مند')
+
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertNotContains(response, self.website.title)
+        self.assertEqual(response.context['favorite_websites'].count(), 0)
+
+    def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            kwargs={'slug': self.website.slug},
+        )
+        anonymous_response = self.client.post(favorite_url)
+        self.assertEqual(anonymous_response.status_code, 302)
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+        self.client.force_login(self.user)
+        self.website.status = Website.STATUS_PENDING
+        self.website.save(update_fields=('status',))
+        denied_response = self.client.post(favorite_url)
+
+        self.assertEqual(denied_response.status_code, 404)
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_3_user_can_remove_favorite_of_a_website_no_longer_public(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.website.status = Website.STATUS_PENDING
+        self.website.save(update_fields=('status',))
+        self.client.force_login(self.user)
+
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(
+            dashboard_response,
+            'این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.',
+        )
+        self.assertNotContains(dashboard_response, self.website.title)
+
+        response = self.client.post(
+            reverse(
+                'toggle_favorite_website',
+                kwargs={'slug': self.website.slug},
+            ),
+            {'return_to': 'dashboard'},
+        )
+
+        self.assertRedirects(response, reverse('user_dashboard'))
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_3_favorites_are_unique_per_user_and_website(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteFavorite.objects.create(
+                    user=self.user,
+                    website=self.website,
+                )
+
+    def test_story_3_favorite_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+
+        response = csrf_client.post(
+            reverse(
+                'toggle_favorite_website',
+                kwargs={'slug': self.website.slug},
+            ),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(WebsiteFavorite.objects.exists())
 
 
 class StaffSEOCheckerAccessTests(TestCase):
@@ -3152,6 +3748,28 @@ class StaffSEOCheckerAccessTests(TestCase):
         response = self.client.get('/django-check-seo/?page=/')
 
         self.assertEqual(response.status_code, 200)
+
+    def test_story_4_staff_seo_checker_analyzes_selected_website_page(self):
+        staff_user = User.objects.create_user(
+            'seo-page-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        website = Website.objects.create(
+            title='Selected SEO page',
+            url='https://selected-seo-page.example',
+            status=Website.STATUS_APPROVED,
+            created_by=staff_user,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': website.slug})},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Selected SEO page', response.context['text'])
 
     @override_settings(ALLOWED_HOSTS=['webjin.ir', 'testserver'])
     def test_staff_checker_fetches_relative_page_using_validated_host(self):
@@ -3252,7 +3870,528 @@ class MobileDiscoveryTemplateTests(TestCase):
 
         self.assertContains(response, 'data-bs-target="#discoveryFilters"')
         self.assertContains(response, 'aria-expanded="false" aria-controls="discoveryFilters"')
+        self.assertIn('id="searchResults"', content)
+        self.assertLess(content.index('id="searchResults"'), content.index('id="discoveryFilters"'))
         self.assertLess(content.index('order-1 order-md-2'), content.index('order-2 order-md-1'))
+
+
+class WebsiteShareButtonsTests(TestCase):
+    def test_story_8_detail_actions_have_icons_accessible_names_and_mobile_labels(self):
+        owner = User.objects.create_user('detail-action-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Action Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        for icon_class in (
+            'bi-pencil',
+            'bi-box-arrow-up-right',
+            'bi-telegram',
+            'bi-whatsapp',
+            'bi-flag',
+            'bi-star-fill',
+            'bi-send',
+        ):
+            with self.subTest(icon=icon_class):
+                self.assertContains(response, icon_class)
+        self.assertContains(response, 'class="fw-bold fs-5" aria-hidden="true">X</span>')
+        for accessible_name in (
+            'ویرایش وب‌سایت',
+            'بازدید از وب‌سایت',
+            'کپی پیوند',
+            'اشتراک‌گذاری در تلگرام',
+            'اشتراک‌گذاری در واتساپ',
+            'گزارش مشکل',
+            'ارسال گزارش',
+            'ثبت دیدگاه',
+            'امتیاز ۱ از ۵',
+        ):
+            with self.subTest(label=accessible_name):
+                self.assertContains(response, f'aria-label="{accessible_name}"')
+                self.assertContains(response, f'title="{accessible_name}"')
+        self.assertIn('class="d-md-none ms-1">ویرایش</span>', content)
+        self.assertIn('class="d-md-none ms-1">بازدید</span>', content)
+        self.assertIn('class="d-md-none ms-1">کپی پیوند</span>', content)
+        self.assertIn('امتیاز میانگین:', content)
+        self.assertIn('اطلاعات تماس', content)
+
+    def test_story_8_restore_action_has_icon_and_mobile_label(self):
+        owner = User.objects.create_user('restore-action-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Deleted Action Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+            is_deleted=True,
+            deleted_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'bi-arrow-counterclockwise')
+        self.assertContains(response, 'aria-label="بازگردانی وب‌سایت"')
+        self.assertContains(response, 'class="d-md-none ms-1">بازگردانی</span>')
+
+    def test_story_7_public_detail_has_copy_and_social_share_links(self):
+        website = Website.objects.create(
+            title='Shareable Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="copyWebsiteLink"')
+        self.assertContains(response, 'data-copy-url="http://testserver/website/')
+        self.assertContains(response, 'https://t.me/share/url?')
+        self.assertContains(response, 'https://wa.me/?text=')
+        self.assertContains(response, 'https://twitter.com/intent/tweet?')
+        self.assertContains(response, 'id="shareStatus"')
+
+    def test_story_7_deleted_detail_does_not_offer_sharing_to_staff(self):
+        staff_user = User.objects.create_user(
+            'share-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        website = Website.objects.create(
+            title='Deleted Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+            deleted_by=staff_user,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('id="copyWebsiteLink"', response.content.decode())
+
+    def test_story_7_pending_detail_remains_private(self):
+        owner = User.objects.create_user('share-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Pending Website',
+            url='https://example.com',
+            status=Website.STATUS_PENDING,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn('id="copyWebsiteLink"', response.content.decode())
+
+
+class ScreenshotCaptureSecurityTests(TestCase):
+    @patch('directory.screenshot_capture.socket.getaddrinfo')
+    def test_story_1_capture_rejects_private_and_mixed_dns_results(self, getaddrinfo):
+        getaddrinfo.return_value = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('1.1.1.1', 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 443)),
+        ]
+
+        with self.assertRaises(ScreenshotCaptureError):
+            validate_capture_url('https://example.test')
+
+    def test_story_1_capture_rejects_url_credentials(self):
+        with self.assertRaises(ScreenshotCaptureError):
+            validate_capture_url('https://user:password@example.com')
+
+    def test_story_1_capture_rejects_private_ip_and_unapproved_port(self):
+        for url in ('https://127.0.0.1', 'https://[::1]', 'https://example.com:8443'):
+            with self.subTest(url=url), self.assertRaises(ScreenshotCaptureError):
+                validate_capture_url(url)
+
+    def test_story_1_local_proxy_blocks_loopback_requests(self):
+        proxy, proxy_thread = _start_public_only_proxy()
+        connection = http.client.HTTPConnection(
+            '127.0.0.1',
+            proxy.server_port,
+            timeout=3,
+        )
+        try:
+            connection.request('GET', 'http://127.0.0.1/')
+            response = connection.getresponse()
+            self.assertEqual(response.status, 502)
+        finally:
+            connection.close()
+            proxy.shutdown()
+            proxy.server_close()
+            proxy_thread.join(timeout=5)
+
+    @patch('directory.screenshot_capture.socket.create_connection')
+    @patch('directory.screenshot_capture._resolve_public_addresses')
+    def test_story_1_outbound_connection_uses_the_resolved_ip_not_the_hostname(
+        self,
+        resolve_addresses,
+        create_connection,
+    ):
+        resolve_addresses.return_value = [ipaddress.ip_address('1.1.1.1')]
+        create_connection.return_value = object()
+
+        _connect_public_address('example.test', 443)
+
+        create_connection.assert_called_once_with(('1.1.1.1', 443), timeout=10)
+
+    @patch('directory.screenshot_capture.subprocess.run')
+    @patch(
+        'directory.screenshot_capture._resolve_public_addresses',
+        return_value=[ipaddress.ip_address('1.1.1.1')],
+    )
+    def test_story_1_capture_compresses_the_screenshot_derivative(
+        self,
+        _resolve_addresses,
+        run_browser,
+    ):
+        def create_screenshot(command, **_kwargs):
+            screenshot_path = next(
+                argument.split('=', 1)[1]
+                for argument in command
+                if argument.startswith('--screenshot=')
+            )
+            Image.new('RGB', (800, 600), color=(20, 100, 160)).save(
+                screenshot_path,
+                format='PNG',
+            )
+            return MagicMock(returncode=0)
+
+        run_browser.side_effect = create_screenshot
+        screenshot = capture_website_screenshot(
+            'https://example.test',
+            'chromium',
+        )
+
+        self.assertTrue(screenshot.name.endswith('.webp'))
+        screenshot.seek(0)
+        with Image.open(screenshot) as compressed_image:
+            self.assertEqual(compressed_image.format, 'WEBP')
+            self.assertEqual(compressed_image.size, (800, 600))
+        self.assertNotIn('DJANGO_SECRET_KEY', run_browser.call_args.kwargs['env'])
+        self.assertIn('--proxy-bypass-list=<-loopback>', run_browser.call_args.args[0])
+        self.assertIn('--disable-javascript', run_browser.call_args.args[0])
+
+    @patch('directory.screenshot_capture.webdriver.Firefox')
+    @patch(
+        'directory.screenshot_capture._resolve_public_addresses',
+        return_value=[ipaddress.ip_address('1.1.1.1')],
+    )
+    def test_story_1_firefox_capture_uses_pinned_proxy_and_disables_javascript(
+        self,
+        _resolve_addresses,
+        run_firefox,
+    ):
+        image_buffer = BytesIO()
+        Image.new('RGB', (800, 600), color=(20, 100, 160)).save(
+            image_buffer,
+            format='PNG',
+        )
+        driver = run_firefox.return_value
+        driver.get_screenshot_as_png.return_value = image_buffer.getvalue()
+
+        screenshot = capture_website_screenshot(
+            'https://example.test',
+            '/usr/bin/firefox',
+            browser_engine='firefox',
+            webdriver_binary='/usr/bin/geckodriver',
+        )
+
+        options = run_firefox.call_args.kwargs['options']
+        preferences = options.to_capabilities()['moz:firefoxOptions']['prefs']
+        self.assertEqual(preferences['javascript.enabled'], False)
+        self.assertEqual(preferences['network.proxy.type'], 1)
+        self.assertEqual(preferences['network.proxy.http'], '127.0.0.1')
+        self.assertEqual(preferences['network.proxy.ssl'], '127.0.0.1')
+        self.assertEqual(preferences['network.proxy.no_proxies_on'], '')
+        self.assertTrue(preferences['network.proxy.allow_hijacking_localhost'])
+        self.assertFalse(preferences['network.proxy.failover_direct'])
+        self.assertEqual(options.binary_location, '/usr/bin/firefox')
+        self.assertNotIn(
+            'DJANGO_SECRET_KEY',
+            run_firefox.call_args.kwargs['service'].env,
+        )
+        driver.get.assert_called_once_with('https://example.test')
+        driver.quit.assert_called_once()
+        screenshot.seek(0)
+        with Image.open(screenshot) as compressed_image:
+            self.assertEqual(compressed_image.format, 'WEBP')
+
+
+class WebsiteScreenshotCaptureCommandTests(TestCase):
+    def setUp(self):
+        self.temporary_directory = TemporaryDirectory()
+        self.addCleanup(self.temporary_directory.cleanup)
+        private_media_root = os.path.join(self.temporary_directory.name, 'private')
+        self.settings_override = override_settings(
+            PRIVATE_MEDIA_ROOT=private_media_root,
+        )
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.website = Website.objects.create(
+            title='Screenshot Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+
+    def create_webp_upload(self, name):
+        image_buffer = BytesIO()
+        Image.new('RGB', (32, 24), color=(20, 100, 160)).save(
+            image_buffer,
+            format='WEBP',
+        )
+        return SimpleUploadedFile(
+            name,
+            image_buffer.getvalue(),
+            content_type='image/webp',
+        )
+
+    def test_story_1_screenshot_batch_limit_is_bounded(self):
+        with self.assertRaises(CommandError):
+            call_command(
+                'capture_website_screenshots',
+                limit=101,
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        side_effect=lambda name: {
+            'firefox': '/usr/bin/firefox',
+            'geckodriver': '/usr/bin/geckodriver',
+        }.get(name),
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_firefox_capture_command_uses_local_geckodriver(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+
+        call_command(
+            'capture_website_screenshots',
+            browser='firefox',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        capture_screenshot.assert_called_once_with(
+            self.website.url,
+            '/usr/bin/firefox',
+            browser_engine='firefox',
+            webdriver_binary='/usr/bin/geckodriver',
+        )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        side_effect=lambda name: '/usr/bin/firefox' if name == 'firefox' else None,
+    )
+    def test_firefox_capture_command_reports_missing_geckodriver(self, _which):
+        with self.assertRaisesMessage(CommandError, 'requires geckodriver'):
+            call_command(
+                'capture_website_screenshots',
+                browser='firefox',
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_capture_respects_monthly_refresh_window(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        previous_capture = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            status=WebsiteMedia.STATUS_REJECTED,
+            candidate_image=self.create_webp_upload('rejected.webp'),
+        )
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+        recent_capture_time = timezone.now() - timedelta(days=29)
+        WebsiteMedia.objects.filter(pk=previous_capture.pk).update(
+            created_at=recent_capture_time,
+        )
+
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+        capture_screenshot.assert_not_called()
+
+        WebsiteMedia.objects.filter(pk=previous_capture.pk).update(
+            created_at=timezone.now() - timedelta(days=31),
+        )
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        capture_screenshot.assert_called_once()
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+        side_effect=ScreenshotCaptureError('The website screenshot timed out.'),
+    )
+    def test_story_1_failed_capture_keeps_current_media(
+        self,
+        _capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('approved.webp'),
+        )
+
+        with self.assertRaises(CommandError):
+            call_command(
+                'capture_website_screenshots',
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+
+        existing_media.refresh_from_db()
+        self.assertTrue(existing_media.is_current)
+        self.assertFalse(
+            WebsiteMedia.objects.filter(
+                source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            ).exists()
+        )
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_capture_queues_private_candidate_and_rejection_keeps_current_media(
+        self,
+        capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('approved.webp'),
+        )
+        capture_screenshot.return_value = self.create_webp_upload('candidate.webp')
+        output = StringIO()
+
+        call_command(
+            'capture_website_screenshots',
+            stdout=output,
+            stderr=StringIO(),
+        )
+        call_command(
+            'capture_website_screenshots',
+            stdout=StringIO(),
+            stderr=StringIO(),
+        )
+
+        candidate = WebsiteMedia.objects.get(
+            website=self.website,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+        )
+        self.assertEqual(candidate.status, WebsiteMedia.STATUS_PENDING)
+        self.assertFalse(candidate.candidate_image.storage.base_url)
+        self.assertTrue(existing_media.is_current)
+        self.assertEqual(capture_screenshot.call_count, 1)
+
+        staff_user = User.objects.create_user(
+            'screenshot-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': candidate.pk}),
+            {'action': 'reject'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        existing_media.refresh_from_db()
+        self.assertTrue(existing_media.is_current)
+
+    @patch(
+        'directory.management.commands.capture_website_screenshots.shutil.which',
+        return_value='/usr/bin/chromium',
+    )
+    @patch(
+        'directory.management.commands.capture_website_screenshots.capture_website_screenshot',
+    )
+    def test_story_1_approval_replaces_the_current_screenshot(
+        self,
+        _capture_screenshot,
+        _which,
+    ):
+        existing_media = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_STAFF_UPLOAD,
+            status=WebsiteMedia.STATUS_APPROVED,
+            is_current=True,
+            approved_image=self.create_webp_upload('old.webp'),
+        )
+        candidate = WebsiteMedia.objects.create(
+            website=self.website,
+            asset_type=WebsiteMedia.TYPE_SCREENSHOT,
+            source=WebsiteMedia.SOURCE_SCREENSHOT_CAPTURE,
+            status=WebsiteMedia.STATUS_PENDING,
+            candidate_image=self.create_webp_upload('new.webp'),
+        )
+        staff_user = User.objects.create_user(
+            'screenshot-approver',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.post(
+            reverse('review_website_media', kwargs={'pk': candidate.pk}),
+            {'action': 'approve'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        existing_media.refresh_from_db()
+        candidate.refresh_from_db()
+        self.assertFalse(existing_media.is_current)
+        self.assertTrue(candidate.is_current)
+        self.assertEqual(candidate.status, WebsiteMedia.STATUS_APPROVED)
 
 
 class WebsiteMediaAndCountryTests(TestCase):
@@ -3306,7 +4445,7 @@ class WebsiteMediaAndCountryTests(TestCase):
             candidate_image=image,
         )
 
-    def test_domain_country_suggestion_is_unconfirmed_and_flag_is_localized(self):
+    def test_story_4_domain_country_suggestion_is_unconfirmed_and_flag_is_localized(self):
         form = WebsiteSubmitForm(
             data={
                 'title': 'Iranian Website',
@@ -3324,19 +4463,35 @@ class WebsiteMediaAndCountryTests(TestCase):
         self.assertEqual(suggest_country_code('https://example.com'), '')
         self.assertEqual(country_flag_emoji('IR'), '🇮🇷')
 
-    def test_country_is_public_only_after_staff_confirmation(self):
+    def test_story_4_country_is_public_only_after_staff_confirmation(self):
         self.website.country_code = 'IR'
         self.website.country_confirmed = False
         self.website.save(update_fields=('country_code', 'country_confirmed'))
         response = self.client.get(reverse('index'))
         self.assertNotContains(response, 'website-country')
+        unconfirmed_detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(unconfirmed_detail_response, 'website-country')
 
         self.website.country_confirmed = True
         self.website.save(update_fields=('country_confirmed',))
         response = self.client.get(reverse('index'))
+        detail_response = self.client.get(self.website.get_absolute_url())
 
-        self.assertContains(response, '🇮🇷')
-        self.assertContains(response, 'ایران')
+        self.assertContains(
+            response,
+            'aria-hidden="true">🇮🇷</span> ایران',
+        )
+        self.assertContains(
+            detail_response,
+            'aria-hidden="true">🇮🇷</span> ایران',
+        )
+
+        self.website.country_code = 'ZZ'
+        self.website.save(update_fields=('country_code',))
+        response = self.client.get(reverse('index'))
+        self.assertNotContains(response, 'website-country')
+        unknown_detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(unknown_detail_response, 'website-country')
 
     def test_media_review_keeps_candidates_private_and_shows_approved_derivative(self):
         media = self.create_media_candidate()
@@ -3382,6 +4537,30 @@ class WebsiteMediaAndCountryTests(TestCase):
             reverse('public_website_media', kwargs={'pk': media.pk})
         )
         self.assertEqual(hidden_response.status_code, 404)
+
+    def test_story_1_approved_screenshot_appears_on_cards_and_detail(self):
+        media = self.create_media_candidate()
+        media.asset_type = WebsiteMedia.TYPE_SCREENSHOT
+        media.save(update_fields=('asset_type',))
+        staff_user = User.objects.create_user(
+            'screenshot-display-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        self.client.post(
+            reverse('review_website_media', kwargs={'pk': media.pk}),
+            {'action': 'approve'},
+        )
+
+        index_response = self.client.get(reverse('index'))
+        detail_response = self.client.get(self.website.get_absolute_url())
+        media_url = reverse('public_website_media', kwargs={'pk': media.pk})
+
+        self.assertContains(index_response, media_url)
+        self.assertContains(index_response, 'loading="lazy"')
+        self.assertContains(detail_response, media_url)
+        self.assertContains(detail_response, 'width="1600" height="1000" loading="lazy"')
 
     def test_non_staff_cannot_preview_or_review_media(self):
         media = self.create_media_candidate()
