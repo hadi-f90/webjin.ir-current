@@ -136,13 +136,13 @@
 
                 {% if not website.is_deleted %}
                 <section class="website-statistics mb-3" aria-label="آمار وب‌سایت">
-                    <h2 class="h6">آمار وب‌سایت</h2>
-                    <ul class="list-inline mb-0">
-                        <li class="list-inline-item">امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
-                        <li class="list-inline-item">تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
-                        <li class="list-inline-item">دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
-                        <li class="list-inline-item">بازدید: {{ website.view_count|to_hindi }}</li>
-                        <li class="list-inline-item">ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
+                    <h2 class="visually-hidden">آمار وب‌سایت</h2>
+                    <ul class="list-unstyled d-flex flex-wrap gap-2 small mb-0">
+                        <li class="badge rounded-pill bg-light text-dark border fw-normal"><i class="bi bi-star-half text-warning" aria-hidden="true"></i> امتیاز میانگین: {{ website.average_rating|floatformat:1|to_hindi }}</li>
+                        <li class="badge rounded-pill bg-light text-dark border fw-normal"><i class="bi bi-hash" aria-hidden="true"></i> تعداد امتیازها: {{ website.total_ratings|to_hindi }}</li>
+                        <li class="badge rounded-pill bg-light text-dark border fw-normal"><i class="bi bi-chat-square-text" aria-hidden="true"></i> دیدگاه‌های تأییدشده: {{ approved_review_count|to_hindi }}</li>
+                        <li class="badge rounded-pill bg-light text-dark border fw-normal"><i class="bi bi-eye" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</li>
+                        <li class="badge rounded-pill bg-light text-dark border fw-normal"><i class="bi bi-calendar3" aria-hidden="true"></i> ثبت‌شده در: {{ website.created_at|to_jalali|to_hindi }}</li>
                     </ul>
                 </section>
                 {% endif %}
