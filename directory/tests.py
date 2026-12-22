@@ -1159,6 +1159,16 @@ class IndexViewTests(TestCase):
 
         self.assertContains(response, 'Combined Discovery Match')
         self.assertNotContains(response, 'Combined Discovery Excluded')
+        self.assertContains(
+            response,
+            '?category=tech&amp;tag=combined-filter&amp;search=Combined%20Discovery',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            '?tag=combined-filter&amp;category=tech&amp;search=Combined%20Discovery',
+            html=False,
+        )
 
     def test_index_pagination(self):
         """Test pagination works."""
@@ -1280,6 +1290,17 @@ class WebsiteDetailViewTests(TestCase):
     def test_detail_view_status_code(self):
         """Test detail view returns 200 for approved website."""
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
+        self.assertEqual(response.status_code, 200)
+
+    def test_persian_slug_detail_page_renders_for_authenticated_owner(self):
+        self.website.title = 'یاهو'
+        self.website.slug = 'یاهو'
+        self.website.created_by = self.user
+        self.website.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
         self.assertEqual(response.status_code, 200)
 
     def test_detail_seo_check_is_available_to_owner_and_staff(self):
@@ -4087,15 +4108,16 @@ class StaffSEOCheckerAccessTests(TestCase):
 
 
 class MobileDiscoveryTemplateTests(TestCase):
-    def test_story_6_filters_are_collapsed_and_results_precede_sidebar(self):
+    def test_homepage_uses_horizontal_filters_and_responsive_website_grid(self):
         response = self.client.get(reverse('index'))
         content = response.content.decode()
 
-        self.assertContains(response, 'data-bs-target="#discoveryFilters"')
-        self.assertContains(response, 'aria-expanded="false" aria-controls="discoveryFilters"')
+        self.assertContains(response, 'aria-label="دسته‌بندی‌ها"')
+        self.assertContains(response, 'aria-label="برچسب‌های محبوب"')
         self.assertIn('id="searchResults"', content)
-        self.assertLess(content.index('id="searchResults"'), content.index('id="discoveryFilters"'))
-        self.assertLess(content.index('order-1 order-md-2'), content.index('order-2 order-md-1'))
+        self.assertIn('row-cols-1 row-cols-sm-2 row-cols-lg-3', content)
+        self.assertLess(content.index('id="searchResults"'), content.index('aria-label="دسته‌بندی‌ها"'))
+        self.assertLess(content.index('aria-label="برچسب‌های محبوب"'), content.index('wj-grid'))
 
 
 class WebsiteShareButtonsTests(TestCase):

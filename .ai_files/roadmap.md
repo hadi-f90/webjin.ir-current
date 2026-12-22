@@ -214,7 +214,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Cache favicon and staff-approve it before public display
 - [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives, cap detail image size, and lazy-load below-fold media
 - [x] Monthly self-hosted screenshot candidate command with SSRF safeguards and staff approval before replacement (host scheduler required)
-- [x] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
+- [x] Mobile discovery: show suggestions and websites before filters; the homepage now uses horizontal category/tag chips instead of a collapsed filter panel
 - [x] Compact, RTL-first website detail layout with merged public statistics, media, actions, reviews, reporting, related websites, and responsive sidebar
 - [x] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
@@ -227,6 +227,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
 - [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
+- [x] Adapt the supplied compact homepage design into the live index while preserving search suggestions, combined filters, recommendations, approved media, ads, empty states, and pagination
 - [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
 - [x] Dark mode toggle
 - [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)

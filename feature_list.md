@@ -70,6 +70,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
 - [x] Let users change their existing website rating from the detail page
 - [x] Compact RTL redesign across public, detail, account, staff, static, contact, success, and error templates while retaining existing workflows
+- [x] Compact homepage with horizontal category/tag filters, featured recommendations, and responsive website cards
 - [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
