@@ -15,6 +15,9 @@ recommendations, pagination, and detail-page actions.
        page chrome and provide a clear way back to all websites.
      - [x] The recommendation block is hidden whenever a non-empty category,
        tag, or search filter is active.
+     - [x] Homepage discovery uses horizontal category/tag chips and a
+       responsive website-card grid while preserving combined filters, approved
+       media, recommendations, ads, empty states, and pagination.
 2. As a visitor, I want a balanced set of homepage recommendations, so that
    discovery is not based only on random selection.
    - Acceptance criteria:
@@ -50,6 +53,8 @@ recommendations, pagination, and detail-page actions.
        error message instead of silently redirecting.
      - [x] Existing duplicate rating/report state and empty review state remain
        clear; users can identify rating controls with assistive technology.
+     - [x] Approved detail pages with Persian slugs render for authenticated
+       users, and rating, review, and report actions resolve to their routes.
 6. As a visitor, I want live search suggestions to display submitted text
    safely, so that suggestions work under the site's CSP.
    - Acceptance criteria:
@@ -78,7 +83,8 @@ recommendations, pagination, and detail-page actions.
 ## In Scope / Out of Scope
 - In scope: Phase 1.4 discovery, empty states, filters, pagination, contact
   fallbacks, rating/review/report feedback, safe search suggestions, and public
-  detail-page sharing and responsive icon-first detail actions.
+  detail-page sharing and responsive icon-first detail actions, plus the
+  compact responsive homepage discovery layout.
 - Out of scope: paid/sponsored placements, new ranking models, view counts,
   SEO metadata, and new database fields.
 
@@ -112,3 +118,4 @@ recommendations, pagination, and detail-page actions.
 - 2026-11-24: Added measurable Phase 1.4 discovery and accessibility criteria.
 - 2026-12-05: Added and verified canonical-link copy and Telegram, WhatsApp, and X sharing on public detail pages.
 - 2026-12-05: Converted detail-page action labels to accessible icon-first controls with narrow-screen text labels; informational content and rating values remain visible.
+- 2026-12-22: Replaced the homepage's sidebar discovery layout with compact horizontal filters and responsive cards while retaining existing discovery behavior and media.

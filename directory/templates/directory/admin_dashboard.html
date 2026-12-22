@@ -21,7 +21,7 @@
         --admin-border-color: var(--border-color, #373b3e);
         --admin-nav-text: var(--text-secondary, #adb5bd);
         --admin-nav-hover-bg: var(--bg-tertiary, #2b3035);
-        --admin-nav-active-text: var(--link-color, #6ea8fe);
+        --admin-nav-active-text: var(--link-hover, #9ec5fe);
         --admin-table-head-bg: var(--bg-tertiary, #2b3035);
         --admin-table-head-text: var(--text-primary, #f8f9fa);
     }
@@ -49,6 +49,22 @@
 
     .sidebar .nav-link.active {
         font-weight: 700;
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active) {
+        color: var(--admin-nav-text);
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active):hover,
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active):focus-visible {
+        background-color: var(--admin-nav-hover-bg);
+        color: var(--link-hover, #9ec5fe);
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link.active,
+    [data-theme="dark"] .admin-dashboard .nav-pills .show > .nav-link {
+        background-color: #365f92;
+        color: #f8f9fa;
     }
 
     .badge-notification {
@@ -125,17 +141,17 @@
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-2 sidebar p-3">
-            <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2"></i> پنل مدیریت</h5>
+            <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2" aria-hidden="true"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} active{% endif %}"
+                    <a class="nav-link{% if is_dashboard_overview %} active{% endif %}"
                         href="#dashboard-overview" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-house-door"></i> نمای کلی
+                        <i class="bi bi-house-door" aria-hidden="true"></i> نمای کلی
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link{% if active_section == 'manage-sites' %} active{% endif %}" href="#manage-sites" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-globe2"></i> وب‌سایت‌ها
+                        <i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت‌ها
                         {% if pending_count > 0 %}
                         <span class="badge bg-warning badge-notification">{{ pending_count|to_hindi }}</span>
                         {% endif %}
@@ -143,7 +159,7 @@
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="#manage-trash" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-trash"></i> حذف‌شده‌ها
+                        <i class="bi bi-trash" aria-hidden="true"></i> حذف‌شده‌ها
                         {% if deleted_websites %}
                         <span class="badge bg-secondary badge-notification">{{ deleted_websites.count|to_hindi }}</span>
                         {% endif %}
@@ -151,33 +167,38 @@
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="#manage-reports" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-flag-fill"></i> گزارش‌ها
+                        <i class="bi bi-flag-fill" aria-hidden="true"></i> گزارش‌ها
                         {% if report_count > 0 %}
                         <span class="badge bg-danger badge-notification">{{ report_count|to_hindi }}</span>
                         {% endif %}
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="#manage-users" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-people"></i> کاربران
+                    <a class="nav-link{% if active_section == 'manage-users' %} active{% endif %}"
+                        href="#manage-users" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-people" aria-hidden="true"></i> کاربران
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="#manage-content" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-journal-text"></i> محتوا و نظرات
+                    <a class="nav-link{% if active_section == 'manage-content' %} active{% endif %}"
+                        href="#manage-content" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها
+                        {% if pending_review_count > 0 %}
+                        <span class="badge bg-warning badge-notification">{{ pending_review_count|to_hindi }}</span>
+                        {% endif %}
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link{% if active_section == 'manage-contacts' %} active{% endif %}"
                         href="#manage-contacts" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-envelope"></i> پیام‌های تماس
+                        <i class="bi bi-envelope" aria-hidden="true"></i> پیام‌های تماس
                         <span class="badge bg-secondary badge-notification">{{ contact_page_obj.paginator.count|to_hindi }}</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link{% if active_section == 'manage-media' %} active{% endif %}"
                         href="#manage-media" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-images"></i> رسانه‌ها
+                        <i class="bi bi-images" aria-hidden="true"></i> رسانه‌ها
                         {% if pending_media_assets %}
                         <span class="badge bg-warning badge-notification">{{ pending_media_assets.count|to_hindi }}</span>
                         {% endif %}
@@ -185,23 +206,23 @@
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="#manage-categories" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-folder"></i> دسته‌بندی‌ها
+                        <i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی‌ها
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="#manage-tags" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-tags"></i> برچسب‌ها
+                        <i class="bi bi-tags" aria-hidden="true"></i> برچسب‌ها
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link{% if active_section == 'manage-advertising' %} active{% endif %}"
                         href="#manage-advertising" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-badge-ad"></i> تبلیغات
+                        <i class="bi bi-badge-ad" aria-hidden="true"></i> تبلیغات
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="{% url 'Index' %}?page=/" target="_blank" rel="noopener">
-                        <i class="bi bi-search"></i> بررسی سئو
+                        <i class="bi bi-search" aria-hidden="true"></i> بررسی سئو
                     </a>
                 </li>
             </ul>
@@ -212,31 +233,31 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} show active{% endif %}"
+                <div class="tab-pane fade{% if is_dashboard_overview %} show active{% endif %}"
                     id="dashboard-overview" role="tabpanel">
-                    <h3 class="mb-4">نمای کلی سیستم</h3>
+                    <h3 class="mb-4"><i class="bi bi-speedometer2" aria-hidden="true"></i> نمای کلی سیستم</h3>
                     <div class="row mb-4">
                         <div class="col-md-3">
                             <div class="stat-card bg-primary">
-                                <h5>کل وب‌سایت‌ها</h5>
+                                <h5><i class="bi bi-globe2" aria-hidden="true"></i> کل وب‌سایت‌ها</h5>
                                 <h2>{{ approved.count|add:rejected.count|add:pending.count|to_hindi }}</h2>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="stat-card bg-success">
-                                <h5>تأیید شده</h5>
+                                <h5><i class="bi bi-check-circle" aria-hidden="true"></i> تأیید شده</h5>
                                 <h2>{{ approved.count|to_hindi }}</h2>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="stat-card bg-warning text-dark">
-                                <h5>در انتظار بررسی</h5>
+                                <h5><i class="bi bi-hourglass-split" aria-hidden="true"></i> در انتظار بررسی</h5>
                                 <h2>{{ pending.count|to_hindi }}</h2>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="stat-card bg-danger">
-                                <h5>گزارش‌های باز</h5>
+                                <h5><i class="bi bi-flag" aria-hidden="true"></i> گزارش‌های باز</h5>
                                 <h2>{{ reports.count|to_hindi }}</h2>
                             </div>
                         </div>
@@ -246,7 +267,7 @@
                         <div class="col-md-6">
                             <div class="card">
                                 <div class="card-header bg-white">
-                                    <h5 class="mb-0">آخرین کاربران ثبت‌نامی</h5>
+                                    <h5 class="mb-0"><i class="bi bi-person-plus" aria-hidden="true"></i> آخرین کاربران ثبت‌نامی</h5>
                                 </div>
                                 <div class="card-body">
                                     {% for user in users|slice:":5" %}
@@ -254,12 +275,20 @@
                                         class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
                                         <div>
                                             <strong>{{ user.username }}</strong>
-                                            <br><small class="text-muted">{{ user.date_joined|to_jalali|to_hindi }}</small>
+                                            <br>                                            <small class="text-muted">
+                                                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                                {{ user.date_joined|to_jalali|to_hindi }}
+                                            </small>
                                         </div>
-                                        <span class="badge bg-secondary">{{ user.website_count|to_hindi }} سایت</span>
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-globe2" aria-hidden="true"></i>
+                                            {{ user.website_count|to_hindi }} وب‌سایت
+                                        </span>
                                     </div>
                                     {% empty %}
-                                    <p class="text-muted">کاربری ثبت نشده است.</p>
+                                    <p class="text-muted">
+                                        <i class="bi bi-info-circle" aria-hidden="true"></i> کاربری ثبت نشده است.
+                                    </p>
                                     {% endfor %}
                                 </div>
                             </div>
@@ -267,17 +296,21 @@
                         <div class="col-md-6">
                             <div class="card">
                                 <div class="card-header bg-white">
-                                    <h5 class="mb-0">آخرین نظرات</h5>
+                                    <h5 class="mb-0"><i class="bi bi-chat-dots" aria-hidden="true"></i> آخرین نظرات</h5>
                                 </div>
                                 <div class="card-body">
                                     {% for review in recent_reviews %}
                                     <div class="mb-2 border-bottom pb-2">
                                         <small><strong>{{ review.user.username }}</strong> روی <a
-                                                href="{{ review.website.get_absolute_url }}">{{ review.website.title }}</a></small>
+                                                href="{{ review.website.get_absolute_url }}">
+                                                {{ review.website.title }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                            </a></small>
                                         <p class="mb-0 text-truncate">{{ review.content }}</p>
                                     </div>
                                     {% empty %}
-                                    <p class="text-muted">نظری ثبت نشده است.</p>
+                                    <p class="text-muted">
+                                        <i class="bi bi-info-circle" aria-hidden="true"></i> نظری ثبت نشده است.
+                                    </p>
                                     {% endfor %}
                                 </div>
                             </div>
@@ -287,16 +320,20 @@
 
                 <!-- 2. Manage Websites -->
                 <div class="tab-pane fade{% if active_section == 'manage-sites' %} show active{% endif %}" id="manage-sites" role="tabpanel">
-                    <h3 class="mb-4">مدیریت وب‌سایت‌ها</h3>
+                    <h3 class="mb-4"><i class="bi bi-globe2" aria-hidden="true"></i> مدیریت وب‌سایت‌ها</h3>
                     <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-3">
                         <input type="hidden" name="section" value="manage-sites">
                         <div class="col-md-5">
-                            <label class="form-label" for="websiteQuery">جستجو</label>
+                            <label class="form-label" for="websiteQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
                             <input class="form-control" id="websiteQuery" name="website_query"
                                 value="{{ website_query }}" placeholder="عنوان، لینک، نام صاحب یا ثبت‌کننده">
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label" for="categoryFilter">دسته‌بندی</label>
+                            <label class="form-label" for="categoryFilter">
+                                <i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی
+                            </label>
                             <select class="form-select" id="categoryFilter" name="category_slug">
                                 <option value="">همه دسته‌ها</option>
                                 {% for category in categories %}
@@ -305,21 +342,30 @@
                             </select>
                         </div>
                         <div class="col-md-2 d-flex align-items-end">
-                            <button class="btn btn-primary w-100" type="submit">جستجو</button>
+                            <button class="btn btn-primary w-100" type="submit">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </button>
                         </div>
                     </form>
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                         <input class="form-check-input" type="checkbox" id="selectAllWebsiteRows"
                             aria-label="انتخاب همه ردیف‌های وب‌سایت">
-                        <label class="form-check-label ms-2" for="selectAllWebsiteRows">انتخاب همه ردیف‌های نمایش‌داده‌شده</label>
+                        <label class="form-check-label ms-2" for="selectAllWebsiteRows">
+                            <i class="bi bi-check2-square" aria-hidden="true"></i>
+                            انتخاب همه ردیف‌های نمایش‌داده‌شده
+                        </label>
                         <button class="btn btn-sm btn-success" type="button" data-bs-toggle="modal"
                             data-bs-target="#confirmStatusModal" data-action="{% url 'bulk_update_website_status_ajax' %}"
                             data-status="approved" data-title="تأیید گروهی"
-                            data-message="وب‌سایت‌های انتخاب‌شده تأیید شوند؟" data-bulk="true">تأیید گروهی</button>
+                            data-message="وب‌سایت‌های انتخاب‌شده تأیید شوند؟" data-bulk="true">
+                            <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید گروهی
+                        </button>
                         <button class="btn btn-sm btn-danger" type="button" data-bs-toggle="modal"
                             data-bs-target="#confirmStatusModal" data-action="{% url 'bulk_update_website_status_ajax' %}"
                             data-status="rejected" data-title="رد گروهی"
-                            data-message="وب‌سایت‌های انتخاب‌شده رد شوند؟ نوشتن دلیل اختیاری است." data-bulk="true">رد گروهی</button>
+                            data-message="وب‌سایت‌های انتخاب‌شده رد شوند؟ نوشتن دلیل اختیاری است." data-bulk="true">
+                            <i class="bi bi-x-circle" aria-hidden="true"></i> رد گروهی
+                        </button>
                     </div>
 
                     <!-- Tabs for Website Status -->
@@ -327,18 +373,21 @@
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="pending-tab" data-bs-toggle="pill"
                                 data-bs-target="#pending-content" type="button">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
                                 در انتظار بررسی ({{ pending.count|to_hindi }})
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="approved-tab" data-bs-toggle="pill"
                                 data-bs-target="#approved-content" type="button">
+                                <i class="bi bi-check-circle" aria-hidden="true"></i>
                                 تأیید شده ({{ approved.count|to_hindi }})
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="rejected-tab" data-bs-toggle="pill"
                                 data-bs-target="#rejected-content" type="button">
+                                <i class="bi bi-x-circle" aria-hidden="true"></i>
                                 رد شده ({{ rejected.count|to_hindi }})
                             </button>
                         </li>
@@ -352,14 +401,14 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
-                                            <th><span class="visually-hidden">انتخاب</span></th>
-                                            <th>عنوان</th>
-                                            <th>لینک</th>
-                                            <th>دسته</th>
-                                            <th>ثبت‌کننده</th>
-                                            <th>تاریخ</th>
-                                            <th>آمار</th>
-                                            <th>عملیات</th>
+                                            <th><i class="bi bi-check2-square" aria-hidden="true"></i><span class="visually-hidden">انتخاب</span></th>
+                                            <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                                            <th><i class="bi bi-link-45deg" aria-hidden="true"></i> لینک</th>
+                                            <th><i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی</th>
+                                            <th><i class="bi bi-person" aria-hidden="true"></i> ثبت‌کننده</th>
+                                            <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                            <th><i class="bi bi-bar-chart" aria-hidden="true"></i> آمار</th>
+                                            <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -368,15 +417,18 @@
                                             <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
                                                 value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
-                                            <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
+                                            <td><a href="{{ website.url }}" target="_blank" rel="noopener">
+                                                مشاهده <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                            </a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_by.username|default:website.owner_name }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>
                                                 <small class="d-flex flex-column">
-                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
-                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
-                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه: {{ website.approved_review_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-eye text-secondary" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-flag text-danger" aria-hidden="true"></i> گزارش باز: {{ website.report_count|to_hindi }}</span>
                                                 </small>
                                             </td>
                                             <td>
@@ -385,17 +437,23 @@
                                                         data-bs-target="#confirmStatusModal"
                                                         data-action="{% url 'update_website_status_ajax' website.pk %}"
                                                         data-status="approved" data-title="تأیید"
-                                                        data-message="آیا مطمئن هستید؟">تأیید</button>
+                                                        data-message="آیا مطمئن هستید؟">
+                                                        <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید
+                                                    </button>
                                                     <button class="btn btn-sm btn-danger" data-bs-toggle="modal"
                                                         data-bs-target="#confirmStatusModal"
                                                         data-action="{% url 'update_website_status_ajax' website.pk %}"
                                                         data-status="rejected" data-title="رد"
-                                                        data-message="آیا مطمئن هستید؟">رد</button>
+                                                        data-message="آیا مطمئن هستید؟">
+                                                        <i class="bi bi-x-circle" aria-hidden="true"></i> رد
+                                                    </button>
                                                     <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
                                                         data-bs-target="#confirmDeleteModal"
                                                         data-action="{% url 'delete_website_ajax' website.pk %}"
                                                         data-title="انتقال به حذف‌شده‌ها"
-                                                        data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">حذف</button>
+                                                        data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">
+                                                        <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -404,7 +462,9 @@
                                 </table>
                             </div>
                             {% else %}
-                            <div class="alert alert-info">هیچ وب‌سایتی در انتظار بررسی نیست.</div>
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i> هیچ وب‌سایتی در انتظار بررسی نیست.
+                            </div>
                             {% endif %}
                         </div>
 
@@ -415,14 +475,14 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
-                                            <th><span class="visually-hidden">انتخاب</span></th>
-                                            <th>عنوان</th>
-                                            <th>لینک</th>
-                                            <th>دسته</th>
-                                            <th>تاریخ</th>
-                                            <th>آمار</th>
-                                            <th>وضعیت</th>
-                                            <th>عملیات</th>
+                                            <th><i class="bi bi-check2-square" aria-hidden="true"></i><span class="visually-hidden">انتخاب</span></th>
+                                            <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                                            <th><i class="bi bi-link-45deg" aria-hidden="true"></i> لینک</th>
+                                            <th><i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی</th>
+                                            <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                            <th><i class="bi bi-bar-chart" aria-hidden="true"></i> آمار</th>
+                                            <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
+                                            <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -431,14 +491,17 @@
                                             <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
                                                 value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
-                                            <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
+                                            <td><a href="{{ website.url }}" target="_blank" rel="noopener">
+                                                مشاهده <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                            </a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>
                                                 <small class="d-flex flex-column">
-                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
-                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
-                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه: {{ website.approved_review_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-eye text-secondary" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-flag text-danger" aria-hidden="true"></i> گزارش باز: {{ website.report_count|to_hindi }}</span>
                                                 </small>
                                             </td>
                                             <td><span class="badge bg-success">تأیید</span></td>
@@ -456,23 +519,31 @@
                                                         data-id="{{ website.pk }}" data-title="{{ website.title }}"
                                                         data-url="{{ website.url }}"
                                                         data-desc="{{ website.description|escapejs }}"
-                                                        data-category="{{ website.category.pk|default:'' }}">ویرایش</button>
+                                                        data-category="{{ website.category.pk|default:'' }}">
+                                                        <i class="bi bi-pencil" aria-hidden="true"></i> ویرایش
+                                                    </button>
                                                     <div class="btn-group">
                                                         <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                                                            data-bs-toggle="dropdown">مدیریت</button>
+                                                            data-bs-toggle="dropdown">
+                                                            <i class="bi bi-gear" aria-hidden="true"></i> مدیریت
+                                                        </button>
                                                         <ul class="dropdown-menu">
                                                             <li><a class="dropdown-item text-warning" href="#"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmStatusModal"
                                                                     data-action="{% url 'update_website_status_ajax' website.pk %}"
                                                                     data-status="rejected" data-title="رد"
-                                                                    data-message="آیا مطمئن هستید؟">رد کردن</a></li>
+                                                                    data-message="آیا مطمئن هستید؟">
+                                                                    <i class="bi bi-x-circle" aria-hidden="true"></i> رد کردن
+                                                                </a></li>
                                                             <li><a class="dropdown-item text-danger" href="#"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmDeleteModal"
                                                                     data-action="{% url 'delete_website_ajax' website.pk %}"
                                                                     data-title="انتقال به حذف‌شده‌ها"
-                                                                    data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">حذف</a></li>
+                                                                    data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">
+                                                                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                                </a></li>
                                                         </ul>
                                                     </div>
                                                 </div>
@@ -483,7 +554,9 @@
                                 </table>
                             </div>
                             {% else %}
-                            <div class="alert alert-info">هیچ وب‌سایت تأیید شده‌ای نیست.</div>
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i> هیچ وب‌سایت تأیید شده‌ای نیست.
+                            </div>
                             {% endif %}
                         </div>
 
@@ -494,15 +567,15 @@
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
                                         <tr>
-                                            <th><span class="visually-hidden">انتخاب</span></th>
-                                            <th>عنوان</th>
-                                            <th>لینک</th>
-                                            <th>دسته</th>
-                                            <th>تاریخ</th>
-                                            <th>دلیل رد</th>
-                                            <th>آمار</th>
-                                            <th>وضعیت</th>
-                                            <th>عملیات</th>
+                                            <th><i class="bi bi-check2-square" aria-hidden="true"></i><span class="visually-hidden">انتخاب</span></th>
+                                            <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                                            <th><i class="bi bi-link-45deg" aria-hidden="true"></i> لینک</th>
+                                            <th><i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی</th>
+                                            <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                            <th><i class="bi bi-info-circle" aria-hidden="true"></i> دلیل رد</th>
+                                            <th><i class="bi bi-bar-chart" aria-hidden="true"></i> آمار</th>
+                                            <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
+                                            <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -511,15 +584,18 @@
                                             <td><input class="form-check-input websiteSelectCheckbox" type="checkbox"
                                                 value="{{ website.pk }}" aria-label="انتخاب {{ website.title }}"></td>
                                             <td><strong>{{ website.title }}</strong></td>
-                                            <td><a href="{{ website.url }}" target="_blank">مشاهده</a></td>
+                                            <td><a href="{{ website.url }}" target="_blank" rel="noopener">
+                                                مشاهده <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                            </a></td>
                                             <td>{{ website.category.name|default:"-" }}</td>
                                             <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                                             <td>{{ website.rejection_reason|default:"ثبت نشده است."|truncatechars:50 }}</td>
                                             <td>
                                                 <small class="d-flex flex-column">
-                                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
-                                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
-                                                    <span>گزارش باز: {{ website.report_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                                    <span><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه: {{ website.approved_review_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-eye text-secondary" aria-hidden="true"></i> بازدید: {{ website.view_count|to_hindi }}</span>
+                                                    <span><i class="bi bi-flag text-danger" aria-hidden="true"></i> گزارش باز: {{ website.report_count|to_hindi }}</span>
                                                 </small>
                                             </td>
                                             <td><span class="badge bg-danger">رد شده</span></td>
@@ -531,23 +607,31 @@
                                                         data-id="{{ website.pk }}" data-title="{{ website.title }}"
                                                         data-url="{{ website.url }}"
                                                         data-desc="{{ website.description|escapejs }}"
-                                                        data-category="{{ website.category.pk|default:'' }}">ویرایش</button>
+                                                        data-category="{{ website.category.pk|default:'' }}">
+                                                        <i class="bi bi-pencil" aria-hidden="true"></i> ویرایش
+                                                    </button>
                                                     <div class="btn-group">
                                                         <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                                                            data-bs-toggle="dropdown">مدیریت</button>
+                                                            data-bs-toggle="dropdown">
+                                                            <i class="bi bi-gear" aria-hidden="true"></i> مدیریت
+                                                        </button>
                                                         <ul class="dropdown-menu">
                                                             <li><a class="dropdown-item text-success" href="#"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmStatusModal"
                                                                     data-action="{% url 'update_website_status_ajax' website.pk %}"
                                                                     data-status="approved" data-title="تأیید"
-                                                                    data-message="آیا مطمئن هستید؟">تأیید مجدد</a></li>
+                                                                    data-message="آیا مطمئن هستید؟">
+                                                                    <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید مجدد
+                                                                </a></li>
                                                             <li><a class="dropdown-item text-danger" href="#"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmDeleteModal"
                                                                     data-action="{% url 'delete_website_ajax' website.pk %}"
                                                                     data-title="انتقال به حذف‌شده‌ها"
-                                                                    data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">حذف</a></li>
+                                                                    data-message="این وب‌سایت از دسترس عمومی خارج می‌شود.">
+                                                                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                                </a></li>
                                                         </ul>
                                                     </div>
                                                 </div>
@@ -558,7 +642,9 @@
                                 </table>
                             </div>
                             {% else %}
-                            <div class="alert alert-info">هیچ وب‌سایت رد شده‌ای نیست.</div>
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i> هیچ وب‌سایت رد شده‌ای نیست.
+                            </div>
                             {% endif %}
                         </div>
                     </div>
@@ -566,23 +652,25 @@
 
                 <!-- 3. Manage Reports -->
                 <div class="tab-pane fade" id="manage-reports" role="tabpanel">
-                    <h3 class="mb-4">مدیریت گزارش‌ها</h3>
+                    <h3 class="mb-4"><i class="bi bi-flag" aria-hidden="true"></i> مدیریت گزارش‌ها</h3>
                     {% if reports %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>وب‌سایت</th>
-                                    <th>گزارش‌دهنده</th>
-                                    <th>نوع</th>
-                                    <th>تاریخ</th>
-                                    <th>عملیات</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت</th>
+                                    <th><i class="bi bi-person" aria-hidden="true"></i> گزارش‌دهنده</th>
+                                    <th><i class="bi bi-tag" aria-hidden="true"></i> نوع</th>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for report in reports %}
                                 <tr>
-                                    <td><a href="{{ report.website.get_absolute_url }}">{{ report.website.title }}</a>
+                                    <td><a href="{{ report.website.get_absolute_url }}">
+                                        {{ report.website.title }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                    </a>
                                     </td>
                                     <td>{{ report.user.username }}</td>
                                     <td><span class="badge bg-secondary">{{ report.get_report_type_display }}</span>
@@ -593,7 +681,9 @@
                                             data-bs-target="#confirmStatusModal"
                                             data-action="{% url 'resolve_report_ajax' report.pk %}"
                                             data-status="resolved" data-title="حل گزارش"
-                                            data-message="آیا این گزارش را حل شده می‌دانید؟">حل گزارش</button>
+                                            data-message="آیا این گزارش را حل شده می‌دانید؟">
+                                            <i class="bi bi-check-circle" aria-hidden="true"></i> حل گزارش
+                                        </button>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -601,22 +691,28 @@
                         </table>
                     </div>
                     {% else %}
-                    <div class="alert alert-success">گزارش جدیدی وجود ندارد.</div>
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle" aria-hidden="true"></i> گزارش جدیدی وجود ندارد.
+                    </div>
                     {% endif %}
                 </div>
 
                 <div class="tab-pane fade{% if active_section == 'manage-contacts' %} show active{% endif %}"
                     id="manage-contacts" role="tabpanel">
-                    <h3 class="mb-4">مدیریت پیام‌های تماس</h3>
+                    <h3 class="mb-4"><i class="bi bi-envelope" aria-hidden="true"></i> مدیریت پیام‌های تماس</h3>
                     <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
                         <input type="hidden" name="section" value="manage-contacts">
                         <div class="col-lg-5">
-                            <label class="form-label" for="contactQuery">جستجو</label>
+                            <label class="form-label" for="contactQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
                             <input class="form-control" id="contactQuery" name="contact_query"
                                 value="{{ contact_query }}" placeholder="نام، ایمیل یا متن پیام">
                         </div>
                         <div class="col-sm-5 col-lg-3">
-                            <label class="form-label" for="contactStatusFilter">وضعیت</label>
+                            <label class="form-label" for="contactStatusFilter">
+                                <i class="bi bi-activity" aria-hidden="true"></i> وضعیت
+                            </label>
                             <select class="form-select" id="contactStatusFilter" name="contact_status">
                                 <option value="">همه وضعیت‌ها</option>
                                 {% for value, label in contact_status_choices %}
@@ -625,7 +721,9 @@
                             </select>
                         </div>
                         <div class="col-sm-5 col-lg-3">
-                            <label class="form-label" for="contactSubjectFilter">موضوع</label>
+                            <label class="form-label" for="contactSubjectFilter">
+                                <i class="bi bi-chat-left-text" aria-hidden="true"></i> موضوع
+                            </label>
                             <select class="form-select" id="contactSubjectFilter" name="contact_subject">
                                 <option value="">همه موضوع‌ها</option>
                                 {% for value, label in contact_subject_choices %}
@@ -643,18 +741,24 @@
                     {% if selected_contact %}
                     <section class="card card-theme mb-4" aria-labelledby="selectedContactTitle">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h4 class="h6 mb-0" id="selectedContactTitle">پیام کامل</h4>
+                            <h4 class="h6 mb-0" id="selectedContactTitle">
+                                <i class="bi bi-envelope-open" aria-hidden="true"></i> پیام کامل
+                            </h4>
                             <a class="btn btn-sm btn-outline-secondary"
                                 href="{% url 'admin_dashboard' %}?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}#manage-contacts">
-                                بازگشت به فهرست
+                                <i class="bi bi-arrow-return-right" aria-hidden="true"></i> بازگشت به فهرست
                             </a>
                         </div>
                         <div class="card-body">
-                            <p><strong>نام:</strong> {{ selected_contact.name }}</p>
-                            <p><strong>ایمیل:</strong> <a href="mailto:{{ selected_contact.email }}">{{ selected_contact.email }}</a></p>
-                            <p><strong>موضوع:</strong> {{ selected_contact.get_subject_display }}</p>
-                            <p><strong>تاریخ:</strong> {{ selected_contact.datetime_created|to_jalali|to_hindi }}</p>
-                            <p><strong>وضعیت:</strong> {{ selected_contact.get_spam_status_display }}</p>
+                            <p><strong><i class="bi bi-person" aria-hidden="true"></i> نام:</strong> {{ selected_contact.name }}</p>
+                            <p><strong><i class="bi bi-envelope" aria-hidden="true"></i> ایمیل:</strong>
+                                <a href="mailto:{{ selected_contact.email }}">
+                                    <i class="bi bi-envelope" aria-hidden="true"></i> {{ selected_contact.email }}
+                                </a>
+                            </p>
+                            <p><strong><i class="bi bi-chat-left-text" aria-hidden="true"></i> موضوع:</strong> {{ selected_contact.get_subject_display }}</p>
+                            <p><strong><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ:</strong> {{ selected_contact.datetime_created|to_jalali|to_hindi }}</p>
+                            <p><strong><i class="bi bi-activity" aria-hidden="true"></i> وضعیت:</strong> {{ selected_contact.get_spam_status_display }}</p>
                             <hr>
                             <p class="mb-0 text-break">{{ selected_contact.message|linebreaksbr }}</p>
                         </div>
@@ -666,12 +770,12 @@
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>تاریخ</th>
-                                    <th>فرستنده</th>
-                                    <th>موضوع</th>
-                                    <th>وضعیت</th>
-                                    <th>پیام</th>
-                                    <th>عملیات</th>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                    <th><i class="bi bi-person" aria-hidden="true"></i> فرستنده</th>
+                                    <th><i class="bi bi-chat-left-text" aria-hidden="true"></i> موضوع</th>
+                                    <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
+                                    <th><i class="bi bi-chat-dots" aria-hidden="true"></i> پیام</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -680,12 +784,15 @@
                                     <td>{{ contact.datetime_created|to_jalali|to_hindi }}</td>
                                     <td>
                                         <strong>{{ contact.name }}</strong><br>
-                                        <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>
+                                        <a href="mailto:{{ contact.email }}">
+                                            <i class="bi bi-envelope" aria-hidden="true"></i> {{ contact.email }}
+                                        </a>
                                     </td>
                                     <td>{{ contact.get_subject_display }}</td>
                                     <td>{{ contact.get_spam_status_display }}</td>
                                     <td>
                                         <a href="{% url 'admin_dashboard' %}?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.number }}&contact={{ contact.pk }}#manage-contacts">
+                                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
                                             {{ contact.message|truncatechars:90 }}
                                         </a>
                                     </td>
@@ -694,17 +801,23 @@
                                             <form method="post" action="{% url 'update_contact_spam_status' contact.pk %}">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="spam_status" value="0">
-                                                <button class="btn btn-sm btn-outline-success" type="submit">عادی</button>
+                                                <button class="btn btn-sm btn-outline-success" type="submit">
+                                                    <i class="bi bi-check-circle" aria-hidden="true"></i> عادی
+                                                </button>
                                             </form>
                                             <form method="post" action="{% url 'update_contact_spam_status' contact.pk %}">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="spam_status" value="1">
-                                                <button class="btn btn-sm btn-outline-warning" type="submit">هرزنامه</button>
+                                                <button class="btn btn-sm btn-outline-warning" type="submit">
+                                                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> هرزنامه
+                                                </button>
                                             </form>
                                             <form method="post" action="{% url 'delete_contact_message' contact.pk %}"
                                                 data-confirm-message="آیا از حذف این پیام مطمئن هستید؟">
                                                 {% csrf_token %}
-                                                <button class="btn btn-sm btn-outline-danger" type="submit">حذف</button>
+                                                <button class="btn btn-sm btn-outline-danger" type="submit">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                </button>
                                             </form>
                                         </div>
                                     </td>
@@ -714,7 +827,9 @@
                         </table>
                     </div>
                     {% else %}
-                    <div class="alert alert-info" role="status">پیامی با این مشخصات پیدا نشد.</div>
+                    <div class="alert alert-info" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> پیامی با این مشخصات پیدا نشد.
+                    </div>
                     {% endif %}
 
                     {% if contact_page_obj.has_other_pages %}
@@ -722,13 +837,17 @@
                         <ul class="pagination">
                             {% if contact_page_obj.has_previous %}
                             <li class="page-item">
-                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.previous_page_number }}#manage-contacts">قبلی</a>
+                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.previous_page_number }}#manage-contacts">
+                                    <i class="bi bi-chevron-right" aria-hidden="true"></i> قبلی
+                                </a>
                             </li>
                             {% endif %}
                             <li class="page-item disabled"><span class="page-link">{{ contact_page_obj.number|to_hindi }} از {{ contact_page_obj.paginator.num_pages|to_hindi }}</span></li>
                             {% if contact_page_obj.has_next %}
                             <li class="page-item">
-                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.next_page_number }}#manage-contacts">بعدی</a>
+                                <a class="page-link" href="?section=manage-contacts&contact_query={{ contact_query|urlencode }}&contact_status={{ contact_status_filter|urlencode }}&contact_subject={{ contact_subject_filter|urlencode }}&contact_page={{ contact_page_obj.next_page_number }}#manage-contacts">
+                                    بعدی <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                </a>
                             </li>
                             {% endif %}
                         </ul>
@@ -738,15 +857,19 @@
 
                 <div class="tab-pane fade{% if active_section == 'manage-media' %} show active{% endif %}"
                     id="manage-media" role="tabpanel">
-                    <h3 class="mb-4">بررسی رسانه‌های پیشنهادی</h3>
+                    <h3 class="mb-4"><i class="bi bi-images" aria-hidden="true"></i> بررسی رسانه‌های پیشنهادی</h3>
                     {% if pending_media_assets %}
                     <div class="row g-3">
                         {% for media in pending_media_assets %}
                         <div class="col-md-6 col-xl-4">
                             <article class="card h-100">
                                 <div class="card-body">
-                                    <h4 class="h6">{{ media.get_asset_type_display }} — {{ media.website.title }}</h4>
+                                    <h4 class="h6">
+                                        <i class="bi bi-image" aria-hidden="true"></i>
+                                        {{ media.get_asset_type_display }} — {{ media.website.title }}
+                                    </h4>
                                     <p class="small text-muted">
+                                        <i class="bi bi-info-circle" aria-hidden="true"></i>
                                         منبع: {{ media.get_source_display }}؛
                                         {% if media.submitted_by %}{{ media.submitted_by.username }}{% else %}کاربر مهمان{% endif %}
                                     </p>
@@ -776,16 +899,21 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <div class="alert alert-info" role="status">رسانهٔ در انتظار بررسی وجود ندارد.</div>
+                    <div class="alert alert-info" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> رسانهٔ در انتظار بررسی وجود ندارد.
+                    </div>
                     {% endif %}
-                    <h4 class="h5 mt-5 mb-3">رسانه‌های تأییدشده</h4>
+                    <h4 class="h5 mt-5 mb-3"><i class="bi bi-check-circle" aria-hidden="true"></i> رسانه‌های تأییدشده</h4>
                     {% if approved_media_assets %}
                     <div class="row g-3">
                         {% for media in approved_media_assets %}
                         <div class="col-md-6 col-xl-4">
                             <article class="card h-100">
                                 <div class="card-body">
-                                    <h5 class="h6">{{ media.get_asset_type_display }} — {{ media.website.title }}</h5>
+                                    <h5 class="h6">
+                                        <i class="bi bi-image" aria-hidden="true"></i>
+                                        {{ media.get_asset_type_display }} — {{ media.website.title }}
+                                    </h5>
                                     <img class="website-card-image mb-3" src="{% url 'website_media_preview' media.pk %}"
                                         alt="رسانهٔ تأییدشدهٔ {{ media.website.title }}"
                                         width="640" height="480" loading="lazy">
@@ -802,83 +930,422 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <p class="text-muted">رسانهٔ تأییدشده‌ای وجود ندارد.</p>
+                    <p class="text-muted">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> رسانهٔ تأییدشده‌ای وجود ندارد.
+                    </p>
                     {% endif %}
                 </div>
 
                 <!-- 4. Manage Users -->
-                <div class="tab-pane fade" id="manage-users" role="tabpanel">
-                    <h3 class="mb-4">مدیریت کاربران</h3>
+                <div class="tab-pane fade{% if active_section == 'manage-users' %} show active{% endif %}"
+                    id="manage-users" role="tabpanel">
+                    <h3 class="mb-4">
+                        <i class="bi bi-people" aria-hidden="true"></i> مدیریت کاربران
+                        <span class="badge bg-secondary">{{ user_page_obj.paginator.count|to_hindi }}</span>
+                    </h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
+                        <input type="hidden" name="section" value="manage-users">
+                        <div class="col-lg-5">
+                            <label class="form-label" for="userQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
+                            <input class="form-control" id="userQuery" name="user_query"
+                                value="{{ user_query }}" placeholder="نام کاربری، نام یا ایمیل">
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label" for="userStatusFilter">
+                                <i class="bi bi-person-check" aria-hidden="true"></i> وضعیت حساب
+                            </label>
+                            <select class="form-select" id="userStatusFilter" name="user_status">
+                                <option value=""{% if not user_status_filter %} selected{% endif %}>همه</option>
+                                {% for value, label in user_status_choices %}
+                                <option value="{{ value }}"{% if user_status_filter == value %} selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-6 col-lg-2">
+                            <label class="form-label" for="userRoleFilter">
+                                <i class="bi bi-person-badge" aria-hidden="true"></i> نقش
+                            </label>
+                            <select class="form-select" id="userRoleFilter" name="user_role">
+                                <option value=""{% if not user_role_filter %} selected{% endif %}>همه</option>
+                                {% for value, label in user_role_choices %}
+                                <option value="{{ value }}"{% if user_role_filter == value %} selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-lg-2 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if selected_user %}
+                    <section class="card mb-4" aria-labelledby="selectedUserHeading">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <h4 class="h5 mb-0" id="selectedUserHeading">
+                                <i class="bi bi-person-vcard" aria-hidden="true"></i> جزئیات کاربر
+                            </h4>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter|urlencode }}&amp;user_role={{ user_role_filter|urlencode }}&amp;user_page={{ user_page_obj.number }}#manage-users">
+                                <i class="bi bi-arrow-return-right" aria-hidden="true"></i> بازگشت به فهرست
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person" aria-hidden="true"></i> نام کاربری</strong>
+                                    <div>{{ selected_user.username }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person-lines-fill" aria-hidden="true"></i> نام کامل</strong>
+                                    <div>{{ selected_user.get_full_name|default:"ثبت نشده" }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-envelope" aria-hidden="true"></i> ایمیل</strong>
+                                    <div>{{ selected_user.email|default:"ثبت نشده" }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person-badge" aria-hidden="true"></i> نقش</strong>
+                                    <div>
+                                        {% if selected_user.is_superuser %}
+                                        مدیر کل
+                                        {% elif selected_user.is_staff %}
+                                        کارمند
+                                        {% else %}
+                                        کاربر عادی
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-toggle-on" aria-hidden="true"></i> وضعیت</strong>
+                                    <div>
+                                        {% if selected_user.is_active %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle" aria-hidden="true"></i> فعال</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary"><i class="bi bi-pause-circle" aria-hidden="true"></i> غیرفعال</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ ثبت‌نام</strong>
+                                    <div>{{ selected_user.date_joined|to_jalali|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت‌ها</strong>
+                                    <div>{{ selected_user.website_count|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها</strong>
+                                    <div>{{ selected_user.review_count|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-clock-history" aria-hidden="true"></i> آخرین ورود</strong>
+                                    <div>
+                                        {% if selected_user.last_login %}
+                                        {{ selected_user.last_login|to_jalali|to_hindi }}
+                                        {% else %}
+                                        ثبت نشده
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if user_page_obj.object_list %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>نام کاربری</th>
-                                    <th>ایمیل</th>
-                                    <th>ثبت‌نام</th>
-                                    <th>سایت‌ها</th>
-                                    <th>نظرات</th>
+                                    <th><i class="bi bi-person" aria-hidden="true"></i> نام کاربری</th>
+                                    <th><i class="bi bi-envelope" aria-hidden="true"></i> ایمیل</th>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> ثبت‌نام</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت‌ها</th>
+                                    <th><i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها</th>
+                                    <th><i class="bi bi-toggle-on" aria-hidden="true"></i> وضعیت</th>
+                                    <th><i class="bi bi-person-badge" aria-hidden="true"></i> نقش</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for user in users %}
+                                {% for managed_user in user_page_obj %}
                                 <tr>
-                                    <td><strong>{{ user.username }}</strong></td>
-                                    <td>{{ user.email }}</td>
-                                    <td>{{ user.date_joined|to_jalali|to_hindi }}</td>
-                                    <td>{{ user.website_count|to_hindi }}</td>
-                                    <td>{{ user.review_count }}</td>
+                                    <td>
+                                        <a href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.number }}&amp;user={{ managed_user.pk }}#manage-users">
+                                            <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+                                            {{ managed_user.username }}
+                                        </a>
+                                    </td>
+                                    <td>{{ managed_user.email|default:"—" }}</td>
+                                    <td>{{ managed_user.date_joined|to_jalali|to_hindi }}</td>
+                                    <td>{{ managed_user.website_count|to_hindi }}</td>
+                                    <td>{{ managed_user.review_count|to_hindi }}</td>
+                                    <td>
+                                        {% if managed_user.is_active %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle" aria-hidden="true"></i> فعال</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary"><i class="bi bi-pause-circle" aria-hidden="true"></i> غیرفعال</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if managed_user.is_superuser %}
+                                        <i class="bi bi-shield-lock" aria-hidden="true"></i> مدیر کل
+                                        {% elif managed_user.is_staff %}
+                                        <i class="bi bi-person-badge" aria-hidden="true"></i> کارمند
+                                        {% else %}
+                                        <i class="bi bi-person" aria-hidden="true"></i> کاربر عادی
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if managed_user.is_staff or managed_user.is_superuser %}
+                                        <span class="text-muted small">
+                                            <i class="bi bi-shield-lock" aria-hidden="true"></i> حساب مدیریتی
+                                        </span>
+                                        {% else %}
+                                        <form method="post" action="{% url 'update_user_status' managed_user.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="user_query" value="{{ user_query }}">
+                                            <input type="hidden" name="user_status" value="{{ user_status_filter }}">
+                                            <input type="hidden" name="user_role" value="{{ user_role_filter }}">
+                                            <input type="hidden" name="user_page" value="{{ user_page_obj.number }}">
+                                            <input type="hidden" name="user" value="{{ selected_user.pk|default:'' }}">
+                                            {% if managed_user.is_active %}
+                                            <button class="btn btn-sm btn-outline-danger" type="submit" name="is_active" value="0">
+                                                <i class="bi bi-person-x" aria-hidden="true"></i> غیرفعال‌کردن
+                                            </button>
+                                            {% else %}
+                                            <button class="btn btn-sm btn-outline-success" type="submit" name="is_active" value="1">
+                                                <i class="bi bi-person-check" aria-hidden="true"></i> فعال‌کردن
+                                            </button>
+                                            {% endif %}
+                                        </form>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% if user_page_obj.has_other_pages %}
+                    <nav aria-label="صفحه‌های کاربران">
+                        <ul class="pagination justify-content-center">
+                            {% if user_page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.previous_page_number }}#manage-users">
+                                    <i class="bi bi-chevron-right" aria-hidden="true"></i> قبلی
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled">
+                                <span class="page-link">{{ user_page_obj.number|to_hindi }} از {{ user_page_obj.paginator.num_pages|to_hindi }}</span>
+                            </li>
+                            {% if user_page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.next_page_number }}#manage-users">
+                                    بعدی <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                    {% else %}
+                    <p class="text-muted">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        کاربری با این جستجو یا فیلتر پیدا نشد.
+                    </p>
+                    {% endif %}
                 </div>
 
                 <!-- 5. Manage Content & Reviews -->
-                <div class="tab-pane fade" id="manage-content" role="tabpanel">
-                    <h3 class="mb-4">نظرات اخیر</h3>
+                <div class="tab-pane fade{% if active_section == 'manage-content' %} show active{% endif %}"
+                    id="manage-content" role="tabpanel">
+                    <h3 class="mb-4"><i class="bi bi-chat-dots" aria-hidden="true"></i> مدیریت دیدگاه‌ها</h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
+                        <input type="hidden" name="section" value="manage-content">
+                        <div class="col-lg-7">
+                            <label class="form-label" for="reviewQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
+                            <input class="form-control" id="reviewQuery" name="review_query"
+                                value="{{ review_query }}" placeholder="نام کاربری، وب‌سایت یا متن دیدگاه">
+                        </div>
+                        <div class="col-sm-8 col-lg-4">
+                            <label class="form-label" for="reviewStatusFilter">
+                                <i class="bi bi-activity" aria-hidden="true"></i> وضعیت
+                            </label>
+                            <select class="form-select" id="reviewStatusFilter" name="review_status">
+                                <option value="">همه وضعیت‌ها</option>
+                                {% for value, label in review_status_choices %}
+                                <option value="{{ value }}" {% if review_status_filter == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-4 col-lg-1 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit" aria-label="جستجو">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if selected_review %}
+                    <section class="card card-theme mb-4" aria-labelledby="selectedReviewTitle">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h4 class="h6 mb-0" id="selectedReviewTitle">
+                                <i class="bi bi-chat-left-text" aria-hidden="true"></i> دیدگاه کامل
+                            </h4>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{% url 'admin_dashboard' %}?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.number }}#manage-content">
+                                <i class="bi bi-arrow-return-right" aria-hidden="true"></i> بازگشت به فهرست
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <p><strong><i class="bi bi-person" aria-hidden="true"></i> کاربر:</strong>
+                                {{ selected_review.user.username }}</p>
+                            <p><strong><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت:</strong>
+                                <a href="{{ selected_review.website.get_absolute_url }}">
+                                    {{ selected_review.website.title }}
+                                    <i class="bi bi-box-arrow-up-left" aria-hidden="true"></i>
+                                </a>
+                            </p>
+                            <p><strong><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ:</strong>
+                                {{ selected_review.created_at|to_jalali|to_hindi }}</p>
+                            <p><strong><i class="bi bi-activity" aria-hidden="true"></i> وضعیت:</strong>
+                                {% if selected_review.is_approved %}
+                                تأییدشده
+                                {% else %}
+                                در انتظار تأیید
+                                {% endif %}
+                            </p>
+                            <hr>
+                            <p class="mb-0 text-break">{{ selected_review.content|linebreaksbr }}</p>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if review_page_obj.object_list %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>کاربر</th>
-                                    <th>وب‌سایت</th>
-                                    <th>نظر</th>
-                                    <th>تاریخ</th>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                    <th><i class="bi bi-person" aria-hidden="true"></i> کاربر</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت</th>
+                                    <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
+                                    <th><i class="bi bi-chat-left-text" aria-hidden="true"></i> دیدگاه</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for review in recent_reviews %}
+                                {% for review in review_page_obj %}
                                 <tr>
-                                    <td>{{ review.user.username }}</td>
-                                    <td><a href="{{ review.website.get_absolute_url }}">{{ review.website.title }}</a>
-                                    </td>
-                                    <td class="text-truncate" style="max-width: 200px;">{{ review.content }}</td>
                                     <td>{{ review.created_at|to_jalali|to_hindi }}</td>
+                                    <td>{{ review.user.username }}</td>
+                                    <td>{{ review.website.title }}</td>
+                                    <td>
+                                        {% if review.is_approved %}
+                                        <span class="badge bg-success">تأییدشده</span>
+                                        {% else %}
+                                        <span class="badge bg-warning text-dark">در انتظار تأیید</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'admin_dashboard' %}?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.number }}&review={{ review.pk }}#manage-content">
+                                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                            {{ review.content|truncatechars:90 }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <form method="post" action="{% url 'update_review_approval' review.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="is_approved"
+                                                    value="{% if review.is_approved %}0{% else %}1{% endif %}">
+                                                <input type="hidden" name="review_query" value="{{ review_query }}">
+                                                <input type="hidden" name="review_status" value="{{ review_status_filter }}">
+                                                <input type="hidden" name="review_page" value="{{ review_page_obj.number }}">
+                                                <button class="btn btn-sm btn-outline-{% if review.is_approved %}warning{% else %}success{% endif %}"
+                                                    type="submit">
+                                                    {% if review.is_approved %}
+                                                    <i class="bi bi-eye-slash" aria-hidden="true"></i> پنهان‌کردن
+                                                    {% else %}
+                                                    <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید
+                                                    {% endif %}
+                                                </button>
+                                            </form>
+                                            <form method="post" action="{% url 'delete_review' review.pk %}"
+                                                data-confirm-message="آیا از حذف این دیدگاه مطمئن هستید؟">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="review_query" value="{{ review_query }}">
+                                                <input type="hidden" name="review_status" value="{{ review_status_filter }}">
+                                                <input type="hidden" name="review_page" value="{{ review_page_obj.number }}">
+                                                <button class="btn btn-sm btn-outline-danger" type="submit">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% else %}
+                    <div class="alert alert-info" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> دیدگاهی با این مشخصات پیدا نشد.
+                    </div>
+                    {% endif %}
+
+                    {% if review_page_obj.has_other_pages %}
+                    <nav aria-label="صفحه‌های دیدگاه‌ها">
+                        <ul class="pagination">
+                            {% if review_page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.previous_page_number }}#manage-content">
+                                    <i class="bi bi-chevron-right" aria-hidden="true"></i> قبلی
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled"><span class="page-link">
+                                {{ review_page_obj.number|to_hindi }} از {{ review_page_obj.paginator.num_pages|to_hindi }}
+                            </span></li>
+                            {% if review_page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.next_page_number }}#manage-content">
+                                    بعدی <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
                 </div>
 
                 <!-- 6. Manage Categories -->
                 <div class="tab-pane fade" id="manage-categories" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h3>دسته‌بندی‌ها</h3>
+                        <h3><i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی‌ها</h3>
                         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
-                            <i class="bi bi-plus-circle"></i> دسته‌بندی جدید
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i> دسته‌بندی جدید
                         </button>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>آیکون</th>
-                                    <th>نام</th>
-                                    <th>تعداد سایت</th>
-                                    <th>عملیات</th>
+                                    <th><i class="bi bi-image" aria-hidden="true"></i> آیکون</th>
+                                    <th><i class="bi bi-card-text" aria-hidden="true"></i> نام</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> تعداد وب‌سایت</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -886,17 +1353,23 @@
                                 <tr>
                                     <td><i class="{{ cat.icon }}" style="font-size: 1.5rem;"></i></td>
                                     <td><strong>{{ cat.name }}</strong></td>
-                                    <td><span class="badge bg-info">{{ cat.website_count|default:0|to_hindi }}</span></td>
+                                    <td><span class="badge bg-info">
+                                        <i class="bi bi-globe2" aria-hidden="true"></i> {{ cat.website_count|default:0|to_hindi }}
+                                    </span></td>
                                     <td>
                                         <div class="btn-group">
                                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
                                                 data-bs-target="#editCategoryModal" data-action="{% url 'edit_category_ajax' cat.pk %}"
                                                 data-id="{{ cat.pk }}" data-name="{{ cat.name }}"
-                                                data-desc="{{ cat.description|escapejs }}" data-icon="{{ cat.icon }}">ویرایش</button>
+                                                data-desc="{{ cat.description|escapejs }}" data-icon="{{ cat.icon }}">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i> ویرایش
+                                            </button>
                                             <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
                                                 data-bs-target="#confirmDeleteCategoryModal"
                                                 data-action="{% url 'delete_category_ajax' cat.pk %}" data-name="{{ cat.name }}"
-                                                data-count="{{ cat.website_count|default:0|to_hindi }}">حذف</button>
+                                                data-count="{{ cat.website_count|default:0|to_hindi }}">
+                                                <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -909,39 +1382,41 @@
                 <!-- 7. Manage Tags -->
                 <div class="tab-pane fade" id="manage-tags" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h3>برچسب‌ها</h3>
+                        <h3><i class="bi bi-tags" aria-hidden="true"></i> برچسب‌ها</h3>
                         <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#addTagModal">
-                            <i class="bi bi-plus-circle"></i> برچسب جدید
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i> برچسب جدید
                         </button>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>نام</th>
-                                    <th>تعداد سایت</th>
-                                    <th>عملیات</th>
+                                    <th><i class="bi bi-card-text" aria-hidden="true"></i> نام</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> تعداد وب‌سایت</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for tag in tags %}
                                 <tr>
                                     <td><strong>{{ tag.name }}</strong></td>
-                                    <td><span class="badge bg-info">{{ tag.website_count|default:0|to_hindi }}</span></td>
+                                    <td><span class="badge bg-info">
+                                        <i class="bi bi-globe2" aria-hidden="true"></i> {{ tag.website_count|default:0|to_hindi }}
+                                    </span></td>
                                     <td>
                                         <div class="btn-group">
                                             <!-- Edit Button with correct data attributes -->
                                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
                                                 data-bs-target="#editTagModal" data-action="{% url 'edit_tag_ajax' tag.pk %}"
                                                 data-id="{{ tag.pk }}" data-name="{{ tag.name }}">
-                                                ویرایش
+                                                <i class="bi bi-pencil" aria-hidden="true"></i> ویرایش
                                             </button>
 
                                             <!-- Delete Button with correct data attributes -->
                                             <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
                                                 data-bs-target="#confirmDeleteTagModal" data-action="{% url 'delete_tag_ajax' tag.pk %}"
                                                 data-name="{{ tag.name }}">
-                                                حذف
+                                                <i class="bi bi-trash" aria-hidden="true"></i> حذف
                                             </button>
                                         </div>
                                     </td>
@@ -954,13 +1429,16 @@
 
                 <div class="tab-pane fade{% if active_section == 'manage-advertising' %} show active{% endif %}"
                     id="manage-advertising" role="tabpanel">
-                    <h3 class="mb-4">مدیریت تبلیغات Yektanet</h3>
+                    <h3 class="mb-4"><i class="bi bi-badge-ad" aria-hidden="true"></i> مدیریت تبلیغات Yektanet</h3>
                     <div class="card">
                         <div class="card-body">
                             <form method="post" action="{% url 'update_advertising_script' %}">
                                 {% csrf_token %}
                                 <div class="mb-3">
-                                    {{ advertising_script_form.script_text.label_tag }}
+                                    <label class="form-label" for="{{ advertising_script_form.script_text.id_for_label }}">
+                                        <i class="bi bi-code-slash" aria-hidden="true"></i>
+                                        {{ advertising_script_form.script_text.label }}
+                                    </label>
                                     {{ advertising_script_form.script_text }}
                                     {% if advertising_script_form.script_text.errors %}
                                     <div class="invalid-feedback d-block">
@@ -974,11 +1452,15 @@
                                 <div class="form-check mb-3">
                                     {{ advertising_script_form.is_enabled }}
                                     <label class="form-check-label" for="{{ advertising_script_form.is_enabled.id_for_label }}">
+                                        <i class="bi bi-toggle-on" aria-hidden="true"></i>
                                         {{ advertising_script_form.is_enabled.label }}
                                     </label>
                                 </div>
                                 {% if advertising_script.updated_at %}
-                                <p class="small text-muted">آخرین به‌روزرسانی: {{ advertising_script.updated_at|to_jalali|to_hindi }}</p>
+                                <p class="small text-muted">
+                                    <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                    آخرین به‌روزرسانی: {{ advertising_script.updated_at|to_jalali|to_hindi }}
+                                </p>
                                 {% endif %}
                                 <button class="btn btn-primary" type="submit">
                                     <i class="bi bi-save" aria-hidden="true"></i> ذخیره اسکریپت
@@ -989,24 +1471,26 @@
                 </div>
 
                 <div class="tab-pane fade" id="manage-trash" role="tabpanel">
-                    <h3 class="mb-4">وب‌سایت‌های حذف‌شده</h3>
+                    <h3 class="mb-4"><i class="bi bi-trash" aria-hidden="true"></i> وب‌سایت‌های حذف‌شده</h3>
                     {% if deleted_websites %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>عنوان</th>
-                                    <th>ثبت‌کننده</th>
-                                    <th>دلیل حذف</th>
-                                    <th>انتقال‌دهنده</th>
-                                    <th>تاریخ</th>
-                                    <th>عملیات</th>
+                                    <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                                    <th><i class="bi bi-person" aria-hidden="true"></i> ثبت‌کننده</th>
+                                    <th><i class="bi bi-info-circle" aria-hidden="true"></i> دلیل حذف</th>
+                                    <th><i class="bi bi-person-gear" aria-hidden="true"></i> انتقال‌دهنده</th>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for website in deleted_websites %}
                                 <tr>
-                                    <td><a href="{{ website.get_absolute_url }}">{{ website.title }}</a></td>
+                                    <td><a href="{{ website.get_absolute_url }}">
+                                        {{ website.title }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                    </a></td>
                                     <td>{{ website.created_by.username|default:website.owner_name|default:"—" }}</td>
                                     <td>{{ website.deletion_reason|default:"ثبت نشده است." }}</td>
                                     <td>
@@ -1018,7 +1502,7 @@
                                     <td>
                                         <button type="button" class="btn btn-sm btn-success restore-website-btn"
                                             data-action="{% url 'restore_website_ajax' website.pk %}">
-                                            بازگردانی
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> بازگردانی
                                         </button>
                                     </td>
                                 </tr>
@@ -1027,7 +1511,9 @@
                         </table>
                     </div>
                     {% else %}
-                    <div class="alert alert-success">وب‌سایتی در بخش حذف‌شده‌ها وجود ندارد.</div>
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle" aria-hidden="true"></i> وب‌سایتی در بخش حذف‌شده‌ها وجود ندارد.
+                    </div>
                     {% endif %}
                 </div>
 
@@ -1041,15 +1527,19 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-warning text-dark">
-                <h5 class="modal-title" id="modalTitle">تأیید عملیات</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title" id="modalTitle"><i class="bi bi-check2-circle" aria-hidden="true"></i> تأیید عملیات</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <p id="modalMessage">آیا مطمئن هستید؟</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" class="btn btn-primary" id="confirmActionBtn">تأیید</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" class="btn btn-primary" id="confirmActionBtn">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i> تأیید
+                </button>
             </div>
         </div>
     </div>
@@ -1060,29 +1550,33 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">افزودن دسته‌بندی جدید</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><i class="bi bi-folder-plus" aria-hidden="true"></i> افزودن دسته‌بندی جدید</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <!-- Use a form with IDs for JS to capture -->
             <form id="addCategoryForm">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label">نام دسته</label>
+                        <label class="form-label" for="addCatName"><i class="bi bi-card-text" aria-hidden="true"></i> نام دسته</label>
                         <input type="text" id="addCatName" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">توضیحات</label>
+                        <label class="form-label" for="addCatDesc"><i class="bi bi-text-paragraph" aria-hidden="true"></i> توضیحات</label>
                         <textarea id="addCatDesc" class="form-control" rows="2"></textarea>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">آیکون (Bootstrap Icon)</label>
+                        <label class="form-label" for="addCatIcon"><i class="bi bi-image" aria-hidden="true"></i> آیکون (Bootstrap Icon)</label>
                         <input type="text" id="addCatIcon" class="form-control" placeholder="bi-folder"
                             value="bi-folder">
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                    <button type="button" id="saveAddCategoryBtn" class="btn btn-primary">ذخیره</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                    </button>
+                    <button type="button" id="saveAddCategoryBtn" class="btn btn-primary">
+                        <i class="bi bi-save" aria-hidden="true"></i> ذخیره
+                    </button>
                 </div>
             </form>
         </div>
@@ -1094,8 +1588,8 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">ویرایش دسته‌بندی</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><i class="bi bi-folder" aria-hidden="true"></i> ویرایش دسته‌بندی</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <form id="editCategoryForm">
@@ -1103,22 +1597,26 @@
                     <input type="hidden" id="editCatId">
 
                     <div class="mb-3">
-                        <label class="form-label">نام دسته</label>
+                        <label class="form-label" for="editCatName"><i class="bi bi-card-text" aria-hidden="true"></i> نام دسته</label>
                         <input type="text" id="editCatName" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">توضیحات</label>
+                        <label class="form-label" for="editCatDesc"><i class="bi bi-text-paragraph" aria-hidden="true"></i> توضیحات</label>
                         <textarea id="editCatDesc" class="form-control" rows="2"></textarea>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">آیکون (Bootstrap Icon)</label>
+                        <label class="form-label" for="editCatIcon"><i class="bi bi-image" aria-hidden="true"></i> آیکون (Bootstrap Icon)</label>
                         <input type="text" id="editCatIcon" class="form-control">
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" id="saveEditCategoryBtn" class="btn btn-primary">ذخیره تغییرات</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" id="saveEditCategoryBtn" class="btn btn-primary">
+                    <i class="bi bi-save" aria-hidden="true"></i> ذخیره تغییرات
+                </button>
             </div>
         </div>
     </div>
@@ -1129,16 +1627,20 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="deleteCatModalTitle">حذف دسته‌بندی</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="deleteCatModalTitle"><i class="bi bi-trash" aria-hidden="true"></i> حذف دسته‌بندی</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <p id="deleteCatModalMessage">آیا مطمئن هستید؟</p>
                 <input type="hidden" id="currentDeleteCategoryActionUrl" value="">
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" id="confirmDeleteCategoryBtn" class="btn btn-danger">حذف</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" id="confirmDeleteCategoryBtn" class="btn btn-danger">
+                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                </button>
             </div>
         </div>
     </div>
@@ -1149,20 +1651,24 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">افزودن برچسب جدید</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><i class="bi bi-tag" aria-hidden="true"></i> افزودن برچسب جدید</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <form id="addTagForm">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label">نام برچسب</label>
+                        <label class="form-label" for="addTagName"><i class="bi bi-card-text" aria-hidden="true"></i> نام برچسب</label>
                         <input type="text" id="addTagName" class="form-control" required>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                    </button>
                     <!-- Added ID to button for JS -->
-                    <button type="button" id="saveAddTagBtn" class="btn btn-primary">ذخیره</button>
+                    <button type="button" id="saveAddTagBtn" class="btn btn-primary">
+                        <i class="bi bi-save" aria-hidden="true"></i> ذخیره
+                    </button>
                 </div>
             </form>
         </div>
@@ -1174,22 +1680,26 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">ویرایش برچسب</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><i class="bi bi-tag" aria-hidden="true"></i> ویرایش برچسب</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <form id="editTagForm">
                     <input type="hidden" id="editTagActionUrl">
                     <input type="hidden" id="editTagId">
                     <div class="mb-3">
-                        <label class="form-label">نام برچسب</label>
+                        <label class="form-label" for="editTagName"><i class="bi bi-card-text" aria-hidden="true"></i> نام برچسب</label>
                         <input type="text" id="editTagName" class="form-control" required>
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" id="saveEditTagBtn" class="btn btn-primary">ذخیره تغییرات</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" id="saveEditTagBtn" class="btn btn-primary">
+                    <i class="bi bi-save" aria-hidden="true"></i> ذخیره تغییرات
+                </button>
             </div>
         </div>
     </div>
@@ -1200,16 +1710,20 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="deleteTagModalTitle">حذف برچسب</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="deleteTagModalTitle"><i class="bi bi-trash" aria-hidden="true"></i> حذف برچسب</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <p id="deleteTagModalMessage">آیا مطمئن هستید؟</p>
                 <input type="hidden" id="currentDeleteTagActionUrl" value="">
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" id="confirmDeleteTagBtn" class="btn btn-danger">حذف</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" id="confirmDeleteTagBtn" class="btn btn-danger">
+                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                </button>
             </div>
         </div>
     </div>
@@ -1219,8 +1733,8 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">ویرایش وب‌سایت</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><i class="bi bi-globe2" aria-hidden="true"></i> ویرایش وب‌سایت</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <form id="editForm">
@@ -1228,15 +1742,15 @@
                     <input type="hidden" id="editWebsiteId">
 
                     <div class="mb-3">
-                        <label class="form-label">عنوان</label>
+                        <label class="form-label" for="editWebsiteTitle"><i class="bi bi-card-text" aria-hidden="true"></i> عنوان</label>
                         <input type="text" id="editWebsiteTitle" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">آدرس وب‌سایت</label>
+                        <label class="form-label" for="editWebsiteUrl"><i class="bi bi-link-45deg" aria-hidden="true"></i> آدرس وب‌سایت</label>
                         <input type="url" id="editWebsiteUrl" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">دسته‌بندی</label>
+                        <label class="form-label" for="editWebsiteCategory"><i class="bi bi-folder" aria-hidden="true"></i> دسته‌بندی</label>
                         <select id="editWebsiteCategory" class="form-select">
                             <option value="">بدون دسته</option>
                             {% for cat in categories %}
@@ -1245,14 +1759,18 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">توضیحات</label>
+                        <label class="form-label" for="editWebsiteDesc"><i class="bi bi-text-paragraph" aria-hidden="true"></i> توضیحات</label>
                         <textarea id="editWebsiteDesc" class="form-control" rows="3" required></textarea>
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" class="btn btn-primary" id="saveEditWebsiteBtn">ذخیره تغییرات</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" class="btn btn-primary" id="saveEditWebsiteBtn">
+                    <i class="bi bi-save" aria-hidden="true"></i> ذخیره تغییرات
+                </button>
             </div>
         </div>
     </div>
@@ -1263,8 +1781,8 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-warning text-dark">
-                <h5 class="modal-title" id="statusModalTitle">تغییر وضعیت</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="statusModalTitle"><i class="bi bi-activity" aria-hidden="true"></i> تغییر وضعیت</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <p id="statusModalMessage">آیا مطمئن هستید؟</p>
@@ -1272,14 +1790,20 @@
                 <input type="hidden" id="currentStatusValue" value="">
                 <input type="hidden" id="currentStatusIsBulk" value="false">
                 <div id="rejectionReasonField" class="d-none">
-                    <label for="rejectionReason" class="form-label">دلیل رد (اختیاری)</label>
+                    <label for="rejectionReason" class="form-label">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> دلیل رد (اختیاری)
+                    </label>
                     <textarea id="rejectionReason" class="form-control" rows="3"
                         maxlength="1000" placeholder="در صورت تمایل، دلیل کوتاه رد را بنویسید."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" class="btn btn-warning" id="confirmStatusBtn">تغییر وضعیت</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" class="btn btn-warning" id="confirmStatusBtn">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> تغییر وضعیت
+                </button>
             </div>
         </div>
     </div>
@@ -1290,18 +1814,24 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="deleteModalTitle">حذف وب‌سایت</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="deleteModalTitle"><i class="bi bi-trash" aria-hidden="true"></i> حذف وب‌سایت</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
                 <p id="deleteModalMessage">آیا مطمئن هستید؟</p>
                 <input type="hidden" id="currentDeleteActionUrl" value="">
-                <label class="form-label" for="deleteWebsiteReason">دلیل حذف (اختیاری)</label>
+                <label class="form-label" for="deleteWebsiteReason">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i> دلیل حذف (اختیاری)
+                </label>
                 <textarea id="deleteWebsiteReason" class="form-control" rows="3"></textarea>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">حذف</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                </button>
             </div>
         </div>
     </div>

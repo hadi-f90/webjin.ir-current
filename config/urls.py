@@ -22,6 +22,7 @@ from django.urls import include, path, re_path
 from django.contrib.sitemaps.views import sitemap
 from django.http import HttpResponse
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 
 from directory.sitemaps import ApprovedWebsiteSitemap
 from .seo_views import StaffSEOIndexView, StaffSEOKeywordsEditView
@@ -59,7 +60,7 @@ urlpatterns = [
     re_path(r"^comments/", include("django_comments.urls")),
     path(
         "django-check-seo/",
-        staff_member_required(StaffSEOIndexView.as_view()),
+        login_required(StaffSEOIndexView.as_view()),
         name="Index",
     ),
     path(

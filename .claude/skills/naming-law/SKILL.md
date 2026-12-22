@@ -90,7 +90,7 @@ template, route, database or API surface.
 | L-01 | Historical migrations 0001/0003/0004 retain `website_set` | `_set` in migration history only; current model uses `websites` via migration 0006 |
 | L-02 | url name `approve_website`; paths `approve/<pk>/`, `resolve-report/<pk>/`, `add-tag/` | missing `_ajax`, missing `/ajax/`, alias `add_tag` | `approve_website_ajax`, `/ajax/approve/<pk>/` etc., drop alias |
 | L-03 | Resolved in Phase 1.5: `paginator.html` renamed `_paginator.html`; unused `website_card.html` removed | Keep the paginator partial prefixed with `_`; do not recreate the dead card partial |
-| L-04 | `directory/base.html` and `templates/_base.html` | two base templates with different theme systems | one base (owner picks) |
+| L-04 | Resolved 2026-12-11: `templates/_base.html` removed; all public, contact, and error templates extend `directory/base.html` | two base templates with different theme systems | keep one shared public base |
 | L-05 | Resolved: `contact.html` and error templates use only supported blocks | Block names must exist in the parent | `extra_js`; error templates now define no unsupported metadata blocks |
 | L-06 | admin_dashboard context `pending/approved/rejected/reports/tags` | counts and `users`, `recent_reviews`, `pending_count`, `report_count` used by template but not passed | `pending_websites`, ... plus the missing keys |
 | L-07 | `farsi/templatetags/utils.py` | duplicates `truncate_persian`, `to_persian_num` of `farsi_tags`; not a tag library | single implementation |

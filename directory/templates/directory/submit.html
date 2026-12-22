@@ -4,17 +4,17 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-        <div class="card shadow-lg border-0">
+    <div class="col-md-9 col-lg-7">
+        <div class="card compact-card shadow-sm border-0 submit-page">
             <!-- Header -->
             <!-- <div class="card-header bg-gradient text-white py-3"> -->
                 <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0"><i class="bi bi-plus-circle"></i> ثبت وب‌سایت جدید</h4>
+                    <h1 class="h5 mb-0"><i class="bi bi-plus-circle" aria-hidden="true"></i> ثبت وب‌سایت جدید</h1>
                     <small class="opacity-75">اطلاعات ضروری را وارد کنید</small>
                 </div>
 
 
-            <div class="card-body p-4">
+            <div class="card-body p-3">
                 <form method="post" enctype="multipart/form-data" id="websiteForm" action="{% url 'submit_website' %}"
                     data-ajax="1" data-success-url="{% url 'success' %}">
                     {% csrf_token %}
@@ -200,7 +200,7 @@
                 </form>
             </div>
 
-            <div class="card-footer text-center text-muted py-3">
+            <div class="card-footer text-center text-muted py-2">
                 <small>
                     <i class="bi bi-info-circle me-1"></i>
                     وب‌سایت شما پس از بررسی منتشر خواهد شد
@@ -238,6 +238,25 @@
     .toggle-btn.active {
         background-color: #e7f1ff !important;
         border-color: #0d6efd;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn {
+        border-color: #495057;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn:hover,
+    [data-theme="dark"] .submit-page .toggle-btn:focus-visible {
+        background-color: #344f74 !important;
+        border-color: #4a6e98;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn.active {
+        background-color: #2b4568 !important;
+        border-color: #3b5f89;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn .text-primary {
+        color: #f8f9fa !important;
     }
 
     /* Extra Details Animation */
@@ -306,6 +325,23 @@
         color: #0d6efd;
     }
 
+    [data-theme="dark"] .submit-page .tag-suggestions {
+        background: var(--bg-secondary);
+        border-color: var(--border-color);
+    }
+
+    [data-theme="dark"] .submit-page .tag-suggestion-item {
+        color: var(--text-primary);
+        border-bottom-color: var(--border-color);
+    }
+
+    [data-theme="dark"] .submit-page .tag-suggestion-item:hover,
+    [data-theme="dark"] .submit-page .tag-suggestion-item:focus-visible,
+    [data-theme="dark"] .submit-page .tag-suggestion-create {
+        background-color: #2b4568;
+        color: #f8f9fa;
+    }
+
     /* Tag Chips */
     .tag-chips {
         display: flex;
@@ -352,6 +388,14 @@
 
     .tag-chip .remove-tag:hover {
         opacity: 1;
+    }
+
+    [data-theme="dark"] .submit-page .tag-chip .remove-tag {
+        opacity: .84;
+    }
+
+    [data-theme="dark"] .submit-page .tag-chip .remove-tag:hover {
+        opacity: .9;
     }
 
     /* Captcha Styling */

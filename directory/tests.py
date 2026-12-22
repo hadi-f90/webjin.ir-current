@@ -797,7 +797,7 @@ class ReviewModelTests(TestCase):
             content='Great website!'
         )
         self.assertEqual(review.content, 'Great website!')
-        self.assertTrue(review.is_approved)
+        self.assertFalse(review.is_approved)
         self.assertIsNotNone(review.created_at)
 
     def test_review_ordering(self):
@@ -1159,6 +1159,16 @@ class IndexViewTests(TestCase):
 
         self.assertContains(response, 'Combined Discovery Match')
         self.assertNotContains(response, 'Combined Discovery Excluded')
+        self.assertContains(
+            response,
+            '?category=tech&amp;tag=combined-filter&amp;search=Combined%20Discovery',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            '?tag=combined-filter&amp;category=tech&amp;search=Combined%20Discovery',
+            html=False,
+        )
 
     def test_index_pagination(self):
         """Test pagination works."""
@@ -1282,7 +1292,87 @@ class WebsiteDetailViewTests(TestCase):
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         self.assertEqual(response.status_code, 200)
 
+    def test_persian_slug_detail_page_renders_for_authenticated_owner(self):
+        self.website.title = 'یاهو'
+        self.website.slug = 'یاهو'
+        self.website.created_by = self.user
+        self.website.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_detail_seo_check_is_available_to_owner_and_staff(self):
+        self.website.created_by = self.user
+        self.website.save(update_fields=('created_by',))
+        self.client.force_login(self.user)
+
+        owner_response = self.client.get(self.website.get_absolute_url())
+        seo_url = (
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"'
+        )
+        self.assertContains(owner_response, seo_url)
+        self.assertContains(owner_response, 'target="_blank" rel="noopener"')
+        self.assertContains(
+            owner_response,
+            'class="btn btn-sm btn-outline-info website-detail-icon-button"',
+        )
+        self.assertContains(owner_response, 'aria-label="بررسی سئو" title="بررسی سئو"')
+        self.assertContains(owner_response, 'bi-graph-up-arrow')
+        self.assertNotContains(owner_response, 'website-detail-seo-action')
+
+        staff_user = User.objects.create_user(
+            'detail-seo-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        staff_response = self.client.get(self.website.get_absolute_url())
+        self.assertContains(staff_response, seo_url)
+
+        self.client.logout()
+        anonymous_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(anonymous_response, '/django-check-seo/?page=')
+
+    def test_detail_seo_check_is_hidden_for_deleted_website(self):
+        self.website.created_by = self.user
+        self.website.is_deleted = True
+        self.website.save(update_fields=('created_by', 'is_deleted'))
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/django-check-seo/?page=')
+
+    def test_detail_url_uses_own_row_beneath_title(self):
+        from bs4 import BeautifulSoup
+
+        response = self.client.get(self.website.get_absolute_url())
+        content = response.content.decode()
+        header_start = content.index('class="website-detail-header"')
+        title_position = content.index('<h1>', header_start)
+        actions_position = content.index('class="website-detail-actions"', header_start)
+        url_position = content.index('class="website-detail-url-line"', header_start)
+
+        self.assertLess(title_position, actions_position)
+        self.assertLess(actions_position, url_position)
+
+        soup = BeautifulSoup(content, "html.parser")
+        header = soup.select_one(".website-detail-header")
+        self.assertIsNotNone(header.select_one(".website-detail-actions"))
+        self.assertIsNotNone(header.select_one(".website-detail-url-line"))
+
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"icon heading actions"\n        ". url url"', custom_css)
+        self.assertIn(".website-detail-url-line {\n    grid-area: url;", custom_css)
+
     def test_detail_uses_compact_layout_without_nested_container(self):
+        from bs4 import BeautifulSoup
+
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         content = response.content.decode()
 
@@ -1291,11 +1381,29 @@ class WebsiteDetailViewTests(TestCase):
         self.assertIn('class="website-detail-meta"', content)
         self.assertIn('website-detail-sidebar', content)
 
+        soup = BeautifulSoup(content, "html.parser")
+        row = soup.select_one(".website-detail-page > .row")
+        main_column = soup.select_one(".website-detail-page > .row > main.col-lg-8")
+        sidebar = soup.select_one(
+            ".website-detail-page > .row > aside.website-detail-sidebar"
+        )
+        self.assertIsNotNone(row)
+        self.assertIsNotNone(main_column)
+        self.assertIsNotNone(sidebar)
+        self.assertIs(main_column.parent, row)
+        self.assertIs(sidebar.parent, row)
+
         custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
         self.assertIn("--website-detail-brand: #2563eb", custom_css)
         self.assertIn("border-radius: 12px", custom_css)
         self.assertIn("border-radius: 11px", custom_css)
         self.assertIn("font-size: 20px", custom_css)
+        image_styles = (
+            custom_css.split(".website-detail-image {", 1)[1].split("}", 1)[0]
+        )
+        self.assertIn("width: 90%;", image_styles)
+        self.assertIn("max-width: 480px;", image_styles)
+        self.assertIn("margin-inline: auto;", image_styles)
 
     def test_detail_view_404_for_pending(self):
         """Test detail view returns 404 for pending website."""
@@ -1625,6 +1733,15 @@ class CspNonceTests(CspNonceAssertionsMixin, TestCase):
 
         self.assert_csp_nonce_matches_header(response)
 
+    def test_user_dashboard_delete_modal_script_uses_csp_nonce(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assert_csp_nonce_matches_header(response)
+        self.assertContains(response, 'deleteWebsiteModal.addEventListener', html=False)
+        self.assertContains(response, 'deleteWebsiteMessage.textContent', html=False)
+
     def test_index_page_csp_nonce_matches_header_and_uses_safe_text_rendering(self):
         response = self.client.get(reverse('index'))
 
@@ -1817,9 +1934,62 @@ class UserDashboardViewTests(TestCase):
     def test_dashboard_shows_user_websites(self):
         """Test dashboard shows user's websites."""
         self.client.login(username='testuser', password='pass123')
+        self.website.status = Website.STATUS_APPROVED
+        self.website.save(update_fields=('status',))
         response = self.client.get(reverse('user_dashboard'))
 
         self.assertContains(response, 'My Site')
+        self.assertContains(
+            response,
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"',
+        )
+        self.assertContains(response, 'target="_blank" rel="noopener"')
+        self.assertContains(response, 'class="table-responsive"')
+        self.assertContains(response, 'aria-label="بررسی سئو برای My Site"')
+        self.assertContains(response, 'bi-graph-up-arrow')
+        self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
+        self.assertContains(response, 'bi-trash')
+
+    def test_dashboard_displays_review_approval_state(self):
+        Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Pending dashboard review.',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'در انتظار تأیید مدیر')
+
+    def test_dashboard_delete_button_opens_confirmation_modal_with_optional_reason(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+        delete_url = reverse('delete_my_website', kwargs={'pk': self.website.pk})
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-bs-target="#deleteWebsiteModal"')
+        self.assertContains(response, f'data-delete-url="{delete_url}"')
+        self.assertContains(response, 'data-website-title="My Site"')
+        self.assertContains(response, 'id="deleteWebsiteModal"')
+        self.assertContains(response, 'aria-labelledby="deleteWebsiteModalTitle"')
+        self.assertContains(response, 'id="deleteWebsiteForm" method="post"')
+        self.assertContains(response, 'name="deletion_reason"')
+        self.assertContains(response, 'id="deleteWebsiteReason"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'data-bs-dismiss="modal">انصراف</button>')
+        self.assertEqual(content.count('name="deletion_reason"'), 1)
+        self.assertNotContains(response, f'action="{delete_url}"')
+
+    def test_dashboard_omits_seo_check_for_non_public_website(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/django-check-seo/?page=')
 
     def test_delete_website_requires_post(self):
         self.client.force_login(self.user)
@@ -1852,6 +2022,12 @@ class UserDashboardViewTests(TestCase):
             ['وب‌سایت از فهرست اصلی شما حذف شد.'],
         )
         self.assertRedirects(response, reverse('user_dashboard'))
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(dashboard_response, 'bi-arrow-counterclockwise')
+        self.assertContains(
+            dashboard_response,
+            'aria-label="بازگردانی My Site"',
+        )
 
     def test_delete_review_requires_post_and_owner_authentication(self):
         review = Review.objects.create(
@@ -1867,6 +2043,13 @@ class UserDashboardViewTests(TestCase):
         self.assertTrue(Review.objects.filter(pk=review.pk).exists())
 
         self.client.force_login(self.user)
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(dashboard_response, 'bi-trash')
+        self.assertContains(
+            dashboard_response,
+            f'aria-label="حذف دیدگاه درباره {review.website.title}"',
+        )
+
         response = self.client.get(
             reverse('delete_my_review', kwargs={'pk': review.pk})
         )
@@ -2002,6 +2185,39 @@ class RatingViewTests(TestCase):
         self.assertEqual(ratings.count(), 1)
         self.assertEqual(ratings.first().rating, 5)
 
+    def test_existing_rating_is_visible_and_changeable_on_detail_page(self):
+        rating = Rating.objects.create(
+            website=self.website,
+            user=self.user,
+            rating=3,
+        )
+        self.website.update_rating()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+        content = response.content.decode()
+
+        self.assertContains(response, 'aria-label="تغییر امتیاز"')
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertEqual(content.count('class="bi bi-star-fill"'), 3)
+        self.assertEqual(content.count('name="rating" value='), 5)
+
+        update_response = self.client.post(
+            reverse('rate_website', kwargs={'slug': self.website.slug}),
+            {'rating': '5'},
+        )
+
+        rating.refresh_from_db()
+        self.website.refresh_from_db()
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(rating.rating, 5)
+        self.assertEqual(
+            Rating.objects.filter(user=self.user, website=self.website).count(),
+            1,
+        )
+        self.assertEqual(self.website.average_rating, Decimal('5.00'))
+        self.assertEqual(self.website.total_ratings, 1)
+
     def test_invalid_rating_shows_feedback(self):
         self.client.force_login(self.user)
 
@@ -2060,7 +2276,31 @@ class ReviewViewTests(TestCase):
             {'content': 'Great site!'}
         )
 
-        self.assertTrue(Review.objects.filter(user=self.user, website=self.website).exists())
+        review = Review.objects.get(user=self.user, website=self.website)
+        self.assertFalse(review.is_approved)
+        detail_response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug}),
+        )
+        self.assertEqual(list(detail_response.context['reviews']), [])
+        self.assertContains(detail_response, 'دیدگاه شما پس از تأیید مدیر منتشر می‌شود.')
+        self.assertContains(detail_response, 'در انتظار تأیید مدیر')
+
+    def test_review_creation_requires_staff_approval_before_public_display(self):
+        review = Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Awaiting staff approval',
+        )
+        reader = User.objects.create_user('review-reader', password='pass123')
+        self.client.force_login(reader)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug}),
+        )
+
+        self.assertFalse(review.is_approved)
+        self.assertEqual(list(response.context['reviews']), [])
+        self.assertNotContains(response, 'Awaiting staff approval')
 
     def test_review_requires_post(self):
         self.client.force_login(self.user)
@@ -2180,6 +2420,259 @@ class AdminDashboardViewTests(TestCase):
         self.client.login(username='admin', password='pass123')
         response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
+
+    def test_staff_can_search_filter_and_inspect_user_accounts(self):
+        managed_user = User.objects.create_user(
+            'needle-user',
+            'needle@example.com',
+            'pass123',
+            first_name='Sara',
+            last_name='Example',
+            is_active=False,
+        )
+        managed_website = Website.objects.create(
+            title='Managed User Site',
+            url='https://managed-user.example',
+            status=Website.STATUS_PENDING,
+            created_by=managed_user,
+            category=self.category,
+        )
+        Review.objects.create(
+            website=managed_website,
+            user=managed_user,
+            content='Account management review.',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user_query': 'needle',
+                'user_status': 'inactive',
+                'user_role': 'regular',
+                'user': managed_user.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-users')
+        self.assertEqual(response.context['user_page_obj'].paginator.count, 1)
+        self.assertEqual(response.context['selected_user'], managed_user)
+        self.assertEqual(response.context['selected_user'].website_count, 1)
+        self.assertEqual(response.context['selected_user'].review_count, 1)
+        self.assertContains(response, 'Sara Example')
+        self.assertContains(response, 'needle@example.com')
+
+    def test_user_detail_return_to_list_clears_selection_and_shows_one_panel(self):
+        managed_user = User.objects.create_user(
+            'return-user',
+            'return-user@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user': managed_user.pk,
+            },
+        )
+        content = response.content.decode()
+        active_panels = [
+            panel
+            for panel in ('dashboard-overview', 'manage-users', 'manage-content')
+            if re.search(
+                rf'<div class="tab-pane[^"]*\bshow\b[^"]*\bactive\b[^"]*"[^>]*id="{panel}"',
+                content,
+            )
+        ]
+        user_detail = re.search(
+            r'<section class="card mb-4" aria-labelledby="selectedUserHeading">'
+            r'(.*?)</section>',
+            content,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(user_detail)
+        return_link = re.search(r'<a[^>]+href="([^"]+)"', user_detail.group(1))
+
+        self.assertEqual(active_panels, ['manage-users'])
+        self.assertIsNotNone(return_link)
+        self.assertIn('section=manage-users', return_link.group(1))
+        self.assertNotIn('user=', return_link.group(1))
+
+    def test_staff_user_management_results_are_paginated(self):
+        User.objects.bulk_create([
+            User(username=f'pagination-user-{index}', email=f'pagination-{index}@example.com')
+            for index in range(26)
+        ])
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user_role': 'regular',
+                'user_page': '2',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['user_page_obj'].number, 2)
+        self.assertTrue(response.context['user_page_obj'].has_previous())
+        self.assertContains(response, 'قبلی')
+
+    def test_staff_can_deactivate_and_reactivate_regular_user_without_deleting_content(self):
+        managed_user = User.objects.create_user(
+            'status-user',
+            'status@example.com',
+            'pass123',
+        )
+        managed_website = Website.objects.create(
+            title='Status User Site',
+            url='https://status-user.example',
+            status=Website.STATUS_PENDING,
+            created_by=managed_user,
+            category=self.category,
+        )
+        review = Review.objects.create(
+            website=managed_website,
+            user=managed_user,
+            content='Retain this review.',
+        )
+        self.client.force_login(self.admin)
+        status_url = reverse('update_user_status', args=[managed_user.pk])
+        post_data = {
+            'user_query': 'status-user',
+            'user_status': 'active',
+            'user_role': 'regular',
+            'user_page': '1',
+            'user': managed_user.pk,
+        }
+
+        response = self.client.post(status_url, {**post_data, 'is_active': '0'})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('section=manage-users', response.url)
+        managed_user.refresh_from_db()
+        self.assertFalse(managed_user.is_active)
+        self.assertTrue(Website.objects.filter(pk=managed_website.pk).exists())
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+        response = self.client.post(status_url, {**post_data, 'is_active': '1'})
+
+        self.assertEqual(response.status_code, 302)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
+    def test_staff_cannot_change_self_staff_or_superuser_status(self):
+        other_staff = User.objects.create_user(
+            'other-staff',
+            'other-staff@example.com',
+            'pass123',
+            is_staff=True,
+        )
+        superuser = User.objects.create_superuser(
+            'root-user',
+            'root@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.admin)
+
+        for protected_user in (self.admin, other_staff, superuser):
+            response = self.client.post(
+                reverse('update_user_status', args=[protected_user.pk]),
+                {'is_active': '0'},
+            )
+
+            self.assertEqual(response.status_code, 302)
+            protected_user.refresh_from_db()
+            self.assertTrue(protected_user.is_active)
+
+    def test_non_staff_cannot_change_user_status(self):
+        managed_user = User.objects.create_user(
+            'status-user',
+            'status@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('update_user_status', args=[managed_user.pk]),
+            {'is_active': '0'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
+    def test_user_status_change_requires_csrf(self):
+        managed_user = User.objects.create_user(
+            'csrf-status-user',
+            'csrf-status@example.com',
+            'pass123',
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+
+        response = csrf_client.post(
+            reverse('update_user_status', args=[managed_user.pk]),
+            {'is_active': '0'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
+    def test_admin_dashboard_actions_and_table_headers_use_icons(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+        content = response.content.decode().split(
+            '<div class="container-fluid admin-dashboard">',
+            1,
+        )[1]
+        dashboard_content = content.split('<!-- Generic Confirmation Modal -->', 1)[0]
+        controls = re.findall(
+            r'<(?:a|button)\b(?=[^>]*class="[^"]*(?:\bbtn\b|\bdropdown-item\b|'
+            r'\bnav-link\b|\bpage-link\b)[^"]*")[^>]*>.*?</(?:a|button)>',
+            content,
+            flags=re.DOTALL,
+        )
+        controls = [control for control in controls if 'btn-close' not in control]
+        missing_icons = [
+            re.sub(r'\s+', ' ', control)[:240]
+            for control in controls
+            if 'class="bi ' not in control
+        ]
+        table_headers = re.findall(r'<th\b[^>]*>.*?</th>', content, flags=re.DOTALL)
+        links = re.findall(r'<a\b[^>]*>.*?</a>', dashboard_content, flags=re.DOTALL)
+        missing_link_icons = [
+            re.sub(r'\s+', ' ', link)[:240]
+            for link in links
+            if 'class="bi ' not in link
+        ]
+        section_headings = re.findall(
+            r'<h[3-5]\b[^>]*>.*?</h[3-5]>',
+            content,
+            flags=re.DOTALL,
+        )
+
+        self.assertTrue(controls)
+        self.assertTrue(table_headers)
+        self.assertTrue(links)
+        self.assertTrue(section_headings)
+        self.assertFalse(missing_icons, f'Action controls missing icons: {missing_icons}')
+        self.assertFalse(missing_link_icons, f'Links missing icons: {missing_link_icons}')
+        self.assertTrue(all('class="bi ' in header for header in table_headers))
+        self.assertTrue(all('class="bi ' in heading for heading in section_headings))
+        self.assertContains(response, 'bi-speedometer2')
+        self.assertContains(response, 'bi-bar-chart')
+        self.assertContains(response, 'bi-star-fill')
+        self.assertContains(response, 'bi-chat-dots')
+        self.assertContains(response, 'bi-eye')
+        self.assertContains(response, 'bi-flag')
 
     def test_admin_dashboard_shows_pending(self):
         """Test pending websites are shown."""
@@ -2502,6 +2995,140 @@ class AdminDashboardViewTests(TestCase):
         self.assertContains(response, 'id="currentDeleteCategoryActionUrl"')
         self.assertContains(response, 'id="currentDeleteTagActionUrl"')
         self.assertContains(response, "resolve_report_ajax")
+
+    def test_admin_dashboard_review_management_filters_and_shows_details(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Distinctive moderation review text.',
+        )
+        Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Approved review to exclude.',
+            is_approved=True,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-content',
+                'review_query': 'Distinctive',
+                'review_status': '0',
+                'review': review.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-content')
+        self.assertEqual(response.context['review_page_obj'].paginator.count, 1)
+        self.assertEqual(response.context['selected_review'], review)
+        self.assertEqual(response.context['pending_review_count'], 1)
+        self.assertContains(response, 'Distinctive moderation review text.')
+        self.assertContains(response, 'reviewStatusFilter')
+        content = response.content.decode()
+        active_panels = [
+            panel
+            for panel in ('dashboard-overview', 'manage-users', 'manage-content')
+            if re.search(
+                rf'<div class="tab-pane[^"]*\bshow\b[^"]*\bactive\b[^"]*"[^>]*id="{panel}"',
+                content,
+            )
+        ]
+        review_detail = re.search(
+            r'<section class="card card-theme mb-4" aria-labelledby="selectedReviewTitle">'
+            r'(.*?)</section>',
+            content,
+            flags=re.DOTALL,
+        )
+        self.assertEqual(active_panels, ['manage-content'])
+        self.assertIsNotNone(review_detail)
+        return_link = re.search(r'<a[^>]+href="([^"]+)"', review_detail.group(1))
+        self.assertIsNotNone(return_link)
+        self.assertIn('section=manage-content', return_link.group(1))
+        self.assertNotRegex(return_link.group(1), r'(?:&|&amp;)review=')
+
+    def test_staff_can_approve_hide_and_delete_reviews(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Needs moderation.',
+        )
+        self.client.force_login(self.admin)
+
+        approval_response = self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {
+                'is_approved': '1',
+                'review_query': 'moderation',
+                'review_status': '0',
+                'review_page': '2',
+            },
+        )
+
+        self.assertRedirects(
+            approval_response,
+            f"{reverse('admin_dashboard')}?section=manage-content&review_query=moderation"
+            "&review_status=0&review_page=2#manage-content",
+            fetch_redirect_response=False,
+        )
+        review.refresh_from_db()
+        self.assertTrue(review.is_approved)
+
+        self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '0'},
+        )
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
+
+        delete_response = self.client.post(reverse('delete_review', args=[review.pk]))
+        self.assertRedirects(
+            delete_response,
+            f"{reverse('admin_dashboard')}?section=manage-content&review_query="
+            "&review_status=&review_page=1#manage-content",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Review.objects.filter(pk=review.pk).exists())
+
+    def test_non_staff_cannot_change_or_delete_reviews(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Protected review.',
+        )
+        self.client.force_login(self.user)
+
+        update_response = self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '1'},
+        )
+        delete_response = self.client.post(reverse('delete_review', args=[review.pk]))
+
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(delete_response.status_code, 302)
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+    def test_review_moderation_requires_csrf(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='CSRF-protected review.',
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+
+        response = csrf_client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '1'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
 
 
 # =============================================================================
@@ -3629,7 +4256,11 @@ class WebsiteViewCountTests(TestCase):
         response = self.client.get(reverse('user_dashboard'))
 
         self.assertContains(response, 'امتیاز: ۳.۰ از ۵ (۱)')
-        self.assertContains(response, 'دیدگاه: ۱؛ بازدید: ۰')
+        self.assertContains(response, 'دیدگاه: ۱')
+        self.assertContains(response, 'بازدید: ۰')
+        self.assertContains(response, 'bi-star-fill')
+        self.assertContains(response, 'bi-chat-dots')
+        self.assertContains(response, 'bi-eye')
         self.assertContains(
             response,
             to_hindi(to_jalali(self.website.created_at)),
@@ -3688,6 +4319,19 @@ class WebsiteFavoriteTests(TestCase):
 
         self.assertNotContains(response, self.website.title)
         self.assertEqual(response.context['favorite_websites'].count(), 0)
+
+    def test_dashboard_favorite_removal_uses_accessible_icon_button(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'bi-bookmark-x')
+        self.assertContains(
+            response,
+            'aria-label="حذف Favorite Website از علاقه‌مندی‌ها"',
+        )
+        self.assertContains(response, 'visually-hidden">حذف از علاقه‌مندی‌ها</span>')
 
     def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
         favorite_url = reverse(
@@ -3790,6 +4434,73 @@ class StaffSEOCheckerAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('Selected SEO page', response.context['text'])
 
+    def test_story_5_owner_can_check_own_approved_page_without_keyword_editing(self):
+        owner = User.objects.create_user('seo-page-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Owner SEO page',
+            url='https://owner-seo-page.example',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': website.slug})},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Owner SEO page', response.context['text'])
+        self.assertFalse(response.context['keywords_editable'])
+
+    def test_story_5_owner_cannot_check_other_or_non_public_page(self):
+        owner = User.objects.create_user('seo-scope-owner', password='pass12345')
+        other_owner = User.objects.create_user('seo-other-owner', password='pass12345')
+        other_website = Website.objects.create(
+            title='Other owner SEO page',
+            url='https://other-owner.example',
+            status=Website.STATUS_APPROVED,
+            created_by=other_owner,
+        )
+        pending_website = Website.objects.create(
+            title='Pending owner SEO page',
+            url='https://pending-owner.example',
+            status=Website.STATUS_PENDING,
+            created_by=owner,
+        )
+        deleted_website = Website.objects.create(
+            title='Deleted owner SEO page',
+            url='https://deleted-owner.example',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+            is_deleted=True,
+        )
+        self.client.force_login(owner)
+
+        other_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': other_website.slug})},
+        )
+        pending_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': pending_website.slug})},
+        )
+        deleted_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': deleted_website.slug})},
+        )
+        arbitrary_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('login')},
+        )
+        unspecified_response = self.client.get('/django-check-seo/')
+
+        self.assertEqual(other_response.status_code, 403)
+        self.assertEqual(pending_response.status_code, 403)
+        self.assertEqual(deleted_response.status_code, 403)
+        self.assertEqual(arbitrary_response.status_code, 403)
+        self.assertEqual(unspecified_response.status_code, 403)
+
     @override_settings(ALLOWED_HOSTS=['webjin.ir', 'testserver'])
     def test_staff_checker_fetches_relative_page_using_validated_host(self):
         staff_user = User.objects.create_user(
@@ -3839,7 +4550,7 @@ class StaffSEOCheckerAccessTests(TestCase):
 
         response = self.client.get('/django-check-seo/')
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_can_edit_keywords_with_csrf_and_non_staff_cannot(self):
         from django_check_seo.models import Keyword, Page
@@ -3883,15 +4594,16 @@ class StaffSEOCheckerAccessTests(TestCase):
 
 
 class MobileDiscoveryTemplateTests(TestCase):
-    def test_story_6_filters_are_collapsed_and_results_precede_sidebar(self):
+    def test_homepage_uses_horizontal_filters_and_responsive_website_grid(self):
         response = self.client.get(reverse('index'))
         content = response.content.decode()
 
-        self.assertContains(response, 'data-bs-target="#discoveryFilters"')
-        self.assertContains(response, 'aria-expanded="false" aria-controls="discoveryFilters"')
+        self.assertContains(response, 'aria-label="دسته‌بندی‌ها"')
+        self.assertContains(response, 'aria-label="برچسب‌های محبوب"')
         self.assertIn('id="searchResults"', content)
-        self.assertLess(content.index('id="searchResults"'), content.index('id="discoveryFilters"'))
-        self.assertLess(content.index('order-1 order-md-2'), content.index('order-2 order-md-1'))
+        self.assertIn('row-cols-1 row-cols-sm-2 row-cols-lg-3', content)
+        self.assertLess(content.index('id="searchResults"'), content.index('aria-label="دسته‌بندی‌ها"'))
+        self.assertLess(content.index('aria-label="برچسب‌های محبوب"'), content.index('wj-grid'))
 
 
 class WebsiteShareButtonsTests(TestCase):

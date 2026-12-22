@@ -1,5 +1,6 @@
 from functools import wraps
 import mimetypes
+from urllib.parse import urlencode
 
 from django.urls import reverse
 from django.db.models.manager import BaseManager
@@ -446,9 +447,8 @@ def review_website(request, slug):
                 website=website,
                 user=request.user,
                 content=form.cleaned_data['content'],
-                is_approved=True
             )
-            messages.success(request, 'دیدگاه شما ثبت شد.')
+            messages.success(request, 'دیدگاه شما پس از تأیید مدیر منتشر می‌شود.')
         else:
             messages.error(request, 'دیدگاه شما ثبت نشد. لطفاً متن را بررسی کنید.')
     return redirect('website_detail', slug=slug)
@@ -910,9 +910,91 @@ def admin_dashboard(request):
         ),
         review_count=Count('review', distinct=True),
     ).order_by('-date_joined')[:5]
+    managed_users = User.objects.annotate(
+        website_count=Count(
+            'submitted_websites',
+            filter=Q(submitted_websites__is_deleted=False),
+            distinct=True,
+        ),
+        review_count=Count('review', distinct=True),
+    ).order_by('-date_joined', '-pk')
+    user_query = (request.GET.get('user_query') or '').strip()
+    user_status_filter = request.GET.get('user_status', '')
+    user_role_filter = request.GET.get('user_role', '')
+    if user_query:
+        managed_users = managed_users.filter(
+            Q(username__icontains=user_query)
+            | Q(email__icontains=user_query)
+            | Q(first_name__icontains=user_query)
+            | Q(last_name__icontains=user_query)
+        )
+    if user_status_filter in {'active', 'inactive'}:
+        managed_users = managed_users.filter(
+            is_active=user_status_filter == 'active',
+        )
+    else:
+        user_status_filter = ''
+    if user_role_filter == 'regular':
+        managed_users = managed_users.filter(is_staff=False, is_superuser=False)
+    elif user_role_filter == 'staff':
+        managed_users = managed_users.filter(is_staff=True, is_superuser=False)
+    elif user_role_filter == 'superuser':
+        managed_users = managed_users.filter(is_superuser=True)
+    else:
+        user_role_filter = ''
+    user_page_obj = Paginator(
+        managed_users,
+        25,
+    ).get_page(request.GET.get('user_page'))
+    selected_user = None
+    selected_user_id = request.GET.get('user')
+    if selected_user_id and selected_user_id.isdecimal():
+        selected_user = User.objects.annotate(
+            website_count=Count(
+                'submitted_websites',
+                filter=Q(submitted_websites__is_deleted=False),
+                distinct=True,
+            ),
+            review_count=Count('review', distinct=True),
+        ).filter(pk=int(selected_user_id)).first()
+    user_status_choices = (
+        ('active', 'فعال'),
+        ('inactive', 'غیرفعال'),
+    )
+    user_role_choices = (
+        ('regular', 'کاربر عادی'),
+        ('staff', 'کارمند'),
+        ('superuser', 'مدیر کل'),
+    )
     recent_reviews = Review.objects.select_related('user', 'website').order_by(
         '-created_at'
     )[:10]
+    review_query = (request.GET.get('review_query') or '').strip()
+    review_status_filter = request.GET.get('review_status', '')
+    reviews = Review.objects.select_related('user', 'website').order_by('-created_at')
+    if review_query:
+        reviews = reviews.filter(
+            Q(content__icontains=review_query)
+            | Q(user__username__icontains=review_query)
+            | Q(website__title__icontains=review_query)
+        )
+    if review_status_filter in {'0', '1'}:
+        reviews = reviews.filter(is_approved=review_status_filter == '1')
+    else:
+        review_status_filter = ''
+    review_page_obj = Paginator(reviews, 25).get_page(request.GET.get('review_page'))
+    selected_review = None
+    selected_review_id = request.GET.get('review')
+    if selected_review_id and selected_review_id.isdecimal():
+        selected_review = Review.objects.select_related(
+            'user',
+            'website',
+        ).filter(pk=int(selected_review_id)).first()
+    pending_review_count = Review.objects.filter(is_approved=False).count()
+    review_status_choices = (
+        ('1', 'تأییدشده'),
+        ('0', 'در انتظار تأیید'),
+    )
     pending_media_assets = WebsiteMedia.objects.select_related(
         'website',
         'submitted_by',
@@ -950,11 +1032,14 @@ def admin_dashboard(request):
     active_section = request.GET.get('section')
     if active_section not in {
         'manage-sites',
+        'manage-content',
         'manage-contacts',
+        'manage-users',
         'manage-media',
         'manage-advertising',
     }:
         active_section = 'dashboard-overview'
+    is_dashboard_overview = active_section == 'dashboard-overview'
     advertising_script = AdvertisingScript.get_configuration()
     advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
 
@@ -971,7 +1056,20 @@ def admin_dashboard(request):
         'pending_count': pending_websites.count(),
         'report_count': reports.count(),
         'users': users,
+        'user_page_obj': user_page_obj,
+        'user_query': user_query,
+        'user_status_filter': user_status_filter,
+        'user_status_choices': user_status_choices,
+        'user_role_filter': user_role_filter,
+        'user_role_choices': user_role_choices,
+        'selected_user': selected_user,
         'recent_reviews': recent_reviews,
+        'review_page_obj': review_page_obj,
+        'review_query': review_query,
+        'review_status_filter': review_status_filter,
+        'review_status_choices': review_status_choices,
+        'selected_review': selected_review,
+        'pending_review_count': pending_review_count,
         'pending_media_assets': pending_media_assets,
         'approved_media_assets': approved_media_assets,
         'contact_page_obj': contact_page_obj,
@@ -982,6 +1080,7 @@ def admin_dashboard(request):
         'contact_subject_choices': Contact._meta.get_field('subject').choices,
         'selected_contact': selected_contact,
         'active_section': active_section,
+        'is_dashboard_overview': is_dashboard_overview,
         'website_query': website_query,
         'category_slug': category_slug,
         'advertising_script_form': advertising_script_form,
@@ -1115,6 +1214,44 @@ def _contact_dashboard_redirect():
     )
 
 
+def _user_dashboard_redirect(request):
+    query = urlencode({
+        'section': 'manage-users',
+        'user_query': (request.POST.get('user_query') or '').strip(),
+        'user_status': request.POST.get('user_status', ''),
+        'user_role': request.POST.get('user_role', ''),
+        'user_page': request.POST.get('user_page') or '1',
+        'user': request.POST.get('user', ''),
+    })
+    return redirect(f"{reverse('admin_dashboard')}?{query}#manage-users")
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_user_status(request, pk):
+    managed_user = get_object_or_404(User, pk=pk)
+    if (
+        managed_user.pk == request.user.pk
+        or managed_user.is_staff
+        or managed_user.is_superuser
+    ):
+        messages.error(request, 'وضعیت حساب مدیران از این بخش قابل تغییر نیست.')
+        return _user_dashboard_redirect(request)
+
+    active_status = request.POST.get('is_active')
+    if active_status not in {'0', '1'}:
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _user_dashboard_redirect(request)
+
+    managed_user.is_active = active_status == '1'
+    managed_user.save(update_fields=('is_active',))
+    if managed_user.is_active:
+        messages.success(request, 'حساب کاربر فعال شد.')
+    else:
+        messages.success(request, 'حساب کاربر غیرفعال شد.')
+    return _user_dashboard_redirect(request)
+
+
 @require_POST
 @user_passes_test(is_admin)
 def update_advertising_script(request):
@@ -1129,6 +1266,16 @@ def update_advertising_script(request):
     return redirect(
         f"{reverse('admin_dashboard')}?section=manage-advertising#manage-advertising"
     )
+
+
+def _review_dashboard_redirect(request):
+    query = urlencode({
+        'section': 'manage-content',
+        'review_query': (request.POST.get('review_query') or '').strip(),
+        'review_status': request.POST.get('review_status', ''),
+        'review_page': request.POST.get('review_page') or '1',
+    })
+    return redirect(f"{reverse('admin_dashboard')}?{query}#manage-content")
 
 
 @require_POST
@@ -1152,6 +1299,33 @@ def delete_contact_message(request, pk):
     contact.delete()
     messages.success(request, 'پیام حذف شد.')
     return _contact_dashboard_redirect()
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_review_approval(request, pk):
+    review = get_object_or_404(Review, pk=pk)
+    approval_status = request.POST.get('is_approved')
+    if approval_status not in {'0', '1'}:
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _review_dashboard_redirect(request)
+    review.is_approved = approval_status == '1'
+    review.save(update_fields=('is_approved', 'updated_at'))
+    if review.is_approved:
+        messages.success(request, 'دیدگاه تأیید شد.')
+    else:
+        messages.success(request, 'نمایش دیدگاه متوقف شد.')
+    return _review_dashboard_redirect(request)
+
+
+@require_POST
+@user_passes_test(is_admin)
+def delete_review(request, pk):
+    review = get_object_or_404(Review, pk=pk)
+    review.delete()
+    messages.success(request, 'دیدگاه حذف شد.')
+    return _review_dashboard_redirect(request)
+
 
 @require_POST
 @staff_ajax_required

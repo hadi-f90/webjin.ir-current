@@ -1,6 +1,6 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
-**Updated:** 2026-12-06
+**Updated:** 2026-12-22
 **Phase 0:** complete
 **Phase 1:** complete as of 2026-12-02
 **Current focus:** Phase 2
@@ -65,11 +65,20 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 ## Phase 2+ (summary — see roadmap)
 - [x] SEO: per-page meta, Open Graph, sitemap, structured data
 - [x] Fix staff access and keyword editing in django-check-seo
+- [x] Add owner-scoped read-only SEO checks on approved detail pages and the submitter dashboard
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [x] Let users change their existing website rating from the detail page
+- [x] Compact RTL redesign across public, detail, account, staff, static, contact, success, and error templates while retaining existing workflows
+- [x] User dashboard icon actions with accessible names and icon-led website statistics
+- [x] Confirm user-dashboard website deletion in a dialog with an optional reason
+- [x] Admin dashboard icons for actions, metrics, section headings, and table information
+- [x] Compact homepage with horizontal category/tag filters, featured recommendations, and responsive website cards
 - [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
+- [x] Staff review management in dashboard with search, status filters, detail, approval, hiding, and deletion
+- [ ] Staff user management with account search, role/status filters, paginated details, and protected reversible activation (implementation complete; full-suite release gate pending)
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
 - [x] Share buttons (copy link + social)
 - [ ] Phase 3: cached or scheduled SEO quality overview for approved website pages, with actionable guidance

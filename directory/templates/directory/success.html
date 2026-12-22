@@ -4,29 +4,22 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-6 text-center">
-        <div class="card">
-            <div class="card-body py-5">
-                <div class="mb-4">
-                    <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
+    <div class="col-md-7 col-lg-6">
+        <section class="card compact-card text-center">
+            <div class="card-body py-4">
+                <div class="success-mark mb-2">
+                    <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
                 </div>
-                <h2>با تشکر!</h2>
-                <p class="lead">وب‌سایت شما با موفقیت ثبت شد.</p>
-                <p class="text-muted">
-                    تیم ما به زودی وب‌سایت شما را بررسی و منتشر خواهد کرد.
-                    پس از تأیید، ایمیلی دریافت خواهید کرد.
-                </p>
-                <hr>
-                <div class="d-grid gap-2">
-                    <a href="{% url 'index' %}" class="btn btn-primary">
-                        <i class="bi bi-house"></i> بازگشت به خانه
+                <h1 class="h4 mb-2">درخواست با موفقیت ثبت شد</h1>
+                <p class="text-muted mb-3">وب‌سایت شما برای بررسی کارکنان ارسال شد و پس از تأیید در فهرست عمومی نمایش داده می‌شود.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{% url 'index' %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-house" aria-hidden="true"></i> بازگشت به خانه
                     </a>
-                    <a href="{% url 'submit_website' %}" class="btn btn-outline-secondary">
-                        ثبت وب‌سایت دیگر
-                    </a>
+                    <a href="{% url 'submit_website' %}" class="btn btn-sm btn-outline-primary">ثبت وب‌سایت دیگر</a>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 {% endblock %}

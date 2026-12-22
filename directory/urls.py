@@ -29,9 +29,21 @@ urlpatterns = [
     ),
 
     # Actions
-    path('website/<slug:slug>/rate/', views.rate_website, name='rate_website'),
-    path('website/<slug:slug>/review/', views.review_website, name='review_website'),
-    path('website/<slug:slug>/report/', views.report_website, name='report_website'),
+    path(
+        'website/<persian_slug:slug>/rate/',
+        views.rate_website,
+        name='rate_website',
+    ),
+    path(
+        'website/<persian_slug:slug>/review/',
+        views.review_website,
+        name='review_website',
+    ),
+    path(
+        'website/<persian_slug:slug>/report/',
+        views.report_website,
+        name='report_website',
+    ),
 
     # User actions
     path('website/delete/<int:pk>/', views.delete_my_website, name='delete_my_website'),
@@ -59,6 +71,21 @@ urlpatterns = [
         'admin-dashboard/contact/<int:pk>/delete/',
         views.delete_contact_message,
         name='delete_contact_message',
+    ),
+    path(
+        'admin-dashboard/user/<int:pk>/status/',
+        views.update_user_status,
+        name='update_user_status',
+    ),
+    path(
+        'admin-dashboard/review/<int:pk>/approval/',
+        views.update_review_approval,
+        name='update_review_approval',
+    ),
+    path(
+        'admin-dashboard/review/<int:pk>/delete/',
+        views.delete_review,
+        name='delete_review',
     ),
     path(
         'admin-dashboard/media/<int:pk>/preview/',

@@ -3,17 +3,17 @@
 {% block title %}نیاز به احراز هویت{% endblock %}
 
 {% block content %}
-<div class="text-center py-5">
+<div class="text-center py-3">
     <div class="error-page">
-        <div class="error-icon mb-4">
+        <div class="error-icon mb-2">
             <i class="bi bi-person-lock text-warning fs-1" aria-hidden="true"></i>
         </div>
-        <h1 class="display-1 fw-bold text-warning mb-2">۴۰۱</h1>
+        <h1 class="display-5 fw-bold text-warning mb-2">۴۰۱</h1>
         <h2 class="mb-3">نیاز به ورود</h2>
-        <p class="lead text-muted mb-4">برای دسترسی به این بخش، ابتدا وارد حساب کاربری خود شوید.</p>
+        <p class="text-muted mb-3">برای دسترسی به این بخش، ابتدا وارد حساب کاربری خود شوید.</p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
-            <a href="{% url 'login' %}" class="btn btn-primary btn-lg px-4">ورود</a>
-            <a href="{% url 'index' %}" class="btn btn-outline-primary btn-lg px-4">بازگشت به خانه</a>
+            <a href="{% url 'login' %}" class="btn btn-primary btn-sm px-3">ورود</a>
+            <a href="{% url 'index' %}" class="btn btn-outline-primary btn-sm px-3">بازگشت به خانه</a>
         </div>
     </div>
 </div>

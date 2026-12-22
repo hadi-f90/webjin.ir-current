@@ -210,22 +210,28 @@ product, security, and Persian-RTL requirements before implementation.
 
 - [x] SEO: per-page meta, Open Graph, sitemap (`django-sitemaps` in deps), structured data for listings
 - [x] Repair staff access and verify django-check-seo checker and keyword editing
+- [x] Add owner-scoped, read-only SEO checks to approved website details and the submitter dashboard; retain staff-only keyword editing
 - [ ] Cache favicon and staff-approve it before public display
-- [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
+- [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives, cap detail image size, and lazy-load below-fold media
 - [x] Monthly self-hosted screenshot candidate command with SSRF safeguards and staff approval before replacement (host scheduler required)
-- [x] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
+- [x] Mobile discovery: show suggestions and websites before filters; the homepage now uses horizontal category/tag chips instead of a collapsed filter panel
 - [x] Compact, RTL-first website detail layout with merged public statistics, media, actions, reviews, reporting, related websites, and responsive sidebar
 - [x] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
 - [x] Admin dashboard: filters, search, bulk approve/reject
 - [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
-- [ ] Review moderation queue (`is_approved` used consistently)
+- [ ] Admin dashboard: searchable user management with role/status filters, account details, pagination, and protected reversible activation (implementation complete; full-suite release gate pending)
+- [x] Review moderation queue (`is_approved` used consistently; new reviews await staff approval)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
-- [ ] make detail view page more compact and clean by removing unnecessary whitespace and improving layout and uisng icons for statistics and actions
-- [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
+- [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
+- [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
+- [x] User dashboard: icon-led statistics and icon-only actions with accessible names
+- [x] User dashboard website deletion: confirmation dialog with an optional reason
+- [x] Adapt the supplied compact homepage design into the live index while preserving search suggestions, combined filters, recommendations, approved media, ads, empty states, and pagination
+- [x] Staff dashboard: icon-led actions and information across overview, tables, moderation, and content tools
 - [x] Dark mode toggle
 - [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
@@ -233,6 +239,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Prefill the contact form's name with the logged-in username and prevent editing
 - [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [x] Save and list favorite websites for logged-in users
+- [x] Allow logged-in users to update their website rating from the detail page while preserving one rating per user/site
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
 - [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
 - [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)

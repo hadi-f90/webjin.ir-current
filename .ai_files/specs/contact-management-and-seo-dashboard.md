@@ -22,14 +22,20 @@ Staff need contact-message triage and authenticated contact-form prefilling, whi
 3. As staff, I want the SEO checker link in the custom dashboard to open a working checker with the dashboard's staff access rules, so that I can inspect and edit SEO metadata.
    - Acceptance criteria:
      - [x] The dashboard link resolves to the installed `django-check-seo` checker and opens its page successfully for a staff user admitted to the custom dashboard.
-     - [x] The checker’s keyword-edit request works for staff with POST and CSRF; non-staff users cannot open the checker or mutate its data.
+     - [x] The checker’s keyword-edit request works for staff with POST and CSRF; non-staff users cannot mutate SEO keyword data.
      - [x] Checker failures are shown explicitly; the dashboard must not present a broken link as a working feature.
 4. As staff, I want an SEO-check action beside each approved website in the management list, so that I can analyze that specific public detail page without manually entering its path.
    - Acceptance criteria:
      - [x] Each approved website row links to `django-check-seo` with that website's public detail path selected.
-     - [x] The action opens the checker in a separate tab and retains staff-only access and keyword editing.
+     - [x] The action opens the checker in a separate tab; staff can edit keywords while owners receive read-only access to their own approved pages.
      - [x] Pending, rejected, and deleted websites do not receive this action because their detail pages are not publicly indexable.
      - [x] The custom dashboard does not synchronously crawl every listing to produce an aggregate SEO report; that report is deferred to Phase 3 with cached or scheduled checks.
+5. As a website submitter or staff member, I want an SEO-check action on an eligible detail page and in my submitted websites list, so that I can review SEO findings without searching for the page path.
+   - Acceptance criteria:
+     - [x] The action appears on approved, non-deleted detail pages for the submitting owner and staff, and beside approved websites in the owner's dashboard.
+     - [x] Authenticated owners can analyze only their own approved detail page; owners cannot analyze arbitrary, another owner's, pending, rejected, or deleted pages.
+     - [x] Owners cannot edit SEO keywords; keyword editing remains staff-only.
+     - [x] The controls remain usable on desktop and narrow/mobile layouts.
 
 ## In Scope / Out of Scope
 
@@ -39,6 +45,7 @@ Staff need contact-message triage and authenticated contact-form prefilling, whi
 - Authenticated username prefill with server-side enforcement.
 - Fixing access and route behavior for the existing SEO checker integration.
 - Adding a per-approved-website link to the existing checker.
+- Adding owner-scoped, read-only SEO checks on detail pages and in the owner's submitted websites list.
 
 ### Out of scope
 - Email replies or outbound message delivery from the dashboard.
@@ -53,7 +60,7 @@ Staff need contact-message triage and authenticated contact-form prefilling, whi
 - Owner selected local implementation when no suitable package exists; no package or source is to be published to a cloud service without separate explicit approval.
 - Existing `Contact.spam_status` values are reused; adding a separate handled/replied state is not required.
 - Existing `Contact.name` has a 20-character limit, while Django usernames may be longer; expand its capacity if needed to store the username exactly.
-- The SEO checker is already installed. An observed anonymous request to `/django-check-seo/` redirects to `/admin/login/`; the package also applies its own permission requirement. Staff access must be reconciled with the custom dashboard's staff policy.
+- The SEO checker is already installed. Anonymous users cannot access it; staff retain general access and keyword editing, while authenticated submitters can analyze only their own approved, non-deleted detail pages.
 - The checker accepts a specific page through its existing `page` query parameter and fetches that path through Django's test client. Dashboard-wide poor-page reporting is deferred to Phase 3 and should use cached or scheduled results.
 - Open questions: none blocking the defined acceptance criteria.
 
@@ -73,3 +80,4 @@ Staff need contact-message triage and authenticated contact-form prefilling, whi
 - 2026-12-06: Keep current contact-form feedback and inbox behavior; plan staff email replies for a future phase after sender configuration, reply policy, and delivery/error handling are defined.
 - 2026-12-11: Add a checker link for each approved listing; defer a dashboard-wide poor-SEO list until cached or scheduled analysis is available.
 - 2026-12-11: Implemented and tested the per-approved-listing checker link and selected-page analysis.
+- 2026-12-22: Add owner-scoped read-only SEO checks on detail pages and in the user's submitted websites list; keep keyword editing staff-only.
