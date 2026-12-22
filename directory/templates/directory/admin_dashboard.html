@@ -221,6 +221,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link{% if active_section == 'manage-suggestions' %} active{% endif %}"
+                        href="#manage-suggestions" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-stars" aria-hidden="true"></i> پیشنهادهای خانه
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="{% url 'Index' %}?page=/" target="_blank" rel="noopener">
                         <i class="bi bi-search" aria-hidden="true"></i> بررسی سئو
                     </a>
@@ -1456,6 +1462,19 @@
                                         {{ advertising_script_form.is_enabled.label }}
                                     </label>
                                 </div>
+                                <fieldset class="mb-3">
+                                    <legend class="fs-6">وضعیت جایگاه‌های تبلیغاتی</legend>
+                                    {% for field in advertising_script_form %}
+                                    {% if field.name != 'script_text' and field.name != 'is_enabled' %}
+                                    <div class="form-check mb-2">
+                                        {{ field }}
+                                        <label class="form-check-label" for="{{ field.id_for_label }}">
+                                            {{ field.label }}
+                                        </label>
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                </fieldset>
                                 {% if advertising_script.updated_at %}
                                 <p class="small text-muted">
                                     <i class="bi bi-calendar3" aria-hidden="true"></i>
@@ -1467,6 +1486,107 @@
                                 </button>
                             </form>
                         </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade{% if active_section == 'manage-suggestions' %} show active{% endif %}"
+                    id="manage-suggestions" role="tabpanel">
+                    <h3 class="mb-4"><i class="bi bi-stars" aria-hidden="true"></i> مدیریت پیشنهادهای صفحهٔ خانه</h3>
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h4 class="h5"><i class="bi bi-sliders" aria-hidden="true"></i> شیوهٔ نمایش</h4>
+                            <p class="text-muted">
+                                در حالت گزینش‌شده فقط وب‌سایت‌های تأییدشده و حذف‌نشده نمایش داده می‌شوند؛
+                                هر پیشنهاد پس از پایان مدت تعیین‌شده خودکار کنار گذاشته می‌شود.
+                                اگر پیشنهاد فعالی نباشد، این بخش خالی می‌ماند و به حالت خودکار برنمی‌گردد.
+                            </p>
+                            <form method="post" action="{% url 'manage_homepage_suggestions' %}">
+                                {% csrf_token %}
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox"
+                                        id="useCuratedSuggestions" name="use_curated_suggestions"
+                                        {% if homepage_suggestion_settings.use_curated_suggestions %}checked{% endif %}>
+                                    <label class="form-check-label" for="useCuratedSuggestions">
+                                        استفاده از فهرست گزینش‌شده به‌جای پیشنهادهای خودکار
+                                    </label>
+                                </div>
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="bi bi-save" aria-hidden="true"></i> ذخیره شیوهٔ نمایش
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h4 class="h5"><i class="bi bi-plus-circle" aria-hidden="true"></i> افزودن یا تمدید پیشنهاد</h4>
+                            <form method="post" action="{% url 'add_homepage_suggestion' %}">
+                                {% csrf_token %}
+                                <div class="row g-3 align-items-end">
+                                    <div class="col-12 col-lg-7">
+                                        <label class="form-label"
+                                            for="{{ homepage_suggestion_form.website.id_for_label }}">
+                                            {{ homepage_suggestion_form.website.label }}
+                                        </label>
+                                        {{ homepage_suggestion_form.website }}
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-3">
+                                        <label class="form-label"
+                                            for="{{ homepage_suggestion_form.duration_hours.id_for_label }}">
+                                            {{ homepage_suggestion_form.duration_hours.label }}
+                                        </label>
+                                        {{ homepage_suggestion_form.duration_hours }}
+                                        <div class="form-text">{{ homepage_suggestion_form.duration_hours.help_text }}</div>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-2">
+                                        <button class="btn btn-outline-primary w-100" type="submit">
+                                            <i class="bi bi-plus-circle" aria-hidden="true"></i> افزودن
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        {% for suggestion in homepage_suggestions %}
+                        <div class="col-12 col-lg-6">
+                            <article class="card h-100">
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <h4 class="h6 mb-2">
+                                            <a href="{{ suggestion.website.get_absolute_url }}">
+                                                <i class="bi bi-globe2" aria-hidden="true"></i>
+                                                {{ suggestion.website.title }}
+                                            </a>
+                                        </h4>
+                                        {% if suggestion.is_active %}
+                                        <span class="badge bg-success">فعال</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">غیرفعال یا منقضی</span>
+                                        {% endif %}
+                                    </div>
+                                    <p class="small text-muted mb-3">
+                                        مدت: {{ suggestion.duration_hours|to_hindi }} ساعت
+                                        <span class="mx-1" aria-hidden="true">·</span>
+                                        پایان: {{ suggestion.expires_at|to_jalali|to_hindi }}
+                                    </p>
+                                    <form method="post" action="{% url 'remove_homepage_suggestion' suggestion.pk %}"
+                                        class="mt-auto">
+                                        {% csrf_token %}
+                                        <button class="btn btn-sm btn-outline-danger" type="submit"
+                                            aria-label="حذف پیشنهاد {{ suggestion.website.title }}">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                        </div>
+                        {% empty %}
+                        <div class="col-12">
+                            <p class="text-muted" role="status">هنوز وب‌سایتی به فهرست پیشنهادها افزوده نشده است.</p>
+                        </div>
+                        {% endfor %}
                     </div>
                 </div>
 

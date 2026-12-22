@@ -22,6 +22,8 @@ from django.views.decorators.http import require_GET, require_POST
 from django.contrib.admin.views.decorators import staff_member_required
 from .models import (
     AdvertisingScript,
+    HomepageSuggestion,
+    HomepageSuggestionSettings,
     Website,
     WebsiteFavorite,
     WebsiteMedia,
@@ -33,6 +35,7 @@ from .models import (
 from contact.models import Contact
 from .forms import (
     AdvertisingScriptForm,
+    HomepageSuggestionForm,
     WebsiteSubmitForm,
     PublicWebsiteSubmitForm,
     RatingForm,
@@ -159,41 +162,54 @@ def index(request):
 
     featured_websites = []
     if not (category_slug or tag_slug or search):
-        eligible_websites = Website.objects.filter(
-            status=Website.STATUS_APPROVED,
-            is_deleted=False,
-        ).select_related('category')
-        recent_candidates = list(eligible_websites.order_by('-created_at')[:24])
-        random.shuffle(recent_candidates)
-        random_websites = recent_candidates[:2]
-        recent_websites = sorted(
-            recent_candidates,
-            key=lambda website: website.created_at,
-            reverse=True,
-        )[:2]
-        rated_websites = list(
-            eligible_websites.filter(total_ratings__gt=0).order_by(
-                '-average_rating',
-                '-total_ratings',
-                '-created_at',
+        suggestion_settings = HomepageSuggestionSettings.get_configuration()
+        if suggestion_settings.use_curated_suggestions:
+            featured_websites = [
+                suggestion.website
+                for suggestion in HomepageSuggestion.objects.filter(
+                    website__status=Website.STATUS_APPROVED,
+                    website__is_deleted=False,
+                    expires_at__gt=timezone.now(),
+                )
+                .select_related('website', 'website__category')
+                .order_by('-included_at')[:6]
+            ]
+        else:
+            eligible_websites = Website.objects.filter(
+                status=Website.STATUS_APPROVED,
+                is_deleted=False,
+            ).select_related('category')
+            recent_candidates = list(eligible_websites.order_by('-created_at')[:24])
+            random.shuffle(recent_candidates)
+            random_websites = recent_candidates[:2]
+            recent_websites = sorted(
+                recent_candidates,
+                key=lambda website: website.created_at,
+                reverse=True,
             )[:2]
-        )
+            rated_websites = list(
+                eligible_websites.filter(total_ratings__gt=0).order_by(
+                    '-average_rating',
+                    '-total_ratings',
+                    '-created_at',
+                )[:2]
+            )
 
-        selected_ids = set()
-        for website_pool in (
-            random_websites,
-            recent_websites,
-            rated_websites,
-            recent_candidates,
-        ):
-            for website in website_pool:
-                if website.pk not in selected_ids:
-                    featured_websites.append(website)
-                    selected_ids.add(website.pk)
-                    if len(featured_websites) == 6:
-                        break
-            if len(featured_websites) == 6:
-                break
+            selected_ids = set()
+            for website_pool in (
+                random_websites,
+                recent_websites,
+                rated_websites,
+                recent_candidates,
+            ):
+                for website in website_pool:
+                    if website.pk not in selected_ids:
+                        featured_websites.append(website)
+                        selected_ids.add(website.pk)
+                        if len(featured_websites) == 6:
+                            break
+                if len(featured_websites) == 6:
+                    break
 
     paginator = Paginator(websites, 12)
     page_number = request.GET.get('page')
@@ -1037,11 +1053,24 @@ def admin_dashboard(request):
         'manage-users',
         'manage-media',
         'manage-advertising',
+        'manage-suggestions',
     }:
         active_section = 'dashboard-overview'
     is_dashboard_overview = active_section == 'dashboard-overview'
     advertising_script = AdvertisingScript.get_configuration()
     advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
+    homepage_suggestion_settings = HomepageSuggestionSettings.get_configuration()
+    homepage_suggestion_form = HomepageSuggestionForm()
+    homepage_suggestions = list(
+        HomepageSuggestion.objects.select_related('website').order_by('-included_at')
+    )
+    current_time = timezone.now()
+    for suggestion in homepage_suggestions:
+        suggestion.is_active = (
+            suggestion.expires_at > current_time
+            and suggestion.website.status == Website.STATUS_APPROVED
+            and not suggestion.website.is_deleted
+        )
 
     # For the dashboard, we might want to count websites per tag
     # taggit handles this, but we can annotate if needed
@@ -1085,6 +1114,9 @@ def admin_dashboard(request):
         'category_slug': category_slug,
         'advertising_script_form': advertising_script_form,
         'advertising_script': advertising_script,
+        'homepage_suggestion_settings': homepage_suggestion_settings,
+        'homepage_suggestion_form': homepage_suggestion_form,
+        'homepage_suggestions': homepage_suggestions,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
@@ -1266,6 +1298,55 @@ def update_advertising_script(request):
     return redirect(
         f"{reverse('admin_dashboard')}?section=manage-advertising#manage-advertising"
     )
+
+
+def _homepage_suggestions_redirect():
+    return redirect(
+        f"{reverse('admin_dashboard')}?section=manage-suggestions#manage-suggestions"
+    )
+
+
+@require_POST
+@user_passes_test(is_admin)
+def manage_homepage_suggestions(request):
+    setting = HomepageSuggestionSettings.get_configuration()
+    submitted_value = request.POST.get('use_curated_suggestions')
+    if submitted_value not in (None, 'on'):
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _homepage_suggestions_redirect()
+
+    setting.use_curated_suggestions = submitted_value == 'on'
+    setting.save(update_fields=('use_curated_suggestions',))
+    messages.success(request, 'شیوهٔ نمایش پیشنهادهای صفحهٔ خانه ذخیره شد.')
+    return _homepage_suggestions_redirect()
+
+
+@require_POST
+@user_passes_test(is_admin)
+def add_homepage_suggestion(request):
+    form = HomepageSuggestionForm(request.POST)
+    if form.is_valid():
+        HomepageSuggestion.objects.update_or_create(
+            website=form.cleaned_data['website'],
+            defaults={
+                'duration_hours': form.cleaned_data['duration_hours'],
+                'included_at': timezone.now(),
+            },
+        )
+        messages.success(request, 'پیشنهاد وب‌سایت به‌روزرسانی شد.')
+    else:
+        for error in form.errors.values():
+            messages.error(request, ' '.join(error))
+    return _homepage_suggestions_redirect()
+
+
+@require_POST
+@user_passes_test(is_admin)
+def remove_homepage_suggestion(request, pk):
+    suggestion = get_object_or_404(HomepageSuggestion, pk=pk)
+    suggestion.delete()
+    messages.success(request, 'وب‌سایت از پیشنهادهای صفحهٔ خانه حذف شد.')
+    return _homepage_suggestions_redirect()
 
 
 def _review_dashboard_redirect(request):

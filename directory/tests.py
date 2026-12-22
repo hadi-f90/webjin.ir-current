@@ -30,6 +30,8 @@ from unittest.mock import patch, MagicMock
 from PIL import Image
 from .models import (
     AdvertisingScript,
+    HomepageSuggestion,
+    HomepageSuggestionSettings,
     Website,
     WebsiteFavorite,
     WebsiteMedia,
@@ -65,14 +67,20 @@ class SeoMetadataTests(TestCase):
             status=Website.STATUS_APPROVED,
         )
 
-    def test_yektanet_loader_and_reserved_ad_slots_are_rendered(self):
+    def test_story_2_enabled_yektanet_slots_render_without_homepage_inline_slot(self):
         index_response = self.client.get(reverse("index"))
         detail_response = self.client.get(self.website.get_absolute_url())
+        configuration = AdvertisingScript.get_configuration()
 
+        self.assertTrue(configuration.is_index_inline_enabled)
+        self.assertTrue(configuration.is_detail_inline_enabled)
+        self.assertTrue(configuration.is_detail_sidebar_enabled)
+        self.assertTrue(configuration.is_footer_inline_enabled)
         self.assertContains(index_response, "cdn.yektanet.com/superscript/")
-        self.assertContains(index_response, 'data-ad-slot="index-inline"')
+        self.assertNotContains(index_response, 'data-ad-slot="index-inline"')
         self.assertContains(index_response, 'data-ad-slot="footer-inline"')
         self.assertContains(detail_response, 'data-ad-slot="detail-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="detail-sidebar"')
         self.assertContains(detail_response, 'data-ad-slot="footer-inline"')
         self.assertContains(detail_response, "aria-label=\"فضای تبلیغاتی\"")
         custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
@@ -93,6 +101,10 @@ class SeoMetadataTests(TestCase):
             {
                 "script_text": "window.yektanetTestScript = true;",
                 "is_enabled": "on",
+                "is_index_inline_enabled": "on",
+                "is_detail_inline_enabled": "on",
+                "is_detail_sidebar_enabled": "on",
+                "is_footer_inline_enabled": "on",
             },
         )
 
@@ -102,6 +114,10 @@ class SeoMetadataTests(TestCase):
         )
         configuration = AdvertisingScript.objects.get(pk=1)
         self.assertTrue(configuration.is_enabled)
+        self.assertTrue(configuration.is_index_inline_enabled)
+        self.assertTrue(configuration.is_detail_inline_enabled)
+        self.assertTrue(configuration.is_detail_sidebar_enabled)
+        self.assertTrue(configuration.is_footer_inline_enabled)
         self.assertEqual(
             configuration.script_text,
             "window.yektanetTestScript = true;",
@@ -141,6 +157,304 @@ class SeoMetadataTests(TestCase):
 
         index_response = self.client.get(reverse("index"))
         self.assertNotContains(index_response, "window.disabledTestScript")
+
+    def test_story_2_yektanet_slots_can_be_disabled_independently(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.script_text = "window.yektanetSlotTest = true;"
+        configuration.is_enabled = True
+        configuration.is_index_inline_enabled = False
+        configuration.is_detail_inline_enabled = True
+        configuration.is_detail_sidebar_enabled = True
+        configuration.is_footer_inline_enabled = True
+        configuration.save()
+
+        index_response = self.client.get(reverse("index"))
+        detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(index_response, 'data-ad-slot="index-inline"')
+        self.assertContains(index_response, 'data-ad-slot="footer-inline"')
+        self.assertContains(index_response, "window.yektanetSlotTest = true;")
+        self.assertContains(detail_response, 'data-ad-slot="detail-inline"')
+        self.assertContains(detail_response, 'data-ad-slot="detail-sidebar"')
+        self.assertContains(detail_response, 'data-ad-slot="footer-inline"')
+
+        configuration.is_index_inline_enabled = True
+        configuration.is_detail_inline_enabled = False
+        configuration.is_detail_sidebar_enabled = False
+        configuration.is_footer_inline_enabled = False
+        configuration.save()
+        index_response = self.client.get(reverse("index"))
+        detail_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(index_response, 'data-ad-slot="index-inline"')
+        self.assertNotContains(index_response, 'data-ad-slot="footer-inline"')
+        self.assertNotContains(detail_response, 'data-ad-slot="detail-inline"')
+        self.assertNotContains(detail_response, 'data-ad-slot="detail-sidebar"')
+        self.assertNotContains(detail_response, 'data-ad-slot="footer-inline"')
+
+    def test_story_2_staff_can_update_individual_slot_controls(self):
+        staff = User.objects.create_user(
+            username="placement-staff",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.post(
+            reverse("update_advertising_script"),
+            {
+                "script_text": "window.placementTest = true;",
+                "is_enabled": "on",
+                "is_index_inline_enabled": "on",
+                "is_detail_sidebar_enabled": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        configuration = AdvertisingScript.objects.get(pk=1)
+        self.assertTrue(configuration.is_enabled)
+        self.assertTrue(configuration.is_index_inline_enabled)
+        self.assertFalse(configuration.is_detail_inline_enabled)
+        self.assertTrue(configuration.is_detail_sidebar_enabled)
+        self.assertFalse(configuration.is_footer_inline_enabled)
+
+
+class HomepageSuggestionManagementTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.category = Category.objects.create(name='دسته', slug='category')
+        self.websites = [
+            Website.objects.create(
+                title=f'پیشنهاد {index}',
+                slug=f'suggestion-{index}',
+                url=f'https://suggestion-{index}.example',
+                category=self.category,
+                status=Website.STATUS_APPROVED,
+            )
+            for index in range(10)
+        ]
+        self.staff = User.objects.create_user(
+            username='suggestion-staff',
+            password='test-password',
+            is_staff=True,
+        )
+
+    def test_story_1_automatic_suggestions_remain_the_default(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        self.assertFalse(settings.use_curated_suggestions)
+
+        response = self.client.get(reverse('index'))
+        self.assertEqual(len(response.context['featured_websites']), 6)
+
+    def test_story_1_staff_dashboard_renders_accessible_management_controls(self):
+        HomepageSuggestion.objects.create(website=self.websites[0])
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {'section': 'manage-suggestions'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="useCuratedSuggestions"')
+        self.assertContains(response, 'مدت نمایش (ساعت)')
+        self.assertContains(response, 'مدیریت پیشنهادهای صفحهٔ خانه')
+        self.assertContains(response, 'استفاده از فهرست گزینش‌شده')
+        self.assertContains(response, 'حذف پیشنهاد')
+        self.assertContains(response, 'is_index_inline_enabled')
+
+    def test_story_1_curated_suggestions_enforce_lifecycle_expiry_and_limit(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        now = timezone.now()
+        for index, website in enumerate(self.websites[:8]):
+            HomepageSuggestion.objects.create(
+                website=website,
+                duration_hours=24,
+                included_at=now - timedelta(hours=index),
+            )
+        HomepageSuggestion.objects.create(
+            website=self.websites[8],
+            duration_hours=1,
+            included_at=now - timedelta(hours=2),
+        )
+        Website.objects.filter(pk=self.websites[7].pk).update(is_deleted=True)
+        Website.objects.filter(pk=self.websites[9].pk).update(
+            status=Website.STATUS_PENDING,
+        )
+        HomepageSuggestion.objects.create(
+            website=self.websites[9],
+            duration_hours=24,
+            included_at=now,
+        )
+
+        response = self.client.get(reverse('index'))
+        featured = response.context['featured_websites']
+        self.assertEqual(len(featured), 6)
+        self.assertEqual(
+            featured,
+            [self.websites[index] for index in (0, 1, 2, 3, 4, 5)],
+        )
+        filtered_response = self.client.get(
+            reverse('index'),
+            {'search': 'not found'},
+        )
+        self.assertEqual(filtered_response.context['featured_websites'], [])
+
+    def test_story_1_empty_curated_suggestions_do_not_fall_back_to_automatic(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        HomepageSuggestion.objects.create(
+            website=self.websites[0],
+            duration_hours=1,
+            included_at=timezone.now() - timedelta(hours=2),
+        )
+
+        response = self.client.get(reverse('index'))
+        self.assertEqual(response.context['featured_websites'], [])
+        self.assertNotContains(response, 'وب‌سایت‌های پیشنهادی')
+
+    def test_story_1_staff_can_manage_mode_add_renew_and_remove_suggestions(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse('manage_homepage_suggestions'),
+            {'use_curated_suggestions': 'on'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            HomepageSuggestionSettings.get_configuration().use_curated_suggestions
+        )
+
+        response = self.client.post(
+            reverse('add_homepage_suggestion'),
+            {'website': self.websites[0].pk, 'duration_hours': '48'},
+        )
+        self.assertEqual(response.status_code, 302)
+        suggestion = HomepageSuggestion.objects.get(website=self.websites[0])
+        self.assertEqual(suggestion.duration_hours, 48)
+        self.assertEqual(
+            suggestion.expires_at,
+            suggestion.included_at + timedelta(hours=48),
+        )
+        previous_expires_at = suggestion.expires_at
+
+        response = self.client.post(
+            reverse('add_homepage_suggestion'),
+            {'website': self.websites[0].pk, 'duration_hours': '24'},
+        )
+        self.assertEqual(response.status_code, 302)
+        suggestion.refresh_from_db()
+        self.assertEqual(suggestion.duration_hours, 24)
+        self.assertNotEqual(suggestion.expires_at, previous_expires_at)
+        self.assertEqual(
+            suggestion.expires_at,
+            suggestion.included_at + timedelta(hours=24),
+        )
+        response = self.client.post(
+            reverse('remove_homepage_suggestion', args=(suggestion.pk,)),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(HomepageSuggestion.objects.filter(pk=suggestion.pk).exists())
+
+    def test_story_1_suggestion_partial_update_persists_derived_expiry(self):
+        suggestion = HomepageSuggestion.objects.create(
+            website=self.websites[0],
+            duration_hours=48,
+        )
+        previous_expires_at = suggestion.expires_at
+        suggestion.included_at += timedelta(days=1)
+        suggestion.duration_hours = 12
+
+        suggestion.save(update_fields=('included_at', 'duration_hours'))
+        suggestion.refresh_from_db()
+
+        self.assertNotEqual(suggestion.expires_at, previous_expires_at)
+        self.assertEqual(
+            suggestion.expires_at,
+            suggestion.included_at + timedelta(hours=12),
+        )
+
+    def test_story_1_pending_websites_cannot_be_added_to_curated_suggestions(self):
+        self.client.force_login(self.staff)
+        pending_website = Website.objects.create(
+            title='در انتظار',
+            url='https://pending.example',
+            status=Website.STATUS_PENDING,
+        )
+
+        response = self.client.post(
+            reverse('add_homepage_suggestion'),
+            {'website': pending_website.pk, 'duration_hours': '24'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            HomepageSuggestion.objects.filter(website=pending_website).exists()
+        )
+        for duration_hours in ('0', '-1', 'invalid', '1000000000'):
+            with self.subTest(duration_hours=duration_hours):
+                response = self.client.post(
+                    reverse('add_homepage_suggestion'),
+                    {
+                        'website': self.websites[0].pk,
+                        'duration_hours': duration_hours,
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(
+                    HomepageSuggestion.objects.filter(
+                        website=self.websites[0],
+                    ).exists()
+                )
+
+    def test_story_1_suggestion_mutations_require_staff_post_and_csrf(self):
+        paths = (
+            reverse('manage_homepage_suggestions'),
+            reverse('add_homepage_suggestion'),
+            reverse(
+                'remove_homepage_suggestion',
+                args=(HomepageSuggestion.objects.create(website=self.websites[0]).pk,),
+            ),
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 405)
+                self.assertEqual(self.client.post(path).status_code, 302)
+
+        non_staff = User.objects.create_user(
+            username='suggestion-user',
+            password='test-password',
+        )
+        self.client.force_login(non_staff)
+        for path in paths:
+            with self.subTest(path=path, user='non-staff'):
+                self.assertEqual(self.client.post(path).status_code, 302)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.staff)
+        for path in paths:
+            with self.subTest(path=path, csrf='missing'):
+                self.assertEqual(csrf_client.post(path).status_code, 403)
+        self.assertEqual(
+            csrf_client.post(
+                reverse('update_advertising_script'),
+                {'script_text': ''},
+            ).status_code,
+            403,
+        )
+
+
+class SeoMetadataAndSitemapTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.category = Category.objects.create(
+            name="ابزارها",
+            slug="tools",
+        )
+        self.website = Website.objects.create(
+            title="وب‌سایت آزمایشی",
+            url="https://example.com",
+            description="توضیح آزمایشی برای صفحه وب‌سایت.",
+            category=self.category,
+            status=Website.STATUS_APPROVED,
+        )
+
     def test_approved_detail_has_canonical_open_graph_and_json_ld(self):
         response = self.client.get(self.website.get_absolute_url())
 
@@ -4627,7 +4941,7 @@ class WebsiteShareButtonsTests(TestCase):
             'bi-telegram',
             'bi-whatsapp',
             'bi-flag',
-            'bi-star-fill',
+            'bi-star',
             'bi-send',
         ):
             with self.subTest(icon=icon_class):

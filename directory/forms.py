@@ -8,10 +8,13 @@ Phase 0 fix:
 - tags.set() runs only after the Website row has a primary key
 """
 
+from datetime import timedelta
+
 from django import forms
 from django.core.validators import URLValidator
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
+from django.utils import timezone
 from django.utils.text import slugify
 from django.core.files.base import ContentFile
 from io import BytesIO
@@ -27,10 +30,21 @@ from captcha.fields import CaptchaField
 class AdvertisingScriptForm(forms.ModelForm):
     class Meta:
         model = AdvertisingScript
-        fields = ['script_text', 'is_enabled']
+        fields = [
+            'script_text',
+            'is_enabled',
+            'is_index_inline_enabled',
+            'is_detail_inline_enabled',
+            'is_detail_sidebar_enabled',
+            'is_footer_inline_enabled',
+        ]
         labels = {
             'script_text': 'کد جاوااسکریپت تبلیغاتی',
             'is_enabled': 'بارگذاری تبلیغات',
+            'is_index_inline_enabled': 'تبلیغ میان‌صفحهٔ خانه',
+            'is_detail_inline_enabled': 'تبلیغ میان‌صفحهٔ جزئیات',
+            'is_detail_sidebar_enabled': 'تبلیغ کنار جزئیات',
+            'is_footer_inline_enabled': 'تبلیغ پایین صفحه',
         }
         widgets = {
             'script_text': forms.Textarea(
@@ -41,6 +55,19 @@ class AdvertisingScriptForm(forms.ModelForm):
                     'spellcheck': 'false',
                 }
             ),
+            'is_enabled': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_index_inline_enabled': forms.CheckboxInput(
+                attrs={'class': 'form-check-input'}
+            ),
+            'is_detail_inline_enabled': forms.CheckboxInput(
+                attrs={'class': 'form-check-input'}
+            ),
+            'is_detail_sidebar_enabled': forms.CheckboxInput(
+                attrs={'class': 'form-check-input'}
+            ),
+            'is_footer_inline_enabled': forms.CheckboxInput(
+                attrs={'class': 'form-check-input'}
+            ),
         }
 
     def clean_script_text(self):
@@ -50,6 +77,35 @@ class AdvertisingScriptForm(forms.ModelForm):
                 'تگ‌های <script> را وارد نکنید؛ فقط کد جاوااسکریپت داخل تگ را درج کنید.'
             )
         return script_text
+
+
+class HomepageSuggestionForm(forms.Form):
+    website = forms.ModelChoiceField(
+        queryset=Website.objects.filter(
+            status=Website.STATUS_APPROVED,
+            is_deleted=False,
+        ).order_by('title'),
+        label='وب‌سایت',
+        empty_label='یک وب‌سایت تأییدشده انتخاب کنید',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    duration_hours = forms.IntegerField(
+        min_value=1,
+        initial=720,
+        label='مدت نمایش (ساعت)',
+        help_text='مدت نمایش از زمان افزودن یا تمدید پیشنهاد محاسبه می‌شود.',
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
+    )
+
+    def clean_duration_hours(self):
+        duration_hours = self.cleaned_data['duration_hours']
+        try:
+            timezone.now() + timedelta(hours=duration_hours)
+        except OverflowError as error:
+            raise ValidationError(
+                'مدت نمایش از محدودهٔ زمانی قابل پشتیبانی بیشتر است.'
+            ) from error
+        return duration_hours
 
 
 def _compress_uploaded_image(uploaded_image, max_dimensions):

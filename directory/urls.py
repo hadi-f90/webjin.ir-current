@@ -63,6 +63,21 @@ urlpatterns = [
         name='update_advertising_script',
     ),
     path(
+        'admin-dashboard/homepage-suggestions/',
+        views.manage_homepage_suggestions,
+        name='manage_homepage_suggestions',
+    ),
+    path(
+        'admin-dashboard/homepage-suggestions/add/',
+        views.add_homepage_suggestion,
+        name='add_homepage_suggestion',
+    ),
+    path(
+        'admin-dashboard/homepage-suggestions/<int:pk>/remove/',
+        views.remove_homepage_suggestion,
+        name='remove_homepage_suggestion',
+    ),
+    path(
         'admin-dashboard/contact/<int:pk>/status/',
         views.update_contact_spam_status,
         name='update_contact_spam_status',

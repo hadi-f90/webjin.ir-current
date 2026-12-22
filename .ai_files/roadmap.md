@@ -164,10 +164,10 @@ product, security, and Persian-RTL requirements before implementation.
   the left sidebar, cards, and footer). Let staff manage which slots are available to rent, campaign
   dates, capacity, pricing/fee state, disclosure, and campaign controls; keep these placements
   distinct from Yektanet network ads.
-- [ ] Let subscribers request promotion for their own websites. Define subscriber eligibility and
-  commercial terms before launch, and route requests through staff review and campaign setup.
-  Requests or payment must not bypass website moderation, guarantee ranking, or change organic
-  ranking.
+- [ ] Let eligible subscribers submit self-serve promotion and campaign-order requests for their
+  own websites after commercial terms are defined; require staff review and campaign setup before
+  activation. Requests or payment must not bypass website moderation, guarantee placement, or
+  change organic ranking.
 - [ ] Separate paid placement analytics from organic popularity metrics; never alter a site's
   rating, reviews, or organic relevance solely because it is paid.
 
@@ -225,6 +225,8 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Review moderation queue (`is_approved` used consistently; new reviews await staff approval)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
+- [ ] Advertising management MVP: staff can switch homepage suggestions between the existing automatic selection and an approved, non-deleted curated list with per-site expiry; automatic mode remains the default and the six-item display limit remains in force.
+- [ ] Advertising management MVP: staff can independently enable or disable the four existing Yektanet placements while retaining the global script switch.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
 - [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
@@ -244,6 +246,23 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
 - [x] About / FAQ / Terms / contact response handling / footer completion (form feedback retained; staff email replies deferred to Phase 3)
 - [x] Website statistics for staff/owners/public detail: ratings, approved reviews, views, creation date; reports staff-only
+
+### Advertising scope and deferred work
+
+- The advertising-management MVP controls homepage suggestions and the four
+  existing Yektanet placements only. It does not create WebJin-owned rental
+  inventory or advertiser reporting.
+- WebJin-owned inventory and the subscriber promotion/order flow remain tracked
+  in the Phase 2B inventory and promotion items above.
+- [ ] Phase 2B: define disclosed media creatives and per-slot custom scripts
+  separately from the Yektanet network integration.
+- [ ] Phase 2B: if approved, add first-party aggregate ad impressions/clicks
+  and time-window deltas, with advertiser analytics separated from organic
+  popularity metrics.
+- [ ] User-level click attribution is out of scope; do not collect or retain
+  per-user click identities.
+- Website view counts, reviews, and favorites are directory activity, not
+  ad-specific metrics, and must not be presented as ad reporting.
 
 Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metrics-agent**, and **conversion-monetization-agent** as listed in *Agent skills — profitability track*. Add **ad-ops** and **competitive-intel** skills when ads/competitors become active work.
 

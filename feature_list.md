@@ -85,7 +85,11 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Favicon proxy/cache; dark mode
 - Product rate limits; approval emails
 - [x] Bulk admin tools
-- [x] Yektanet display ads in reserved card/footer space; manage WebJin-owned rentable ad slots and subscriber promotion requests separately from network ads
+- [x] Yektanet display ads in reserved card/footer space
+- [ ] Phase 2 advertising-management MVP: switch homepage suggestions between automatic selection and a timed, staff-curated list; independently enable the four existing Yektanet placements (default enabled)
+- [ ] Phase 2B creative uploads and per-slot custom scripts
+- [ ] Phase 2B first-party aggregate ad impressions/clicks, time-window deltas, and advertiser analytics, separate from organic popularity; no user-level click identities
+- Website views, reviews, and favorites are not ad-specific and must not be reported as ad metrics
 - [x] About/FAQ/Terms/contact feedback/footer completion
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
@@ -131,7 +135,7 @@ See `.ai_files/roadmap.md` § Agent skills — profitability track.
 - [ ] Verification, deal, and advertising disclosure pages
 - [ ] Paid submission tracks
 - [ ] Visibly labeled featured placement
-- [ ] WebJin-owned ad-slot inventory with auditable rental campaigns and subscriber promotion requests
+- [ ] WebJin-owned ad-slot inventory with auditable rental campaigns (dates, capacity, pricing, disclosure); eligible subscribers can submit self-serve promotion and campaign-order requests for staff review/setup before activation, without bypassing moderation or organic ranking
 - [ ] Deal/offer module
 - [ ] Separation of paid-placement and organic analytics
 
