@@ -1,4 +1,8 @@
+{% load website_tags %}
+{% advertising_slot_enabled ad_slot_name|default:'common' as is_ad_slot_enabled %}
+{% if is_ad_slot_enabled %}
 <aside class="ad-slot {{ ad_slot_class|default:'ad-slot-wide' }}" data-ad-slot="{{ ad_slot_name|default:'common' }}"
     aria-label="فضای تبلیغاتی">
     <span class="ad-slot-label">تبلیغ</span>
 </aside>
+{% endif %}

@@ -16,6 +16,20 @@ def advertising_script():
     return configuration.script_text
 
 
+@register.simple_tag
+def advertising_slot_enabled(slot_name):
+    setting_names = {
+        'index-inline': 'is_index_inline_enabled',
+        'detail-inline': 'is_detail_inline_enabled',
+        'detail-sidebar': 'is_detail_sidebar_enabled',
+        'footer-inline': 'is_footer_inline_enabled',
+    }
+    setting_name = setting_names.get(slot_name)
+    if not setting_name:
+        return False
+    return getattr(AdvertisingScript.get_configuration(), setting_name)
+
+
 @register.filter
 def website_icon(website, size=32):
     if not website:
