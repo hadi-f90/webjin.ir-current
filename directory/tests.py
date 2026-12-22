@@ -1733,6 +1733,15 @@ class CspNonceTests(CspNonceAssertionsMixin, TestCase):
 
         self.assert_csp_nonce_matches_header(response)
 
+    def test_user_dashboard_delete_modal_script_uses_csp_nonce(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assert_csp_nonce_matches_header(response)
+        self.assertContains(response, 'deleteWebsiteModal.addEventListener', html=False)
+        self.assertContains(response, 'deleteWebsiteMessage.textContent', html=False)
+
     def test_index_page_csp_nonce_matches_header_and_uses_safe_text_rendering(self):
         response = self.client.get(reverse('index'))
 
@@ -1936,7 +1945,31 @@ class UserDashboardViewTests(TestCase):
         )
         self.assertContains(response, 'target="_blank" rel="noopener"')
         self.assertContains(response, 'class="table-responsive"')
-        self.assertContains(response, 'btn-outline-info text-nowrap mb-2')
+        self.assertContains(response, 'aria-label="بررسی سئو برای My Site"')
+        self.assertContains(response, 'bi-graph-up-arrow')
+        self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
+        self.assertContains(response, 'bi-trash')
+
+    def test_dashboard_delete_button_opens_confirmation_modal_with_optional_reason(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+        delete_url = reverse('delete_my_website', kwargs={'pk': self.website.pk})
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-bs-target="#deleteWebsiteModal"')
+        self.assertContains(response, f'data-delete-url="{delete_url}"')
+        self.assertContains(response, 'data-website-title="My Site"')
+        self.assertContains(response, 'id="deleteWebsiteModal"')
+        self.assertContains(response, 'aria-labelledby="deleteWebsiteModalTitle"')
+        self.assertContains(response, 'id="deleteWebsiteForm" method="post"')
+        self.assertContains(response, 'name="deletion_reason"')
+        self.assertContains(response, 'id="deleteWebsiteReason"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'data-bs-dismiss="modal">انصراف</button>')
+        self.assertEqual(content.count('name="deletion_reason"'), 1)
+        self.assertNotContains(response, f'action="{delete_url}"')
 
     def test_dashboard_omits_seo_check_for_non_public_website(self):
         self.client.force_login(self.user)
@@ -1977,6 +2010,12 @@ class UserDashboardViewTests(TestCase):
             ['وب‌سایت از فهرست اصلی شما حذف شد.'],
         )
         self.assertRedirects(response, reverse('user_dashboard'))
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(dashboard_response, 'bi-arrow-counterclockwise')
+        self.assertContains(
+            dashboard_response,
+            'aria-label="بازگردانی My Site"',
+        )
 
     def test_delete_review_requires_post_and_owner_authentication(self):
         review = Review.objects.create(
@@ -1992,6 +2031,13 @@ class UserDashboardViewTests(TestCase):
         self.assertTrue(Review.objects.filter(pk=review.pk).exists())
 
         self.client.force_login(self.user)
+        dashboard_response = self.client.get(reverse('user_dashboard'))
+        self.assertContains(dashboard_response, 'bi-trash')
+        self.assertContains(
+            dashboard_response,
+            f'aria-label="حذف دیدگاه درباره {review.website.title}"',
+        )
+
         response = self.client.get(
             reverse('delete_my_review', kwargs={'pk': review.pk})
         )
@@ -3787,7 +3833,11 @@ class WebsiteViewCountTests(TestCase):
         response = self.client.get(reverse('user_dashboard'))
 
         self.assertContains(response, 'امتیاز: ۳.۰ از ۵ (۱)')
-        self.assertContains(response, 'دیدگاه: ۱؛ بازدید: ۰')
+        self.assertContains(response, 'دیدگاه: ۱')
+        self.assertContains(response, 'بازدید: ۰')
+        self.assertContains(response, 'bi-star-fill')
+        self.assertContains(response, 'bi-chat-dots')
+        self.assertContains(response, 'bi-eye')
         self.assertContains(
             response,
             to_hindi(to_jalali(self.website.created_at)),
@@ -3846,6 +3896,19 @@ class WebsiteFavoriteTests(TestCase):
 
         self.assertNotContains(response, self.website.title)
         self.assertEqual(response.context['favorite_websites'].count(), 0)
+
+    def test_dashboard_favorite_removal_uses_accessible_icon_button(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'bi-bookmark-x')
+        self.assertContains(
+            response,
+            'aria-label="حذف Favorite Website از علاقه‌مندی‌ها"',
+        )
+        self.assertContains(response, 'visually-hidden">حذف از علاقه‌مندی‌ها</span>')
 
     def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
         favorite_url = reverse(

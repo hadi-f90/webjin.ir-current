@@ -227,6 +227,8 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
 - [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
+- [x] User dashboard: icon-led statistics and icon-only actions with accessible names
+- [x] User dashboard website deletion: confirmation dialog with an optional reason
 - [x] Adapt the supplied compact homepage design into the live index while preserving search suggestions, combined filters, recommendations, approved media, ads, empty states, and pagination
 - [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
 - [x] Dark mode toggle

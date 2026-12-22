@@ -9,6 +9,8 @@ Owners and staff need to remove websites from public discovery without permanent
      - [ ] Owner and staff delete actions are POST-only and CSRF-protected.
      - [ ] Deletion sets `is_deleted`, `deleted_at`, `deleted_by`, and the trimmed optional `deletion_reason`; it does not change `pending`, `approved`, or `rejected` status.
      - [ ] Staff can move any non-deleted website to trash; an owner can move only their own.
+     - [ ] The user dashboard shows a single delete button in each owned website row; its confirmation dialog identifies the website and contains the optional reason field.
+     - [ ] Canceling the dialog leaves the website unchanged; confirming submits the existing delete action with POST, CSRF, and the entered reason.
      - [ ] Django admin cannot permanently delete websites or directly alter trash metadata; use the staff dashboard for trash actions.
      - [ ] Public index, category/tag counts, website search results, website details, and related-site results exclude trashed websites.
      - [ ] A public visitor receives 404 for a trashed website detail page.
@@ -25,7 +27,7 @@ Owners and staff need to remove websites from public discovery without permanent
      - [ ] After owner deletion, the dashboard says `وب‌سایت از فهرست اصلی شما حذف شد.` without claiming permanent erasure.
 
 ## In Scope / Out of Scope
-- In scope: reversible website deletion, actor/time/reason metadata, owner and staff trash views, restore permissions, and excluding trash from public discovery.
+- In scope: reversible website deletion, actor/time/reason metadata, owner and staff trash views, restore permissions, deletion confirmation with an optional reason, and excluding trash from public discovery.
 - Out of scope: hard deletion, a separate deletion-history table, rejection reasons, changing moderation status values, or allowing owners to restore a staff-deleted website.
 
 ## Assumptions / Open Questions
@@ -43,7 +45,10 @@ Owners and staff need to remove websites from public discovery without permanent
 | Reverse relation | `deleted_websites` | English plural `snake_case` noun |
 | View | `restore_website_ajax` | English action name ending `_ajax`; staff AJAX path under `/ajax/` |
 | View | `restore_my_website` | English action name in `snake_case` |
+| DOM id | `deleteWebsiteModal`, `deleteWebsiteModalTitle`, `deleteWebsiteMessage`, `deleteWebsiteForm`, `deleteWebsiteReason` | English `camelCase`; action/entity/element |
+| Data attributes | `data-delete-url`, `data-website-title` | English kebab-case; mirrors JavaScript dataset properties |
 
 ## Revision Notes
 - 2026-11-24: Owner decision: use soft deletion with an optional reason; staff can restore any record, while an owner can restore only a record that owner deleted. Record the deleting user.
 - 2026-11-24: Owner-facing confirmation uses concise, accurate wording that describes removal from the main list without exposing implementation terminology or claiming permanent erasure.
+- 2026-12-22: Owner dashboard deletion now starts from a single row button and collects confirmation and the optional reason in a modal.

@@ -3,6 +3,7 @@
 {% block title %}پنل کاربری{% endblock %}
 
 {% block content %}
+<div class="user-dashboard">
 <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h4 mb-0">پنل کاربری</h1>
     <a class="btn btn-sm btn-primary" href="{% url 'submit_website' %}">
@@ -27,15 +28,20 @@
                             {% else %}
                             <span class="text-muted">این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.</span>
                             {% endif %}
-                            <small class="d-block text-muted">{{ favorite.created_at|to_jalali|to_hindi }}</small>
+                            <small class="d-block text-muted">
+                                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                {{ favorite.created_at|to_jalali|to_hindi }}
+                            </small>
                         </div>
                         <form method="post"
                             action="{% url 'toggle_favorite_website' favorite.website.slug %}">
                             {% csrf_token %}
                             <input type="hidden" name="return_to" value="dashboard">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <button type="submit" class="btn btn-sm btn-outline-danger dashboard-icon-button"
+                                aria-label="{% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}حذف {{ favorite.website.title }} از علاقه‌مندی‌ها{% else %}حذف علاقه‌مندی{% endif %}"
+                                title="حذف از علاقه‌مندی‌ها">
                                 <i class="bi bi-bookmark-x" aria-hidden="true"></i>
-                                حذف از علاقه‌مندی‌ها
+                                <span class="visually-hidden">حذف از علاقه‌مندی‌ها</span>
                             </button>
                         </form>
                     </li>
@@ -60,11 +66,11 @@
                 <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>عنوان</th>
-                            <th>وضعیت</th>
-                            <th>تاریخ</th>
-                            <th>آمار</th>
-                            <th>عملیات</th>
+                            <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                            <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
+                            <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                            <th><i class="bi bi-bar-chart" aria-hidden="true"></i> آمار</th>
+                            <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -75,36 +81,58 @@
                             </td>
                             <td>
                                 {% if website.status == 'approved' %}
-                                <span class="badge bg-success">تأیید شده</span>
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید شده
+                                </span>
                                 {% elif website.status == 'pending' %}
-                                <span class="badge bg-warning">در انتظار</span>
+                                <span class="badge bg-warning">
+                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> در انتظار
+                                </span>
                                 {% else %}
-                                <span class="badge bg-danger">رد شده</span>
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-x-circle" aria-hidden="true"></i> رد شده
+                                </span>
                                 {% endif %}
                             </td>
-                            <td>{{ website.created_at|to_jalali|to_hindi }}</td>
                             <td>
-                                <small class="d-flex flex-column">
-                                    <span>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
-                                    <span>دیدگاه: {{ website.approved_review_count|to_hindi }}؛ بازدید: {{ website.view_count|to_hindi }}</span>
+                                <i class="bi bi-calendar3 text-secondary" aria-hidden="true"></i>
+                                {{ website.created_at|to_jalali|to_hindi }}
+                            </td>
+                            <td>
+                                <small class="dashboard-statistics">
+                                    <span>
+                                        <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
+                                        امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})
+                                    </span>
+                                    <span>
+                                        <i class="bi bi-chat-dots text-primary" aria-hidden="true"></i>
+                                        دیدگاه: {{ website.approved_review_count|to_hindi }}
+                                    </span>
+                                    <span>
+                                        <i class="bi bi-eye text-secondary" aria-hidden="true"></i>
+                                        بازدید: {{ website.view_count|to_hindi }}
+                                    </span>
                                 </small>
                             </td>
                             <td>
                                 {% if website.status == 'approved' and not website.is_deleted %}
                                 {% url 'website_detail' website.slug as website_detail_path %}
-                                <a class="btn btn-sm btn-outline-info text-nowrap mb-2"
+                                <a class="btn btn-sm btn-outline-info dashboard-icon-button mb-2"
                                     href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
-                                    target="_blank" rel="noopener">
-                                    <i class="bi bi-search" aria-hidden="true"></i> بررسی سئو
+                                    target="_blank" rel="noopener"
+                                    aria-label="بررسی سئو برای {{ website.title }}" title="بررسی سئو">
+                                    <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+                                    <span class="visually-hidden">بررسی سئو</span>
                                 </a>
                                 {% endif %}
-                                <form method="post" action="{% url 'delete_my_website' website.pk %}">
-                                    {% csrf_token %}
-                                    <label class="form-label small" for="deletionReason{{ website.pk }}">دلیل حذف (اختیاری)</label>
-                                    <textarea class="form-control form-control-sm mb-2" id="deletionReason{{ website.pk }}"
-                                        name="deletion_reason" rows="2"></textarea>
-                                    <button type="submit" class="btn btn-sm btn-danger">حذف از فهرست</button>
-                                </form>
+                                <button type="button" class="btn btn-sm btn-danger dashboard-icon-button"
+                                    data-bs-toggle="modal" data-bs-target="#deleteWebsiteModal"
+                                    data-delete-url="{% url 'delete_my_website' website.pk %}"
+                                    data-website-title="{{ website.title }}"
+                                    aria-label="حذف {{ website.title }} از فهرست" title="حذف از فهرست">
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                    <span class="visually-hidden">حذف از فهرست</span>
+                                </button>
                             </td>
                         </tr>
                         {% endfor %}
@@ -127,10 +155,10 @@
                     <table class="table table-sm align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>عنوان</th>
-                                <th>دلیل</th>
-                                <th>انتقال‌دهنده</th>
-                                <th>عملیات</th>
+                                <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
+                                <th><i class="bi bi-info-circle" aria-hidden="true"></i> دلیل</th>
+                                <th><i class="bi bi-person" aria-hidden="true"></i> انتقال‌دهنده</th>
+                                <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -147,7 +175,11 @@
                                     {% if website.deleted_by_id == user.id %}
                                     <form method="post" action="{% url 'restore_my_website' website.pk %}">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-success">بازگردانی</button>
+                                        <button type="submit" class="btn btn-sm btn-success dashboard-icon-button"
+                                            aria-label="بازگردانی {{ website.title }}" title="بازگردانی">
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                            <span class="visually-hidden">بازگردانی</span>
+                                        </button>
                                     </form>
                                     {% else %}
                                     <span class="text-muted">بازگردانی فقط با دسترسی کارکنان</span>
@@ -177,13 +209,20 @@
                 <div class="border-bottom pb-3 mb-3">
                     <strong>{{ review.website.title }}</strong>
                     <p class="mb-1">{{ review.content }}</p>
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                     <small class="text-muted">
+                        <i class="bi bi-calendar3" aria-hidden="true"></i>
                         {{ review.created_at|to_jalali|to_hindi }}
-                        <form method="post" action="{% url 'delete_my_review' review.pk %}" class="d-inline">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-link btn-sm text-danger p-0">حذف</button>
-                        </form>
                     </small>
+                    <form method="post" action="{% url 'delete_my_review' review.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger dashboard-icon-button"
+                            aria-label="حذف دیدگاه درباره {{ review.website.title }}" title="حذف دیدگاه">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                            <span class="visually-hidden">حذف</span>
+                        </button>
+                    </form>
+                    </div>
                 </div>
                 {% endfor %}
                 {% else %}
@@ -193,4 +232,71 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="deleteWebsiteModal" tabindex="-1"
+    aria-labelledby="deleteWebsiteModalTitle" aria-describedby="deleteWebsiteMessage" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="deleteWebsiteForm" method="post">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="deleteWebsiteModalTitle">تأیید حذف وب‌سایت</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="deleteWebsiteMessage" class="mb-3">
+                        برای ادامه، حذف این وب‌سایت را تأیید کنید.
+                    </p>
+                    <label class="form-label" for="deleteWebsiteReason">دلیل حذف (اختیاری)</label>
+                    <textarea id="deleteWebsiteReason" name="deletion_reason"
+                        class="form-control" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash" aria-hidden="true"></i> تأیید و حذف
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ request.csp_nonce }}">
+    const deleteWebsiteModal = document.getElementById('deleteWebsiteModal');
+
+    if (deleteWebsiteModal) {
+        const deleteWebsiteForm = document.getElementById('deleteWebsiteForm');
+        const deleteWebsiteMessage = document.getElementById('deleteWebsiteMessage');
+        const deleteWebsiteReason = document.getElementById('deleteWebsiteReason');
+
+        deleteWebsiteModal.addEventListener('show.bs.modal', function (event) {
+            const deleteButton = event.relatedTarget;
+            if (!(deleteButton instanceof HTMLElement)) {
+                return;
+            }
+
+            const deleteUrl = deleteButton.dataset.deleteUrl;
+            if (!deleteUrl) {
+                console.error('Missing delete URL for the dashboard confirmation dialog.');
+                return;
+            }
+
+            const actionUrl = new URL(deleteUrl, window.location.origin);
+            if (actionUrl.origin !== window.location.origin) {
+                console.error('Refusing to submit the dashboard delete form to another origin.');
+                return;
+            }
+
+            const websiteTitle = deleteButton.dataset.websiteTitle || '';
+            deleteWebsiteForm.action = actionUrl.pathname + actionUrl.search;
+            deleteWebsiteMessage.textContent =
+                `آیا از حذف «${websiteTitle}» از فهرست اصلی مطمئن هستید؟ این وب‌سایت به بخش حذف‌شده‌ها منتقل می‌شود.`;
+            deleteWebsiteReason.value = '';
+        });
+    }
+</script>
 {% endblock %}

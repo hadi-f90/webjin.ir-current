@@ -1,6 +1,6 @@
 # Feature list & bug tracker — WebJin (وب‌جین)
 
-**Updated:** 2026-12-11
+**Updated:** 2026-12-22
 **Phase 0:** complete
 **Phase 1:** complete as of 2026-12-02
 **Current focus:** Phase 2
@@ -70,6 +70,8 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
 - [x] Let users change their existing website rating from the detail page
 - [x] Compact RTL redesign across public, detail, account, staff, static, contact, success, and error templates while retaining existing workflows
+- [x] User dashboard icon actions with accessible names and icon-led website statistics
+- [x] Confirm user-dashboard website deletion in a dialog with an optional reason
 - [x] Compact homepage with horizontal category/tag filters, featured recommendations, and responsive website cards
 - [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
