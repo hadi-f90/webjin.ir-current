@@ -70,7 +70,6 @@ class SeoMetadataTests(TestCase):
         detail_response = self.client.get(self.website.get_absolute_url())
 
         self.assertContains(index_response, "cdn.yektanet.com/superscript/")
-        self.assertContains(index_response, 'data-ad-slot="index-inline"')
         self.assertContains(index_response, 'data-ad-slot="footer-inline"')
         self.assertContains(detail_response, 'data-ad-slot="detail-inline"')
         self.assertContains(detail_response, 'data-ad-slot="footer-inline"')

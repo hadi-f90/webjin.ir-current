@@ -79,8 +79,6 @@
         {% endfor %}
     </nav>
 
-    {% include '_ad_slot.html' with ad_slot_name='index-inline' ad_slot_class='ad-slot-wide mb-3' %}
-
     {% if not request.GET.search and not category_slug and not tag_slug and featured_websites %}
     <section class="wj-featured mb-3" aria-labelledby="featuredWebsitesTitle">
         <div class="wj-featured-heading">
