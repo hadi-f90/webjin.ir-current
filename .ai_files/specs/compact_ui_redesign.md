@@ -11,6 +11,7 @@ WebJin's public, account, and staff pages use inconsistent layouts and excess sp
 2. As a visitor, I want a compact website detail page, so that I can evaluate a website and use its existing actions without losing context.
    - Acceptance criteria:
      - [x] Approved media, category/tags, country, rating and review counts, view count, creation date, owner-contact privacy, and report privacy retain their current visibility rules.
+     - [x] Detail thumbnails and screenshots are centered, responsive, and limited to 90% of their column width with a 480px maximum.
      - [x] Existing edit/restore, visit, favorite, share, report, rate, review, related-website, and advertising interactions remain operable through their current routes and POST forms.
 3. As a visitor or registered user, I want compact forms and account pages, so that submission, contact, authentication, editing, favorites, website management, deletion/restore, and review management remain straightforward.
    - Acceptance criteria:

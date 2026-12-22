@@ -90,6 +90,14 @@
                                 </small>
                             </td>
                             <td>
+                                {% if website.status == 'approved' and not website.is_deleted %}
+                                {% url 'website_detail' website.slug as website_detail_path %}
+                                <a class="btn btn-sm btn-outline-info text-nowrap mb-2"
+                                    href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
+                                    target="_blank" rel="noopener">
+                                    <i class="bi bi-search" aria-hidden="true"></i> بررسی سئو
+                                </a>
+                                {% endif %}
                                 <form method="post" action="{% url 'delete_my_website' website.pk %}">
                                     {% csrf_token %}
                                     <label class="form-label small" for="deletionReason{{ website.pk }}">دلیل حذف (اختیاری)</label>

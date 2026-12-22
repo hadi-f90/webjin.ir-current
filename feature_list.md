@@ -65,8 +65,10 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 ## Phase 2+ (summary — see roadmap)
 - [x] SEO: per-page meta, Open Graph, sitemap, structured data
 - [x] Fix staff access and keyword editing in django-check-seo
+- [x] Add owner-scoped read-only SEO checks on approved detail pages and the submitter dashboard
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [x] Let users change their existing website rating from the detail page
 - [x] Compact RTL redesign across public, detail, account, staff, static, contact, success, and error templates while retaining existing workflows
 - [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)

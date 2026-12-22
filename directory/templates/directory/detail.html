@@ -77,10 +77,6 @@
                         {{ website|website_icon:56 }}
                         <div class="website-detail-heading">
                             <h1>{{ website.title }}</h1>
-                            <div class="website-detail-url-line">
-                                <a class="website-detail-url" href="{{ website.url }}" target="_blank"
-                                    rel="noopener noreferrer">{{ website.url }}</a>
-                            </div>
                         </div>
                         <div class="website-detail-actions">
                             {% if not website.is_deleted %}
@@ -88,6 +84,15 @@
                                 class="btn btn-primary btn-sm website-detail-icon-button website-detail-visit-button"
                                 aria-label="بازدید از وب‌سایت" title="بازدید از وب‌سایت">
                                 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                            </a>
+                            {% endif %}
+                            {% if website.status == 'approved' and not website.is_deleted and can_edit_website %}
+                            {% url 'website_detail' website.slug as website_detail_path %}
+                            <a class="btn btn-sm btn-outline-info website-detail-icon-button"
+                                href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
+                                target="_blank" rel="noopener"
+                                aria-label="بررسی سئو" title="بررسی سئو">
+                                <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
                             </a>
                             {% endif %}
                             {% if can_edit_website %}
@@ -115,6 +120,10 @@
                                 <i class="bi bi-bookmark-plus" aria-hidden="true"></i>
                             </a>
                             {% endif %}
+                        </div>
+                        <div class="website-detail-url-line">
+                            <a class="website-detail-url" href="{{ website.url }}" target="_blank"
+                                rel="noopener noreferrer">{{ website.url }}</a>
                         </div>
                     </div>
 
@@ -272,23 +281,25 @@
                         {% if user.is_authenticated %}
                         {% if user_rating %}
                         <span class="text-success">{{ user_rating.rating|to_hindi }} از ۵ امتیاز</span>
-                        {% else %}
+                        {% endif %}
                         <form method="post" action="{% url 'rate_website' website.slug %}"
-                            class="website-detail-rating-form" aria-label="امتیازدهی">
+                            class="website-detail-rating-form"
+                            aria-label="{% if user_rating %}تغییر امتیاز{% else %}امتیازدهی{% endif %}">
                             {% csrf_token %}
                             <fieldset>
-                                <legend class="visually-hidden">انتخاب امتیاز</legend>
+                                <legend class="visually-hidden">برای ثبت یا تغییر، امتیاز را انتخاب کنید</legend>
                                 {% for i in "12345" %}
                                 <button type="submit" name="rating" value="{{ forloop.counter }}"
                                     class="btn btn-link website-detail-rating-button"
                                     aria-label="امتیاز {{ forloop.counter|to_hindi }} از ۵"
-                                    title="امتیاز {{ forloop.counter|to_hindi }} از ۵">
-                                    <i class="bi bi-star-fill" aria-hidden="true"></i>
+                                    title="امتیاز {{ forloop.counter|to_hindi }} از ۵"
+                                    aria-pressed="{% if user_rating and user_rating.rating == forloop.counter %}true{% else %}false{% endif %}">
+                                    <i class="bi {% if user_rating and forloop.counter <= user_rating.rating %}bi-star-fill{% else %}bi-star{% endif %}"
+                                        aria-hidden="true"></i>
                                 </button>
                                 {% endfor %}
                             </fieldset>
                         </form>
-                        {% endif %}
                         {% else %}
                         <small class="text-muted">
                             برای امتیازدهی و دیدگاه باید <a href="{% url 'login' %}">وارد شوید</a>

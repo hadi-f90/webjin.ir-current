@@ -1282,7 +1282,76 @@ class WebsiteDetailViewTests(TestCase):
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         self.assertEqual(response.status_code, 200)
 
+    def test_detail_seo_check_is_available_to_owner_and_staff(self):
+        self.website.created_by = self.user
+        self.website.save(update_fields=('created_by',))
+        self.client.force_login(self.user)
+
+        owner_response = self.client.get(self.website.get_absolute_url())
+        seo_url = (
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"'
+        )
+        self.assertContains(owner_response, seo_url)
+        self.assertContains(owner_response, 'target="_blank" rel="noopener"')
+        self.assertContains(
+            owner_response,
+            'class="btn btn-sm btn-outline-info website-detail-icon-button"',
+        )
+        self.assertContains(owner_response, 'aria-label="بررسی سئو" title="بررسی سئو"')
+        self.assertContains(owner_response, 'bi-graph-up-arrow')
+        self.assertNotContains(owner_response, 'website-detail-seo-action')
+
+        staff_user = User.objects.create_user(
+            'detail-seo-staff',
+            password='pass12345',
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        staff_response = self.client.get(self.website.get_absolute_url())
+        self.assertContains(staff_response, seo_url)
+
+        self.client.logout()
+        anonymous_response = self.client.get(self.website.get_absolute_url())
+        self.assertNotContains(anonymous_response, '/django-check-seo/?page=')
+
+    def test_detail_seo_check_is_hidden_for_deleted_website(self):
+        self.website.created_by = self.user
+        self.website.is_deleted = True
+        self.website.save(update_fields=('created_by', 'is_deleted'))
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/django-check-seo/?page=')
+
+    def test_detail_url_uses_own_row_beneath_title(self):
+        from bs4 import BeautifulSoup
+
+        response = self.client.get(self.website.get_absolute_url())
+        content = response.content.decode()
+        header_start = content.index('class="website-detail-header"')
+        title_position = content.index('<h1>', header_start)
+        actions_position = content.index('class="website-detail-actions"', header_start)
+        url_position = content.index('class="website-detail-url-line"', header_start)
+
+        self.assertLess(title_position, actions_position)
+        self.assertLess(actions_position, url_position)
+
+        soup = BeautifulSoup(content, "html.parser")
+        header = soup.select_one(".website-detail-header")
+        self.assertIsNotNone(header.select_one(".website-detail-actions"))
+        self.assertIsNotNone(header.select_one(".website-detail-url-line"))
+
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"icon heading actions"\n        ". url url"', custom_css)
+        self.assertIn(".website-detail-url-line {\n    grid-area: url;", custom_css)
+
     def test_detail_uses_compact_layout_without_nested_container(self):
+        from bs4 import BeautifulSoup
+
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         content = response.content.decode()
 
@@ -1291,11 +1360,29 @@ class WebsiteDetailViewTests(TestCase):
         self.assertIn('class="website-detail-meta"', content)
         self.assertIn('website-detail-sidebar', content)
 
+        soup = BeautifulSoup(content, "html.parser")
+        row = soup.select_one(".website-detail-page > .row")
+        main_column = soup.select_one(".website-detail-page > .row > main.col-lg-8")
+        sidebar = soup.select_one(
+            ".website-detail-page > .row > aside.website-detail-sidebar"
+        )
+        self.assertIsNotNone(row)
+        self.assertIsNotNone(main_column)
+        self.assertIsNotNone(sidebar)
+        self.assertIs(main_column.parent, row)
+        self.assertIs(sidebar.parent, row)
+
         custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
         self.assertIn("--website-detail-brand: #2563eb", custom_css)
         self.assertIn("border-radius: 12px", custom_css)
         self.assertIn("border-radius: 11px", custom_css)
         self.assertIn("font-size: 20px", custom_css)
+        image_styles = (
+            custom_css.split(".website-detail-image {", 1)[1].split("}", 1)[0]
+        )
+        self.assertIn("width: 90%;", image_styles)
+        self.assertIn("max-width: 480px;", image_styles)
+        self.assertIn("margin-inline: auto;", image_styles)
 
     def test_detail_view_404_for_pending(self):
         """Test detail view returns 404 for pending website."""
@@ -1817,9 +1904,26 @@ class UserDashboardViewTests(TestCase):
     def test_dashboard_shows_user_websites(self):
         """Test dashboard shows user's websites."""
         self.client.login(username='testuser', password='pass123')
+        self.website.status = Website.STATUS_APPROVED
+        self.website.save(update_fields=('status',))
         response = self.client.get(reverse('user_dashboard'))
 
         self.assertContains(response, 'My Site')
+        self.assertContains(
+            response,
+            f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"',
+        )
+        self.assertContains(response, 'target="_blank" rel="noopener"')
+        self.assertContains(response, 'class="table-responsive"')
+        self.assertContains(response, 'btn-outline-info text-nowrap mb-2')
+
+    def test_dashboard_omits_seo_check_for_non_public_website(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/django-check-seo/?page=')
 
     def test_delete_website_requires_post(self):
         self.client.force_login(self.user)
@@ -2001,6 +2105,39 @@ class RatingViewTests(TestCase):
         ratings = Rating.objects.filter(user=self.user, website=self.website)
         self.assertEqual(ratings.count(), 1)
         self.assertEqual(ratings.first().rating, 5)
+
+    def test_existing_rating_is_visible_and_changeable_on_detail_page(self):
+        rating = Rating.objects.create(
+            website=self.website,
+            user=self.user,
+            rating=3,
+        )
+        self.website.update_rating()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+        content = response.content.decode()
+
+        self.assertContains(response, 'aria-label="تغییر امتیاز"')
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertEqual(content.count('class="bi bi-star-fill"'), 3)
+        self.assertEqual(content.count('name="rating" value='), 5)
+
+        update_response = self.client.post(
+            reverse('rate_website', kwargs={'slug': self.website.slug}),
+            {'rating': '5'},
+        )
+
+        rating.refresh_from_db()
+        self.website.refresh_from_db()
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(rating.rating, 5)
+        self.assertEqual(
+            Rating.objects.filter(user=self.user, website=self.website).count(),
+            1,
+        )
+        self.assertEqual(self.website.average_rating, Decimal('5.00'))
+        self.assertEqual(self.website.total_ratings, 1)
 
     def test_invalid_rating_shows_feedback(self):
         self.client.force_login(self.user)
@@ -3790,6 +3927,73 @@ class StaffSEOCheckerAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('Selected SEO page', response.context['text'])
 
+    def test_story_5_owner_can_check_own_approved_page_without_keyword_editing(self):
+        owner = User.objects.create_user('seo-page-owner', password='pass12345')
+        website = Website.objects.create(
+            title='Owner SEO page',
+            url='https://owner-seo-page.example',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': website.slug})},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Owner SEO page', response.context['text'])
+        self.assertFalse(response.context['keywords_editable'])
+
+    def test_story_5_owner_cannot_check_other_or_non_public_page(self):
+        owner = User.objects.create_user('seo-scope-owner', password='pass12345')
+        other_owner = User.objects.create_user('seo-other-owner', password='pass12345')
+        other_website = Website.objects.create(
+            title='Other owner SEO page',
+            url='https://other-owner.example',
+            status=Website.STATUS_APPROVED,
+            created_by=other_owner,
+        )
+        pending_website = Website.objects.create(
+            title='Pending owner SEO page',
+            url='https://pending-owner.example',
+            status=Website.STATUS_PENDING,
+            created_by=owner,
+        )
+        deleted_website = Website.objects.create(
+            title='Deleted owner SEO page',
+            url='https://deleted-owner.example',
+            status=Website.STATUS_APPROVED,
+            created_by=owner,
+            is_deleted=True,
+        )
+        self.client.force_login(owner)
+
+        other_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': other_website.slug})},
+        )
+        pending_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': pending_website.slug})},
+        )
+        deleted_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('website_detail', kwargs={'slug': deleted_website.slug})},
+        )
+        arbitrary_response = self.client.get(
+            '/django-check-seo/',
+            {'page': reverse('login')},
+        )
+        unspecified_response = self.client.get('/django-check-seo/')
+
+        self.assertEqual(other_response.status_code, 403)
+        self.assertEqual(pending_response.status_code, 403)
+        self.assertEqual(deleted_response.status_code, 403)
+        self.assertEqual(arbitrary_response.status_code, 403)
+        self.assertEqual(unspecified_response.status_code, 403)
+
     @override_settings(ALLOWED_HOSTS=['webjin.ir', 'testserver'])
     def test_staff_checker_fetches_relative_page_using_validated_host(self):
         staff_user = User.objects.create_user(
@@ -3839,7 +4043,7 @@ class StaffSEOCheckerAccessTests(TestCase):
 
         response = self.client.get('/django-check-seo/')
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_can_edit_keywords_with_csrf_and_non_staff_cannot(self):
         from django_check_seo.models import Keyword, Page

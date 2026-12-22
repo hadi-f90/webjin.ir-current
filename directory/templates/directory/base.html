@@ -11,7 +11,7 @@
 </head>
 <body>
     {% include "_navbar.html" %}
-    <main class="flex-shrink-0 container page-shell my-3 my-lg-4">
+    <main class="flex-shrink-0 {% block main_class %}container page-shell my-3 my-lg-4{% endblock %}">
         {% if messages %}
         <div class="message-stack" aria-live="polite">
             {% for message in messages %}
