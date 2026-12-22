@@ -2385,6 +2385,55 @@ class AdminDashboardViewTests(TestCase):
         response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
 
+    def test_admin_dashboard_actions_and_table_headers_use_icons(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('admin_dashboard'))
+        content = response.content.decode().split(
+            '<div class="container-fluid admin-dashboard">',
+            1,
+        )[1]
+        dashboard_content = content.split('<!-- Generic Confirmation Modal -->', 1)[0]
+        controls = re.findall(
+            r'<(?:a|button)\b(?=[^>]*class="[^"]*(?:\bbtn\b|\bdropdown-item\b|'
+            r'\bnav-link\b|\bpage-link\b)[^"]*")[^>]*>.*?</(?:a|button)>',
+            content,
+            flags=re.DOTALL,
+        )
+        controls = [control for control in controls if 'btn-close' not in control]
+        missing_icons = [
+            re.sub(r'\s+', ' ', control)[:240]
+            for control in controls
+            if 'class="bi ' not in control
+        ]
+        table_headers = re.findall(r'<th\b[^>]*>.*?</th>', content, flags=re.DOTALL)
+        links = re.findall(r'<a\b[^>]*>.*?</a>', dashboard_content, flags=re.DOTALL)
+        missing_link_icons = [
+            re.sub(r'\s+', ' ', link)[:240]
+            for link in links
+            if 'class="bi ' not in link
+        ]
+        section_headings = re.findall(
+            r'<h[3-5]\b[^>]*>.*?</h[3-5]>',
+            content,
+            flags=re.DOTALL,
+        )
+
+        self.assertTrue(controls)
+        self.assertTrue(table_headers)
+        self.assertTrue(links)
+        self.assertTrue(section_headings)
+        self.assertFalse(missing_icons, f'Action controls missing icons: {missing_icons}')
+        self.assertFalse(missing_link_icons, f'Links missing icons: {missing_link_icons}')
+        self.assertTrue(all('class="bi ' in header for header in table_headers))
+        self.assertTrue(all('class="bi ' in heading for heading in section_headings))
+        self.assertContains(response, 'bi-speedometer2')
+        self.assertContains(response, 'bi-bar-chart')
+        self.assertContains(response, 'bi-star-fill')
+        self.assertContains(response, 'bi-chat-dots')
+        self.assertContains(response, 'bi-eye')
+        self.assertContains(response, 'bi-flag')
+
     def test_admin_dashboard_shows_pending(self):
         """Test pending websites are shown."""
         self.client.login(username='admin', password='pass123')

@@ -230,7 +230,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] User dashboard: icon-led statistics and icon-only actions with accessible names
 - [x] User dashboard website deletion: confirmation dialog with an optional reason
 - [x] Adapt the supplied compact homepage design into the live index while preserving search suggestions, combined filters, recommendations, approved media, ads, empty states, and pagination
-- [ ] staff dashboard: use icons for actions like delete or edit items wherever possible
+- [x] Staff dashboard: icon-led actions and information across overview, tables, moderation, and content tools
 - [x] Dark mode toggle
 - [x] Error pages fully extend shared directory/base chrome (beyond URL-name fix)
 - [ ] Caching for index category counts / popular tags (LocMem done; Redis optional)
