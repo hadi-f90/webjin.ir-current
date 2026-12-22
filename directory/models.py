@@ -1,8 +1,12 @@
+from datetime import timedelta
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.validators import MinValueValidator
+from django.utils import timezone
 from django.utils.text import slugify
-import uuid
 from taggit.managers import TaggableManager
 from .storage import private_media_storage
 from .countries import COUNTRY_CHOICES
@@ -18,6 +22,10 @@ class AdvertisingScript(models.Model):
         'بارگذاری تبلیغ فعال باشد',
         default=True,
     )
+    is_index_inline_enabled = models.BooleanField('تبلیغ میان‌صفحهٔ خانه فعال باشد', default=True)
+    is_detail_inline_enabled = models.BooleanField('تبلیغ میان‌صفحهٔ جزئیات فعال باشد', default=True)
+    is_detail_sidebar_enabled = models.BooleanField('تبلیغ کنار جزئیات فعال باشد', default=True)
+    is_footer_inline_enabled = models.BooleanField('تبلیغ پایین صفحه فعال باشد', default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -39,12 +47,84 @@ class AdvertisingScript(models.Model):
                 'is_enabled': True,
             },
         )
+        HomepageSuggestionSettings.get_configuration()
         cache.set('advertising_script_configuration', configuration, timeout=300)
         return configuration
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         cache.set('advertising_script_configuration', self, timeout=300)
+
+
+class HomepageSuggestionSettings(models.Model):
+    use_curated_suggestions = models.BooleanField(
+        'استفاده از پیشنهادهای گزینش‌شده',
+        default=False,
+    )
+
+    class Meta:
+        verbose_name = 'تنظیم پیشنهادهای صفحهٔ خانه'
+        verbose_name_plural = 'تنظیم پیشنهادهای صفحهٔ خانه'
+
+    def __str__(self):
+        return 'تنظیم پیشنهادهای صفحهٔ خانه'
+
+    @classmethod
+    def get_configuration(cls):
+        configuration = cache.get('homepage_suggestion_settings_configuration')
+        if configuration is None:
+            configuration, _created = cls.objects.get_or_create(
+                pk=1,
+                defaults={'use_curated_suggestions': False},
+            )
+            cache.set(
+                'homepage_suggestion_settings_configuration',
+                configuration,
+                timeout=300,
+            )
+        return configuration
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.set('homepage_suggestion_settings_configuration', self, timeout=300)
+
+
+class HomepageSuggestion(models.Model):
+    website = models.ForeignKey(
+        'Website',
+        on_delete=models.CASCADE,
+        related_name='homepage_suggestions',
+        verbose_name='وب‌سایت',
+    )
+    duration_hours = models.PositiveIntegerField(
+        'مدت نمایش به ساعت',
+        default=720,
+        validators=[MinValueValidator(1)],
+    )
+    included_at = models.DateTimeField('زمان افزودن', default=timezone.now)
+    expires_at = models.DateTimeField('زمان پایان نمایش', editable=False, db_index=True)
+
+    class Meta:
+        verbose_name = 'پیشنهاد صفحهٔ خانه'
+        verbose_name_plural = 'پیشنهادهای صفحهٔ خانه'
+        ordering = ['-included_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=('website',),
+                name='unique_homepage_suggestion_website',
+            ),
+        ]
+
+    def __str__(self):
+        return f'پیشنهاد صفحهٔ خانه: {self.website}'
+
+    def save(self, *args, **kwargs):
+        self.expires_at = self.included_at + timedelta(hours=self.duration_hours)
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            kwargs['update_fields'] = set(update_fields) | {'expires_at'}
+        super().save(*args, **kwargs)
+
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
