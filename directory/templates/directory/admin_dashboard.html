@@ -144,7 +144,7 @@
             <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2" aria-hidden="true"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-content' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} active{% endif %}"
+                    <a class="nav-link{% if is_dashboard_overview %} active{% endif %}"
                         href="#dashboard-overview" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-house-door" aria-hidden="true"></i> نمای کلی
                     </a>
@@ -174,7 +174,8 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="#manage-users" data-bs-toggle="tab" role="tab">
+                    <a class="nav-link{% if active_section == 'manage-users' %} active{% endif %}"
+                        href="#manage-users" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-people" aria-hidden="true"></i> کاربران
                     </a>
                 </li>
@@ -232,7 +233,7 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-content' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} show active{% endif %}"
+                <div class="tab-pane fade{% if is_dashboard_overview %} show active{% endif %}"
                     id="dashboard-overview" role="tabpanel">
                     <h3 class="mb-4"><i class="bi bi-speedometer2" aria-hidden="true"></i> نمای کلی سیستم</h3>
                     <div class="row mb-4">
@@ -936,8 +937,129 @@
                 </div>
 
                 <!-- 4. Manage Users -->
-                <div class="tab-pane fade" id="manage-users" role="tabpanel">
-                    <h3 class="mb-4"><i class="bi bi-people" aria-hidden="true"></i> مدیریت کاربران</h3>
+                <div class="tab-pane fade{% if active_section == 'manage-users' %} show active{% endif %}"
+                    id="manage-users" role="tabpanel">
+                    <h3 class="mb-4">
+                        <i class="bi bi-people" aria-hidden="true"></i> مدیریت کاربران
+                        <span class="badge bg-secondary">{{ user_page_obj.paginator.count|to_hindi }}</span>
+                    </h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
+                        <input type="hidden" name="section" value="manage-users">
+                        <div class="col-lg-5">
+                            <label class="form-label" for="userQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
+                            <input class="form-control" id="userQuery" name="user_query"
+                                value="{{ user_query }}" placeholder="نام کاربری، نام یا ایمیل">
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label" for="userStatusFilter">
+                                <i class="bi bi-person-check" aria-hidden="true"></i> وضعیت حساب
+                            </label>
+                            <select class="form-select" id="userStatusFilter" name="user_status">
+                                <option value=""{% if not user_status_filter %} selected{% endif %}>همه</option>
+                                {% for value, label in user_status_choices %}
+                                <option value="{{ value }}"{% if user_status_filter == value %} selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-6 col-lg-2">
+                            <label class="form-label" for="userRoleFilter">
+                                <i class="bi bi-person-badge" aria-hidden="true"></i> نقش
+                            </label>
+                            <select class="form-select" id="userRoleFilter" name="user_role">
+                                <option value=""{% if not user_role_filter %} selected{% endif %}>همه</option>
+                                {% for value, label in user_role_choices %}
+                                <option value="{{ value }}"{% if user_role_filter == value %} selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-lg-2 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if selected_user %}
+                    <section class="card mb-4" aria-labelledby="selectedUserHeading">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <h4 class="h5 mb-0" id="selectedUserHeading">
+                                <i class="bi bi-person-vcard" aria-hidden="true"></i> جزئیات کاربر
+                            </h4>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter|urlencode }}&amp;user_role={{ user_role_filter|urlencode }}&amp;user_page={{ user_page_obj.number }}#manage-users">
+                                <i class="bi bi-arrow-return-right" aria-hidden="true"></i> بازگشت به فهرست
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person" aria-hidden="true"></i> نام کاربری</strong>
+                                    <div>{{ selected_user.username }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person-lines-fill" aria-hidden="true"></i> نام کامل</strong>
+                                    <div>{{ selected_user.get_full_name|default:"ثبت نشده" }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-envelope" aria-hidden="true"></i> ایمیل</strong>
+                                    <div>{{ selected_user.email|default:"ثبت نشده" }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-person-badge" aria-hidden="true"></i> نقش</strong>
+                                    <div>
+                                        {% if selected_user.is_superuser %}
+                                        مدیر کل
+                                        {% elif selected_user.is_staff %}
+                                        کارمند
+                                        {% else %}
+                                        کاربر عادی
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-toggle-on" aria-hidden="true"></i> وضعیت</strong>
+                                    <div>
+                                        {% if selected_user.is_active %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle" aria-hidden="true"></i> فعال</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary"><i class="bi bi-pause-circle" aria-hidden="true"></i> غیرفعال</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ ثبت‌نام</strong>
+                                    <div>{{ selected_user.date_joined|to_jalali|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت‌ها</strong>
+                                    <div>{{ selected_user.website_count|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها</strong>
+                                    <div>{{ selected_user.review_count|to_hindi }}</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <strong><i class="bi bi-clock-history" aria-hidden="true"></i> آخرین ورود</strong>
+                                    <div>
+                                        {% if selected_user.last_login %}
+                                        {{ selected_user.last_login|to_jalali|to_hindi }}
+                                        {% else %}
+                                        ثبت نشده
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if user_page_obj.object_list %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
@@ -947,21 +1069,99 @@
                                     <th><i class="bi bi-calendar3" aria-hidden="true"></i> ثبت‌نام</th>
                                     <th><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت‌ها</th>
                                     <th><i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها</th>
+                                    <th><i class="bi bi-toggle-on" aria-hidden="true"></i> وضعیت</th>
+                                    <th><i class="bi bi-person-badge" aria-hidden="true"></i> نقش</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for user in users %}
+                                {% for managed_user in user_page_obj %}
                                 <tr>
-                                    <td><strong>{{ user.username }}</strong></td>
-                                    <td>{{ user.email }}</td>
-                                    <td>{{ user.date_joined|to_jalali|to_hindi }}</td>
-                                    <td>{{ user.website_count|to_hindi }}</td>
-                                    <td>{{ user.review_count }}</td>
+                                    <td>
+                                        <a href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.number }}&amp;user={{ managed_user.pk }}#manage-users">
+                                            <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+                                            {{ managed_user.username }}
+                                        </a>
+                                    </td>
+                                    <td>{{ managed_user.email|default:"—" }}</td>
+                                    <td>{{ managed_user.date_joined|to_jalali|to_hindi }}</td>
+                                    <td>{{ managed_user.website_count|to_hindi }}</td>
+                                    <td>{{ managed_user.review_count|to_hindi }}</td>
+                                    <td>
+                                        {% if managed_user.is_active %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle" aria-hidden="true"></i> فعال</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary"><i class="bi bi-pause-circle" aria-hidden="true"></i> غیرفعال</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if managed_user.is_superuser %}
+                                        <i class="bi bi-shield-lock" aria-hidden="true"></i> مدیر کل
+                                        {% elif managed_user.is_staff %}
+                                        <i class="bi bi-person-badge" aria-hidden="true"></i> کارمند
+                                        {% else %}
+                                        <i class="bi bi-person" aria-hidden="true"></i> کاربر عادی
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if managed_user.is_staff or managed_user.is_superuser %}
+                                        <span class="text-muted small">
+                                            <i class="bi bi-shield-lock" aria-hidden="true"></i> حساب مدیریتی
+                                        </span>
+                                        {% else %}
+                                        <form method="post" action="{% url 'update_user_status' managed_user.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="user_query" value="{{ user_query }}">
+                                            <input type="hidden" name="user_status" value="{{ user_status_filter }}">
+                                            <input type="hidden" name="user_role" value="{{ user_role_filter }}">
+                                            <input type="hidden" name="user_page" value="{{ user_page_obj.number }}">
+                                            <input type="hidden" name="user" value="{{ selected_user.pk|default:'' }}">
+                                            {% if managed_user.is_active %}
+                                            <button class="btn btn-sm btn-outline-danger" type="submit" name="is_active" value="0">
+                                                <i class="bi bi-person-x" aria-hidden="true"></i> غیرفعال‌کردن
+                                            </button>
+                                            {% else %}
+                                            <button class="btn btn-sm btn-outline-success" type="submit" name="is_active" value="1">
+                                                <i class="bi bi-person-check" aria-hidden="true"></i> فعال‌کردن
+                                            </button>
+                                            {% endif %}
+                                        </form>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% if user_page_obj.has_other_pages %}
+                    <nav aria-label="صفحه‌های کاربران">
+                        <ul class="pagination justify-content-center">
+                            {% if user_page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.previous_page_number }}#manage-users">
+                                    <i class="bi bi-chevron-right" aria-hidden="true"></i> قبلی
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled">
+                                <span class="page-link">{{ user_page_obj.number|to_hindi }} از {{ user_page_obj.paginator.num_pages|to_hindi }}</span>
+                            </li>
+                            {% if user_page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="{% url 'admin_dashboard' %}?section=manage-users&amp;user_query={{ user_query|urlencode }}&amp;user_status={{ user_status_filter }}&amp;user_role={{ user_role_filter }}&amp;user_page={{ user_page_obj.next_page_number }}#manage-users">
+                                    بعدی <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                    {% else %}
+                    <p class="text-muted">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        کاربری با این جستجو یا فیلتر پیدا نشد.
+                    </p>
+                    {% endif %}
                 </div>
 
                 <!-- 5. Manage Content & Reviews -->

@@ -78,6 +78,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [x] Staff review management in dashboard with search, status filters, detail, approval, hiding, and deletion
+- [ ] Staff user management with account search, role/status filters, paginated details, and protected reversible activation (implementation complete; full-suite release gate pending)
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
 - [x] Share buttons (copy link + social)
 - [ ] Phase 3: cached or scheduled SEO quality overview for approved website pages, with actionable guidance

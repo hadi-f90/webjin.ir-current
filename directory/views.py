@@ -910,6 +910,62 @@ def admin_dashboard(request):
         ),
         review_count=Count('review', distinct=True),
     ).order_by('-date_joined')[:5]
+    managed_users = User.objects.annotate(
+        website_count=Count(
+            'submitted_websites',
+            filter=Q(submitted_websites__is_deleted=False),
+            distinct=True,
+        ),
+        review_count=Count('review', distinct=True),
+    ).order_by('-date_joined', '-pk')
+    user_query = (request.GET.get('user_query') or '').strip()
+    user_status_filter = request.GET.get('user_status', '')
+    user_role_filter = request.GET.get('user_role', '')
+    if user_query:
+        managed_users = managed_users.filter(
+            Q(username__icontains=user_query)
+            | Q(email__icontains=user_query)
+            | Q(first_name__icontains=user_query)
+            | Q(last_name__icontains=user_query)
+        )
+    if user_status_filter in {'active', 'inactive'}:
+        managed_users = managed_users.filter(
+            is_active=user_status_filter == 'active',
+        )
+    else:
+        user_status_filter = ''
+    if user_role_filter == 'regular':
+        managed_users = managed_users.filter(is_staff=False, is_superuser=False)
+    elif user_role_filter == 'staff':
+        managed_users = managed_users.filter(is_staff=True, is_superuser=False)
+    elif user_role_filter == 'superuser':
+        managed_users = managed_users.filter(is_superuser=True)
+    else:
+        user_role_filter = ''
+    user_page_obj = Paginator(
+        managed_users,
+        25,
+    ).get_page(request.GET.get('user_page'))
+    selected_user = None
+    selected_user_id = request.GET.get('user')
+    if selected_user_id and selected_user_id.isdecimal():
+        selected_user = User.objects.annotate(
+            website_count=Count(
+                'submitted_websites',
+                filter=Q(submitted_websites__is_deleted=False),
+                distinct=True,
+            ),
+            review_count=Count('review', distinct=True),
+        ).filter(pk=int(selected_user_id)).first()
+    user_status_choices = (
+        ('active', 'فعال'),
+        ('inactive', 'غیرفعال'),
+    )
+    user_role_choices = (
+        ('regular', 'کاربر عادی'),
+        ('staff', 'کارمند'),
+        ('superuser', 'مدیر کل'),
+    )
     recent_reviews = Review.objects.select_related('user', 'website').order_by(
         '-created_at'
     )[:10]
@@ -978,10 +1034,12 @@ def admin_dashboard(request):
         'manage-sites',
         'manage-content',
         'manage-contacts',
+        'manage-users',
         'manage-media',
         'manage-advertising',
     }:
         active_section = 'dashboard-overview'
+    is_dashboard_overview = active_section == 'dashboard-overview'
     advertising_script = AdvertisingScript.get_configuration()
     advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
 
@@ -998,6 +1056,13 @@ def admin_dashboard(request):
         'pending_count': pending_websites.count(),
         'report_count': reports.count(),
         'users': users,
+        'user_page_obj': user_page_obj,
+        'user_query': user_query,
+        'user_status_filter': user_status_filter,
+        'user_status_choices': user_status_choices,
+        'user_role_filter': user_role_filter,
+        'user_role_choices': user_role_choices,
+        'selected_user': selected_user,
         'recent_reviews': recent_reviews,
         'review_page_obj': review_page_obj,
         'review_query': review_query,
@@ -1015,6 +1080,7 @@ def admin_dashboard(request):
         'contact_subject_choices': Contact._meta.get_field('subject').choices,
         'selected_contact': selected_contact,
         'active_section': active_section,
+        'is_dashboard_overview': is_dashboard_overview,
         'website_query': website_query,
         'category_slug': category_slug,
         'advertising_script_form': advertising_script_form,
@@ -1146,6 +1212,44 @@ def _contact_dashboard_redirect():
     return redirect(
         f"{reverse('admin_dashboard')}?section=manage-contacts#manage-contacts"
     )
+
+
+def _user_dashboard_redirect(request):
+    query = urlencode({
+        'section': 'manage-users',
+        'user_query': (request.POST.get('user_query') or '').strip(),
+        'user_status': request.POST.get('user_status', ''),
+        'user_role': request.POST.get('user_role', ''),
+        'user_page': request.POST.get('user_page') or '1',
+        'user': request.POST.get('user', ''),
+    })
+    return redirect(f"{reverse('admin_dashboard')}?{query}#manage-users")
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_user_status(request, pk):
+    managed_user = get_object_or_404(User, pk=pk)
+    if (
+        managed_user.pk == request.user.pk
+        or managed_user.is_staff
+        or managed_user.is_superuser
+    ):
+        messages.error(request, 'وضعیت حساب مدیران از این بخش قابل تغییر نیست.')
+        return _user_dashboard_redirect(request)
+
+    active_status = request.POST.get('is_active')
+    if active_status not in {'0', '1'}:
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _user_dashboard_redirect(request)
+
+    managed_user.is_active = active_status == '1'
+    managed_user.save(update_fields=('is_active',))
+    if managed_user.is_active:
+        messages.success(request, 'حساب کاربر فعال شد.')
+    else:
+        messages.success(request, 'حساب کاربر غیرفعال شد.')
+    return _user_dashboard_redirect(request)
 
 
 @require_POST

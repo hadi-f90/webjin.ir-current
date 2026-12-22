@@ -73,6 +73,11 @@ urlpatterns = [
         name='delete_contact_message',
     ),
     path(
+        'admin-dashboard/user/<int:pk>/status/',
+        views.update_user_status,
+        name='update_user_status',
+    ),
+    path(
         'admin-dashboard/review/<int:pk>/approval/',
         views.update_review_approval,
         name='update_review_approval',

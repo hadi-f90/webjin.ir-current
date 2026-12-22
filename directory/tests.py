@@ -2421,6 +2421,210 @@ class AdminDashboardViewTests(TestCase):
         response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
 
+    def test_staff_can_search_filter_and_inspect_user_accounts(self):
+        managed_user = User.objects.create_user(
+            'needle-user',
+            'needle@example.com',
+            'pass123',
+            first_name='Sara',
+            last_name='Example',
+            is_active=False,
+        )
+        managed_website = Website.objects.create(
+            title='Managed User Site',
+            url='https://managed-user.example',
+            status=Website.STATUS_PENDING,
+            created_by=managed_user,
+            category=self.category,
+        )
+        Review.objects.create(
+            website=managed_website,
+            user=managed_user,
+            content='Account management review.',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user_query': 'needle',
+                'user_status': 'inactive',
+                'user_role': 'regular',
+                'user': managed_user.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-users')
+        self.assertEqual(response.context['user_page_obj'].paginator.count, 1)
+        self.assertEqual(response.context['selected_user'], managed_user)
+        self.assertEqual(response.context['selected_user'].website_count, 1)
+        self.assertEqual(response.context['selected_user'].review_count, 1)
+        self.assertContains(response, 'Sara Example')
+        self.assertContains(response, 'needle@example.com')
+
+    def test_user_detail_return_to_list_clears_selection_and_shows_one_panel(self):
+        managed_user = User.objects.create_user(
+            'return-user',
+            'return-user@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user': managed_user.pk,
+            },
+        )
+        content = response.content.decode()
+        active_panels = [
+            panel
+            for panel in ('dashboard-overview', 'manage-users', 'manage-content')
+            if re.search(
+                rf'<div class="tab-pane[^"]*\bshow\b[^"]*\bactive\b[^"]*"[^>]*id="{panel}"',
+                content,
+            )
+        ]
+        user_detail = re.search(
+            r'<section class="card mb-4" aria-labelledby="selectedUserHeading">'
+            r'(.*?)</section>',
+            content,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(user_detail)
+        return_link = re.search(r'<a[^>]+href="([^"]+)"', user_detail.group(1))
+
+        self.assertEqual(active_panels, ['manage-users'])
+        self.assertIsNotNone(return_link)
+        self.assertIn('section=manage-users', return_link.group(1))
+        self.assertNotIn('user=', return_link.group(1))
+
+    def test_staff_user_management_results_are_paginated(self):
+        User.objects.bulk_create([
+            User(username=f'pagination-user-{index}', email=f'pagination-{index}@example.com')
+            for index in range(26)
+        ])
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-users',
+                'user_role': 'regular',
+                'user_page': '2',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['user_page_obj'].number, 2)
+        self.assertTrue(response.context['user_page_obj'].has_previous())
+        self.assertContains(response, 'قبلی')
+
+    def test_staff_can_deactivate_and_reactivate_regular_user_without_deleting_content(self):
+        managed_user = User.objects.create_user(
+            'status-user',
+            'status@example.com',
+            'pass123',
+        )
+        managed_website = Website.objects.create(
+            title='Status User Site',
+            url='https://status-user.example',
+            status=Website.STATUS_PENDING,
+            created_by=managed_user,
+            category=self.category,
+        )
+        review = Review.objects.create(
+            website=managed_website,
+            user=managed_user,
+            content='Retain this review.',
+        )
+        self.client.force_login(self.admin)
+        status_url = reverse('update_user_status', args=[managed_user.pk])
+        post_data = {
+            'user_query': 'status-user',
+            'user_status': 'active',
+            'user_role': 'regular',
+            'user_page': '1',
+            'user': managed_user.pk,
+        }
+
+        response = self.client.post(status_url, {**post_data, 'is_active': '0'})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('section=manage-users', response.url)
+        managed_user.refresh_from_db()
+        self.assertFalse(managed_user.is_active)
+        self.assertTrue(Website.objects.filter(pk=managed_website.pk).exists())
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+        response = self.client.post(status_url, {**post_data, 'is_active': '1'})
+
+        self.assertEqual(response.status_code, 302)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
+    def test_staff_cannot_change_self_staff_or_superuser_status(self):
+        other_staff = User.objects.create_user(
+            'other-staff',
+            'other-staff@example.com',
+            'pass123',
+            is_staff=True,
+        )
+        superuser = User.objects.create_superuser(
+            'root-user',
+            'root@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.admin)
+
+        for protected_user in (self.admin, other_staff, superuser):
+            response = self.client.post(
+                reverse('update_user_status', args=[protected_user.pk]),
+                {'is_active': '0'},
+            )
+
+            self.assertEqual(response.status_code, 302)
+            protected_user.refresh_from_db()
+            self.assertTrue(protected_user.is_active)
+
+    def test_non_staff_cannot_change_user_status(self):
+        managed_user = User.objects.create_user(
+            'status-user',
+            'status@example.com',
+            'pass123',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('update_user_status', args=[managed_user.pk]),
+            {'is_active': '0'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
+    def test_user_status_change_requires_csrf(self):
+        managed_user = User.objects.create_user(
+            'csrf-status-user',
+            'csrf-status@example.com',
+            'pass123',
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+
+        response = csrf_client.post(
+            reverse('update_user_status', args=[managed_user.pk]),
+            {'is_active': '0'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        managed_user.refresh_from_db()
+        self.assertTrue(managed_user.is_active)
+
     def test_admin_dashboard_actions_and_table_headers_use_icons(self):
         self.client.force_login(self.admin)
 
@@ -2823,6 +3027,27 @@ class AdminDashboardViewTests(TestCase):
         self.assertEqual(response.context['pending_review_count'], 1)
         self.assertContains(response, 'Distinctive moderation review text.')
         self.assertContains(response, 'reviewStatusFilter')
+        content = response.content.decode()
+        active_panels = [
+            panel
+            for panel in ('dashboard-overview', 'manage-users', 'manage-content')
+            if re.search(
+                rf'<div class="tab-pane[^"]*\bshow\b[^"]*\bactive\b[^"]*"[^>]*id="{panel}"',
+                content,
+            )
+        ]
+        review_detail = re.search(
+            r'<section class="card card-theme mb-4" aria-labelledby="selectedReviewTitle">'
+            r'(.*?)</section>',
+            content,
+            flags=re.DOTALL,
+        )
+        self.assertEqual(active_panels, ['manage-content'])
+        self.assertIsNotNone(review_detail)
+        return_link = re.search(r'<a[^>]+href="([^"]+)"', review_detail.group(1))
+        self.assertIsNotNone(return_link)
+        self.assertIn('section=manage-content', return_link.group(1))
+        self.assertNotRegex(return_link.group(1), r'(?:&|&amp;)review=')
 
     def test_staff_can_approve_hide_and_delete_reviews(self):
         review = Review.objects.create(
