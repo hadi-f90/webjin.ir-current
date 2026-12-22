@@ -152,7 +152,7 @@ class SeoMetadataTests(TestCase):
         self.assertContains(response, 'application/ld+json')
         self.assertContains(response, '"@type": "WebPage"')
         self.assertContains(response, '"@type": "BreadcrumbList"')
-        self.assertContains(response, '<h1 class="mb-0 fs-2">')
+        self.assertContains(response, f'<h1>{self.website.title}</h1>')
 
     def test_search_and_unknown_filter_pages_are_noindex(self):
         search_response = self.client.get(reverse("index"), {"search": "آزمایشی"})
@@ -3512,7 +3512,7 @@ class WebsiteViewCountTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.website.refresh_from_db()
         self.assertEqual(self.website.view_count, 1)
-        self.assertContains(response, 'بازدید: ۱')
+        self.assertContains(response, '<strong>۱</strong> بازدید')
 
         self.client.get(self.website.get_absolute_url())
         self.website.refresh_from_db()
@@ -3582,10 +3582,14 @@ class WebsiteViewCountTests(TestCase):
         response = self.client.get(self.website.get_absolute_url())
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'امتیاز میانگین: ۵.۰')
-        self.assertContains(response, 'تعداد امتیازها: ۱')
-        self.assertContains(response, 'دیدگاه‌های تأییدشده: ۱')
-        self.assertContains(response, 'ثبت‌شده در:')
+        self.assertContains(response, 'امتیاز میانگین:')
+        self.assertContains(response, '<strong>۵.۰</strong>')
+        self.assertContains(response, '۱ امتیاز')
+        self.assertContains(response, 'title="دیدگاه‌های تأییدشده"')
+        self.assertContains(response, '<strong>۱</strong> دیدگاه')
+        self.assertContains(response, 'title="بازدید"')
+        self.assertContains(response, '<strong>۱</strong> بازدید')
+        self.assertContains(response, 'title="تاریخ ثبت"')
         self.assertContains(
             response,
             to_hindi(to_jalali(self.website.created_at)),
