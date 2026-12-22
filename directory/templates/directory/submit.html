@@ -240,6 +240,25 @@
         border-color: #0d6efd;
     }
 
+    [data-theme="dark"] .submit-page .toggle-btn {
+        border-color: #495057;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn:hover,
+    [data-theme="dark"] .submit-page .toggle-btn:focus-visible {
+        background-color: #344f74 !important;
+        border-color: #4a6e98;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn.active {
+        background-color: #2b4568 !important;
+        border-color: #3b5f89;
+    }
+
+    [data-theme="dark"] .submit-page .toggle-btn .text-primary {
+        color: #f8f9fa !important;
+    }
+
     /* Extra Details Animation */
     .extra-details {
         animation: slideDown 0.3s ease-out;
@@ -306,6 +325,23 @@
         color: #0d6efd;
     }
 
+    [data-theme="dark"] .submit-page .tag-suggestions {
+        background: var(--bg-secondary);
+        border-color: var(--border-color);
+    }
+
+    [data-theme="dark"] .submit-page .tag-suggestion-item {
+        color: var(--text-primary);
+        border-bottom-color: var(--border-color);
+    }
+
+    [data-theme="dark"] .submit-page .tag-suggestion-item:hover,
+    [data-theme="dark"] .submit-page .tag-suggestion-item:focus-visible,
+    [data-theme="dark"] .submit-page .tag-suggestion-create {
+        background-color: #2b4568;
+        color: #f8f9fa;
+    }
+
     /* Tag Chips */
     .tag-chips {
         display: flex;
@@ -352,6 +388,14 @@
 
     .tag-chip .remove-tag:hover {
         opacity: 1;
+    }
+
+    [data-theme="dark"] .submit-page .tag-chip .remove-tag {
+        opacity: .84;
+    }
+
+    [data-theme="dark"] .submit-page .tag-chip .remove-tag:hover {
+        opacity: .9;
     }
 
     /* Captcha Styling */

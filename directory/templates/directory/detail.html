@@ -312,7 +312,14 @@
                     <div class="alert alert-info py-2">
                         <strong>دیدگاه شما:</strong>
                         {{ user_review.content }}
-                        <small class="text-muted d-block">{{ user_review.created_at|to_jalali|to_hindi }}</small>
+                        <small class="text-muted d-block">
+                            <i class="bi bi-activity" aria-hidden="true"></i>
+                            {% if user_review.is_approved %}تأییدشده{% else %}در انتظار تأیید مدیر{% endif %}
+                            <span class="ms-2">
+                                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                {{ user_review.created_at|to_jalali|to_hindi }}
+                            </span>
+                        </small>
                     </div>
                     {% else %}
                     <form method="post" action="{% url 'review_website' website.slug %}"

@@ -221,7 +221,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox
 - [x] Admin dashboard: filters, search, bulk approve/reject
 - [x] Admin dashboard: contact inbox with search/filter, message detail, spam triage, and delete
-- [ ] Review moderation queue (`is_approved` used consistently)
+- [x] Review moderation queue (`is_approved` used consistently; new reviews await staff approval)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason

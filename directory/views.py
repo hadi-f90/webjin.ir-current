@@ -1,5 +1,6 @@
 from functools import wraps
 import mimetypes
+from urllib.parse import urlencode
 
 from django.urls import reverse
 from django.db.models.manager import BaseManager
@@ -446,9 +447,8 @@ def review_website(request, slug):
                 website=website,
                 user=request.user,
                 content=form.cleaned_data['content'],
-                is_approved=True
             )
-            messages.success(request, 'دیدگاه شما ثبت شد.')
+            messages.success(request, 'دیدگاه شما پس از تأیید مدیر منتشر می‌شود.')
         else:
             messages.error(request, 'دیدگاه شما ثبت نشد. لطفاً متن را بررسی کنید.')
     return redirect('website_detail', slug=slug)
@@ -913,6 +913,32 @@ def admin_dashboard(request):
     recent_reviews = Review.objects.select_related('user', 'website').order_by(
         '-created_at'
     )[:10]
+    review_query = (request.GET.get('review_query') or '').strip()
+    review_status_filter = request.GET.get('review_status', '')
+    reviews = Review.objects.select_related('user', 'website').order_by('-created_at')
+    if review_query:
+        reviews = reviews.filter(
+            Q(content__icontains=review_query)
+            | Q(user__username__icontains=review_query)
+            | Q(website__title__icontains=review_query)
+        )
+    if review_status_filter in {'0', '1'}:
+        reviews = reviews.filter(is_approved=review_status_filter == '1')
+    else:
+        review_status_filter = ''
+    review_page_obj = Paginator(reviews, 25).get_page(request.GET.get('review_page'))
+    selected_review = None
+    selected_review_id = request.GET.get('review')
+    if selected_review_id and selected_review_id.isdecimal():
+        selected_review = Review.objects.select_related(
+            'user',
+            'website',
+        ).filter(pk=int(selected_review_id)).first()
+    pending_review_count = Review.objects.filter(is_approved=False).count()
+    review_status_choices = (
+        ('1', 'تأییدشده'),
+        ('0', 'در انتظار تأیید'),
+    )
     pending_media_assets = WebsiteMedia.objects.select_related(
         'website',
         'submitted_by',
@@ -950,6 +976,7 @@ def admin_dashboard(request):
     active_section = request.GET.get('section')
     if active_section not in {
         'manage-sites',
+        'manage-content',
         'manage-contacts',
         'manage-media',
         'manage-advertising',
@@ -972,6 +999,12 @@ def admin_dashboard(request):
         'report_count': reports.count(),
         'users': users,
         'recent_reviews': recent_reviews,
+        'review_page_obj': review_page_obj,
+        'review_query': review_query,
+        'review_status_filter': review_status_filter,
+        'review_status_choices': review_status_choices,
+        'selected_review': selected_review,
+        'pending_review_count': pending_review_count,
         'pending_media_assets': pending_media_assets,
         'approved_media_assets': approved_media_assets,
         'contact_page_obj': contact_page_obj,
@@ -1131,6 +1164,16 @@ def update_advertising_script(request):
     )
 
 
+def _review_dashboard_redirect(request):
+    query = urlencode({
+        'section': 'manage-content',
+        'review_query': (request.POST.get('review_query') or '').strip(),
+        'review_status': request.POST.get('review_status', ''),
+        'review_page': request.POST.get('review_page') or '1',
+    })
+    return redirect(f"{reverse('admin_dashboard')}?{query}#manage-content")
+
+
 @require_POST
 @user_passes_test(is_admin)
 def update_contact_spam_status(request, pk):
@@ -1152,6 +1195,33 @@ def delete_contact_message(request, pk):
     contact.delete()
     messages.success(request, 'پیام حذف شد.')
     return _contact_dashboard_redirect()
+
+
+@require_POST
+@user_passes_test(is_admin)
+def update_review_approval(request, pk):
+    review = get_object_or_404(Review, pk=pk)
+    approval_status = request.POST.get('is_approved')
+    if approval_status not in {'0', '1'}:
+        messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
+        return _review_dashboard_redirect(request)
+    review.is_approved = approval_status == '1'
+    review.save(update_fields=('is_approved', 'updated_at'))
+    if review.is_approved:
+        messages.success(request, 'دیدگاه تأیید شد.')
+    else:
+        messages.success(request, 'نمایش دیدگاه متوقف شد.')
+    return _review_dashboard_redirect(request)
+
+
+@require_POST
+@user_passes_test(is_admin)
+def delete_review(request, pk):
+    review = get_object_or_404(Review, pk=pk)
+    review.delete()
+    messages.success(request, 'دیدگاه حذف شد.')
+    return _review_dashboard_redirect(request)
+
 
 @require_POST
 @staff_ajax_required

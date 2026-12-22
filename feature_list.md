@@ -77,6 +77,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
+- [x] Staff review management in dashboard with search, status filters, detail, approval, hiding, and deletion
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
 - [x] Share buttons (copy link + social)
 - [ ] Phase 3: cached or scheduled SEO quality overview for approved website pages, with actionable guidance

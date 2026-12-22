@@ -797,7 +797,7 @@ class ReviewModelTests(TestCase):
             content='Great website!'
         )
         self.assertEqual(review.content, 'Great website!')
-        self.assertTrue(review.is_approved)
+        self.assertFalse(review.is_approved)
         self.assertIsNotNone(review.created_at)
 
     def test_review_ordering(self):
@@ -1950,6 +1950,18 @@ class UserDashboardViewTests(TestCase):
         self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
         self.assertContains(response, 'bi-trash')
 
+    def test_dashboard_displays_review_approval_state(self):
+        Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Pending dashboard review.',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertContains(response, 'در انتظار تأیید مدیر')
+
     def test_dashboard_delete_button_opens_confirmation_modal_with_optional_reason(self):
         self.client.force_login(self.user)
 
@@ -2264,7 +2276,31 @@ class ReviewViewTests(TestCase):
             {'content': 'Great site!'}
         )
 
-        self.assertTrue(Review.objects.filter(user=self.user, website=self.website).exists())
+        review = Review.objects.get(user=self.user, website=self.website)
+        self.assertFalse(review.is_approved)
+        detail_response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug}),
+        )
+        self.assertEqual(list(detail_response.context['reviews']), [])
+        self.assertContains(detail_response, 'دیدگاه شما پس از تأیید مدیر منتشر می‌شود.')
+        self.assertContains(detail_response, 'در انتظار تأیید مدیر')
+
+    def test_review_creation_requires_staff_approval_before_public_display(self):
+        review = Review.objects.create(
+            website=self.website,
+            user=self.user,
+            content='Awaiting staff approval',
+        )
+        reader = User.objects.create_user('review-reader', password='pass123')
+        self.client.force_login(reader)
+
+        response = self.client.get(
+            reverse('website_detail', kwargs={'slug': self.website.slug}),
+        )
+
+        self.assertFalse(review.is_approved)
+        self.assertEqual(list(response.context['reviews']), [])
+        self.assertNotContains(response, 'Awaiting staff approval')
 
     def test_review_requires_post(self):
         self.client.force_login(self.user)
@@ -2755,6 +2791,119 @@ class AdminDashboardViewTests(TestCase):
         self.assertContains(response, 'id="currentDeleteCategoryActionUrl"')
         self.assertContains(response, 'id="currentDeleteTagActionUrl"')
         self.assertContains(response, "resolve_report_ajax")
+
+    def test_admin_dashboard_review_management_filters_and_shows_details(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Distinctive moderation review text.',
+        )
+        Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Approved review to exclude.',
+            is_approved=True,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse('admin_dashboard'),
+            {
+                'section': 'manage-content',
+                'review_query': 'Distinctive',
+                'review_status': '0',
+                'review': review.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_section'], 'manage-content')
+        self.assertEqual(response.context['review_page_obj'].paginator.count, 1)
+        self.assertEqual(response.context['selected_review'], review)
+        self.assertEqual(response.context['pending_review_count'], 1)
+        self.assertContains(response, 'Distinctive moderation review text.')
+        self.assertContains(response, 'reviewStatusFilter')
+
+    def test_staff_can_approve_hide_and_delete_reviews(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Needs moderation.',
+        )
+        self.client.force_login(self.admin)
+
+        approval_response = self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {
+                'is_approved': '1',
+                'review_query': 'moderation',
+                'review_status': '0',
+                'review_page': '2',
+            },
+        )
+
+        self.assertRedirects(
+            approval_response,
+            f"{reverse('admin_dashboard')}?section=manage-content&review_query=moderation"
+            "&review_status=0&review_page=2#manage-content",
+            fetch_redirect_response=False,
+        )
+        review.refresh_from_db()
+        self.assertTrue(review.is_approved)
+
+        self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '0'},
+        )
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
+
+        delete_response = self.client.post(reverse('delete_review', args=[review.pk]))
+        self.assertRedirects(
+            delete_response,
+            f"{reverse('admin_dashboard')}?section=manage-content&review_query="
+            "&review_status=&review_page=1#manage-content",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Review.objects.filter(pk=review.pk).exists())
+
+    def test_non_staff_cannot_change_or_delete_reviews(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='Protected review.',
+        )
+        self.client.force_login(self.user)
+
+        update_response = self.client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '1'},
+        )
+        delete_response = self.client.post(reverse('delete_review', args=[review.pk]))
+
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(delete_response.status_code, 302)
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
+        self.assertTrue(Review.objects.filter(pk=review.pk).exists())
+
+    def test_review_moderation_requires_csrf(self):
+        review = Review.objects.create(
+            website=self.pending_website,
+            user=self.user,
+            content='CSRF-protected review.',
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+
+        response = csrf_client.post(
+            reverse('update_review_approval', args=[review.pk]),
+            {'is_approved': '1'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        review.refresh_from_db()
+        self.assertFalse(review.is_approved)
 
 
 # =============================================================================

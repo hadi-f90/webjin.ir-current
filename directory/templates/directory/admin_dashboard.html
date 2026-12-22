@@ -21,7 +21,7 @@
         --admin-border-color: var(--border-color, #373b3e);
         --admin-nav-text: var(--text-secondary, #adb5bd);
         --admin-nav-hover-bg: var(--bg-tertiary, #2b3035);
-        --admin-nav-active-text: var(--link-color, #6ea8fe);
+        --admin-nav-active-text: var(--link-hover, #9ec5fe);
         --admin-table-head-bg: var(--bg-tertiary, #2b3035);
         --admin-table-head-text: var(--text-primary, #f8f9fa);
     }
@@ -49,6 +49,22 @@
 
     .sidebar .nav-link.active {
         font-weight: 700;
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active) {
+        color: var(--admin-nav-text);
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active):hover,
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link:not(.active):focus-visible {
+        background-color: var(--admin-nav-hover-bg);
+        color: var(--link-hover, #9ec5fe);
+    }
+
+    [data-theme="dark"] .admin-dashboard .nav-pills .nav-link.active,
+    [data-theme="dark"] .admin-dashboard .nav-pills .show > .nav-link {
+        background-color: #365f92;
+        color: #f8f9fa;
     }
 
     .badge-notification {
@@ -128,7 +144,7 @@
             <h5 class="mb-4 text-primary"><i class="bi bi-speedometer2" aria-hidden="true"></i> پنل مدیریت</h5>
             <ul class="nav flex-column" id="adminSidebar">
                 <li class="nav-item">
-                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} active{% endif %}"
+                    <a class="nav-link{% if active_section != 'manage-sites' and active_section != 'manage-content' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} active{% endif %}"
                         href="#dashboard-overview" data-bs-toggle="tab" role="tab">
                         <i class="bi bi-house-door" aria-hidden="true"></i> نمای کلی
                     </a>
@@ -163,8 +179,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="#manage-content" data-bs-toggle="tab" role="tab">
-                        <i class="bi bi-journal-text" aria-hidden="true"></i> محتوا و نظرات
+                    <a class="nav-link{% if active_section == 'manage-content' %} active{% endif %}"
+                        href="#manage-content" data-bs-toggle="tab" role="tab">
+                        <i class="bi bi-chat-dots" aria-hidden="true"></i> دیدگاه‌ها
+                        {% if pending_review_count > 0 %}
+                        <span class="badge bg-warning badge-notification">{{ pending_review_count|to_hindi }}</span>
+                        {% endif %}
                     </a>
                 </li>
                 <li class="nav-item">
@@ -212,7 +232,7 @@
             <div class="tab-content" id="adminTabContent">
 
                 <!-- 1. Dashboard Overview -->
-                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} show active{% endif %}"
+                <div class="tab-pane fade{% if active_section != 'manage-sites' and active_section != 'manage-content' and active_section != 'manage-contacts' and active_section != 'manage-media' and active_section != 'manage-advertising' %} show active{% endif %}"
                     id="dashboard-overview" role="tabpanel">
                     <h3 class="mb-4"><i class="bi bi-speedometer2" aria-hidden="true"></i> نمای کلی سیستم</h3>
                     <div class="row mb-4">
@@ -945,33 +965,169 @@
                 </div>
 
                 <!-- 5. Manage Content & Reviews -->
-                <div class="tab-pane fade" id="manage-content" role="tabpanel">
-                    <h3 class="mb-4"><i class="bi bi-chat-dots" aria-hidden="true"></i> نظرات اخیر</h3>
+                <div class="tab-pane fade{% if active_section == 'manage-content' %} show active{% endif %}"
+                    id="manage-content" role="tabpanel">
+                    <h3 class="mb-4"><i class="bi bi-chat-dots" aria-hidden="true"></i> مدیریت دیدگاه‌ها</h3>
+                    <form method="get" action="{% url 'admin_dashboard' %}" class="row g-2 mb-4">
+                        <input type="hidden" name="section" value="manage-content">
+                        <div class="col-lg-7">
+                            <label class="form-label" for="reviewQuery">
+                                <i class="bi bi-search" aria-hidden="true"></i> جستجو
+                            </label>
+                            <input class="form-control" id="reviewQuery" name="review_query"
+                                value="{{ review_query }}" placeholder="نام کاربری، وب‌سایت یا متن دیدگاه">
+                        </div>
+                        <div class="col-sm-8 col-lg-4">
+                            <label class="form-label" for="reviewStatusFilter">
+                                <i class="bi bi-activity" aria-hidden="true"></i> وضعیت
+                            </label>
+                            <select class="form-select" id="reviewStatusFilter" name="review_status">
+                                <option value="">همه وضعیت‌ها</option>
+                                {% for value, label in review_status_choices %}
+                                <option value="{{ value }}" {% if review_status_filter == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-4 col-lg-1 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" type="submit" aria-label="جستجو">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if selected_review %}
+                    <section class="card card-theme mb-4" aria-labelledby="selectedReviewTitle">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h4 class="h6 mb-0" id="selectedReviewTitle">
+                                <i class="bi bi-chat-left-text" aria-hidden="true"></i> دیدگاه کامل
+                            </h4>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{% url 'admin_dashboard' %}?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.number }}#manage-content">
+                                <i class="bi bi-arrow-return-right" aria-hidden="true"></i> بازگشت به فهرست
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <p><strong><i class="bi bi-person" aria-hidden="true"></i> کاربر:</strong>
+                                {{ selected_review.user.username }}</p>
+                            <p><strong><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت:</strong>
+                                <a href="{{ selected_review.website.get_absolute_url }}">
+                                    {{ selected_review.website.title }}
+                                    <i class="bi bi-box-arrow-up-left" aria-hidden="true"></i>
+                                </a>
+                            </p>
+                            <p><strong><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ:</strong>
+                                {{ selected_review.created_at|to_jalali|to_hindi }}</p>
+                            <p><strong><i class="bi bi-activity" aria-hidden="true"></i> وضعیت:</strong>
+                                {% if selected_review.is_approved %}
+                                تأییدشده
+                                {% else %}
+                                در انتظار تأیید
+                                {% endif %}
+                            </p>
+                            <hr>
+                            <p class="mb-0 text-break">{{ selected_review.content|linebreaksbr }}</p>
+                        </div>
+                    </section>
+                    {% endif %}
+
+                    {% if review_page_obj.object_list %}
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
+                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
                                     <th><i class="bi bi-person" aria-hidden="true"></i> کاربر</th>
                                     <th><i class="bi bi-globe2" aria-hidden="true"></i> وب‌سایت</th>
+                                    <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
                                     <th><i class="bi bi-chat-left-text" aria-hidden="true"></i> دیدگاه</th>
-                                    <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
+                                    <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for review in recent_reviews %}
+                                {% for review in review_page_obj %}
                                 <tr>
-                                    <td>{{ review.user.username }}</td>
-                                    <td><a href="{{ review.website.get_absolute_url }}">
-                                        {{ review.website.title }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                                    </a>
-                                    </td>
-                                    <td class="text-truncate" style="max-width: 200px;">{{ review.content }}</td>
                                     <td>{{ review.created_at|to_jalali|to_hindi }}</td>
+                                    <td>{{ review.user.username }}</td>
+                                    <td>{{ review.website.title }}</td>
+                                    <td>
+                                        {% if review.is_approved %}
+                                        <span class="badge bg-success">تأییدشده</span>
+                                        {% else %}
+                                        <span class="badge bg-warning text-dark">در انتظار تأیید</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'admin_dashboard' %}?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.number }}&review={{ review.pk }}#manage-content">
+                                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                            {{ review.content|truncatechars:90 }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <form method="post" action="{% url 'update_review_approval' review.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="is_approved"
+                                                    value="{% if review.is_approved %}0{% else %}1{% endif %}">
+                                                <input type="hidden" name="review_query" value="{{ review_query }}">
+                                                <input type="hidden" name="review_status" value="{{ review_status_filter }}">
+                                                <input type="hidden" name="review_page" value="{{ review_page_obj.number }}">
+                                                <button class="btn btn-sm btn-outline-{% if review.is_approved %}warning{% else %}success{% endif %}"
+                                                    type="submit">
+                                                    {% if review.is_approved %}
+                                                    <i class="bi bi-eye-slash" aria-hidden="true"></i> پنهان‌کردن
+                                                    {% else %}
+                                                    <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید
+                                                    {% endif %}
+                                                </button>
+                                            </form>
+                                            <form method="post" action="{% url 'delete_review' review.pk %}"
+                                                data-confirm-message="آیا از حذف این دیدگاه مطمئن هستید؟">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="review_query" value="{{ review_query }}">
+                                                <input type="hidden" name="review_status" value="{{ review_status_filter }}">
+                                                <input type="hidden" name="review_page" value="{{ review_page_obj.number }}">
+                                                <button class="btn btn-sm btn-outline-danger" type="submit">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% else %}
+                    <div class="alert alert-info" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i> دیدگاهی با این مشخصات پیدا نشد.
+                    </div>
+                    {% endif %}
+
+                    {% if review_page_obj.has_other_pages %}
+                    <nav aria-label="صفحه‌های دیدگاه‌ها">
+                        <ul class="pagination">
+                            {% if review_page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.previous_page_number }}#manage-content">
+                                    <i class="bi bi-chevron-right" aria-hidden="true"></i> قبلی
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled"><span class="page-link">
+                                {{ review_page_obj.number|to_hindi }} از {{ review_page_obj.paginator.num_pages|to_hindi }}
+                            </span></li>
+                            {% if review_page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?section=manage-content&review_query={{ review_query|urlencode }}&review_status={{ review_status_filter|urlencode }}&review_page={{ review_page_obj.next_page_number }}#manage-content">
+                                    بعدی <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
                 </div>
 
                 <!-- 6. Manage Categories -->

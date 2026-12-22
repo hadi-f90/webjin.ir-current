@@ -73,6 +73,16 @@ urlpatterns = [
         name='delete_contact_message',
     ),
     path(
+        'admin-dashboard/review/<int:pk>/approval/',
+        views.update_review_approval,
+        name='update_review_approval',
+    ),
+    path(
+        'admin-dashboard/review/<int:pk>/delete/',
+        views.delete_review,
+        name='delete_review',
+    ),
+    path(
         'admin-dashboard/media/<int:pk>/preview/',
         views.website_media_preview,
         name='website_media_preview',

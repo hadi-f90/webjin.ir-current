@@ -823,6 +823,11 @@ a:hover { color: var(--link-hover); }
     color: var(--bs-primary);
 }
 
+[data-theme="dark"] .website-detail-related:hover,
+[data-theme="dark"] .website-detail-related:focus-visible {
+    color: var(--link-hover);
+}
+
 .website-detail-related small {
     display: block;
     color: var(--bs-secondary-color);
@@ -974,6 +979,25 @@ a:hover { color: var(--link-hover); }
 [data-theme="dark"] .dropdown-item:hover {
     background-color: #2b3035;
     color: #ffffff;
+}
+
+[data-theme="dark"] .btn-outline-primary:hover,
+[data-theme="dark"] .btn-outline-primary:focus-visible,
+[data-theme="dark"] .btn-outline-primary:active {
+    background-color: #365f92;
+    border-color: #365f92;
+    color: #f8f9fa;
+}
+
+[data-theme="dark"] .bi,
+[data-theme="dark"] [class^="bi-"],
+[data-theme="dark"] [class*=" bi-"],
+[data-theme="dark"] .fa,
+[data-theme="dark"] [class^="fa-"],
+[data-theme="dark"] [class*=" fa-"],
+[data-theme="dark"] .navbar-toggler-icon,
+[data-theme="dark"] .btn-close {
+    opacity: .84;
 }
 
 
