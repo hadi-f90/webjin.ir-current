@@ -218,6 +218,514 @@
     color: #f8f9fa;
 }
 
+/* Compact website detail layout */
+.website-detail-main {
+    width: 100%;
+    background: #f4f6fa;
+    font-size: 15px;
+    line-height: 1.65;
+}
+
+[data-theme="dark"] .website-detail-main {
+    background: #12161c;
+}
+
+.website-detail-page {
+    max-width: 1120px;
+    --website-detail-card: #fff;
+    --website-detail-text: #1e293b;
+    --website-detail-muted: #64748b;
+    --website-detail-line: #e2e8f0;
+    --website-detail-brand: #2563eb;
+    --website-detail-brand-soft: #e8f0ff;
+    --website-detail-danger: #dc2626;
+    --website-detail-warning: #f59e0b;
+    --website-detail-input-bg: #f4f6fa;
+    color: var(--website-detail-text);
+}
+
+[data-theme="dark"] .website-detail-page {
+    --website-detail-card: #1b2129;
+    --website-detail-text: #e6ebf2;
+    --website-detail-muted: #94a3b8;
+    --website-detail-line: #2c3541;
+    --website-detail-brand: #6ea8fe;
+    --website-detail-brand-soft: #1d2a40;
+    --website-detail-danger: #f87171;
+    --website-detail-warning: #fbbf24;
+    --website-detail-input-bg: #12161c;
+}
+
+.website-detail-breadcrumb {
+    font-size: 0.875rem;
+}
+
+.website-detail-card {
+    background: var(--website-detail-card) !important;
+    border-color: var(--website-detail-line) !important;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+
+.website-detail-card .card-body {
+    background: var(--website-detail-card) !important;
+    color: var(--website-detail-text);
+    border-radius: 11px;
+    padding: 14px 16px;
+}
+
+.website-detail-card:last-child {
+    margin-bottom: 0;
+}
+
+.website-detail-alert {
+    border-radius: 8px;
+}
+
+.website-detail-header {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+
+.website-detail-header > .website-icon,
+.website-detail-header > .website-icon-fallback {
+    width: 56px;
+    height: 56px;
+}
+
+.website-detail-heading {
+    min-width: 0;
+}
+
+.website-detail-heading h1 {
+    margin: 0;
+    color: var(--website-detail-text);
+    font-size: 20px;
+    line-height: 1.35;
+}
+
+.website-detail-url-line {
+    display: block;
+    min-width: 0;
+    margin-top: 4px;
+}
+
+.website-detail-url {
+    display: block;
+    direction: ltr;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--website-detail-muted);
+}
+
+.website-detail-icon-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+}
+
+.website-detail-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+}
+
+.website-detail-actions form {
+    display: flex;
+    margin: 0;
+}
+
+.website-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--website-detail-line);
+    color: var(--website-detail-muted);
+    font-size: 0.875rem;
+}
+
+.website-detail-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.website-detail-stars {
+    color: var(--website-detail-warning);
+    letter-spacing: 1px;
+}
+
+.website-detail-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.website-detail-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--website-detail-brand-soft);
+    color: var(--website-detail-brand);
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.website-detail-tag {
+    border: 1px solid var(--website-detail-line);
+    background: transparent;
+    color: var(--website-detail-muted);
+}
+
+.website-detail-share {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.website-detail-share-label {
+    color: var(--website-detail-muted);
+    font-size: 12px;
+}
+
+.website-detail-share-status {
+    min-width: 0;
+    margin-inline-start: auto;
+    color: var(--bs-success);
+    font-size: 0.8125rem;
+}
+
+.website-detail-media .card-body {
+    padding: 12px;
+}
+
+.website-detail-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+}
+
+.website-detail-section-title {
+    margin: 0 0 6px;
+    color: var(--website-detail-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.website-detail-description {
+    margin: 0;
+    line-height: 1.8;
+}
+
+.website-detail-contact {
+    min-width: 190px;
+    border-inline-start: 1px solid var(--website-detail-line);
+    padding-inline-start: 16px;
+    color: var(--website-detail-muted);
+    font-size: 13px;
+}
+
+.website-detail-rating-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--website-detail-line);
+}
+
+.website-detail-rating-form fieldset {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+    border: 0;
+    padding: 0;
+}
+
+.website-detail-rating-button {
+    color: var(--website-detail-warning);
+    padding: 2px 3px;
+    font-size: 24px;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.website-detail-rating-button:hover,
+.website-detail-rating-button:focus {
+    color: var(--website-detail-warning);
+}
+
+.website-detail-review-form {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.website-detail-review-form textarea,
+.website-detail-review-form .form-control,
+.website-detail-review-form p {
+    flex: 1;
+}
+
+.website-detail-review-form p {
+    margin: 0;
+}
+
+.website-detail-review-form .form-control {
+    border-color: var(--website-detail-line);
+    border-radius: 8px;
+    background-color: var(--website-detail-input-bg);
+    color: var(--website-detail-text);
+}
+
+.website-detail-review-form .form-control::placeholder {
+    color: var(--website-detail-muted);
+}
+
+.website-detail-reviews-title {
+    margin-top: 12px;
+}
+
+.website-detail-reviews-title span {
+    color: var(--website-detail-muted);
+    font-weight: 400;
+}
+
+.website-detail-review {
+    padding: 8px 0;
+    border-top: 1px solid var(--website-detail-line);
+    font-size: 0.875rem;
+}
+
+.website-detail-review small {
+    margin-inline-start: 8px;
+}
+
+.website-detail-review p {
+    margin-top: 2px;
+}
+
+.website-detail-report summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--website-detail-danger);
+    cursor: pointer;
+    list-style: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.website-detail-report summary::-webkit-details-marker {
+    display: none;
+}
+
+.website-detail-report-form {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(180px, 2fr) auto;
+    gap: 8px;
+}
+
+.website-detail-report-field {
+    min-width: 0;
+}
+
+.website-detail-report-field label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--website-detail-muted);
+    font-size: 13px;
+}
+
+.website-detail-report-field .form-control {
+    width: 100%;
+    min-height: 40px;
+    border-color: var(--website-detail-line);
+    border-radius: 8px;
+    background-color: var(--website-detail-input-bg);
+    color: var(--website-detail-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.website-detail-report-field textarea.form-control {
+    height: 40px;
+    min-height: 40px;
+    resize: vertical;
+}
+
+.website-detail-report-form .btn {
+    align-self: end;
+    white-space: nowrap;
+}
+
+.website-detail-report-form .form-control:focus {
+    border-color: var(--website-detail-brand);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.website-detail-report-form .form-control::placeholder {
+    color: var(--website-detail-muted);
+}
+
+.website-detail-report-form .form-control option {
+    background: var(--website-detail-card);
+    color: var(--website-detail-text);
+}
+
+[data-theme="dark"] .website-detail-visit-button,
+[data-theme="dark"] .website-detail-review-form .btn-primary {
+    background-color: #2b4568;
+    border-color: #3b5f89;
+    color: #e6ebf2;
+}
+
+[data-theme="dark"] .website-detail-visit-button:hover,
+[data-theme="dark"] .website-detail-review-form .btn-primary:hover {
+    background-color: #344f74;
+    border-color: #4a6e98;
+    color: #fff;
+}
+
+[data-theme="dark"] .website-detail-report-form .btn-danger {
+    background-color: #47292e;
+    border-color: #74414a;
+    color: #ffdadd;
+}
+
+[data-theme="dark"] .website-detail-report-form .btn-danger:hover {
+    background-color: #563238;
+    border-color: #89515a;
+    color: #fff;
+}
+
+.website-detail-sidebar {
+    position: sticky;
+    top: 76px;
+    align-self: start;
+}
+
+.website-detail-related {
+    display: block;
+    padding: 7px 0;
+    border-top: 1px solid var(--bs-border-color);
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.website-detail-related:first-of-type {
+    border-top: 0;
+}
+
+.website-detail-related:hover {
+    color: var(--bs-primary);
+}
+
+.website-detail-related small {
+    display: block;
+    color: var(--bs-secondary-color);
+    line-height: 1.4;
+}
+
+@media (max-width: 991.98px) {
+    .website-detail-sidebar {
+        position: static;
+    }
+
+    .website-detail-contact {
+        border-inline-start: 0;
+        border-top: 1px solid var(--bs-border-color);
+        padding-inline-start: 0;
+        padding-top: 10px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .website-detail-header {
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px;
+    }
+
+    .website-detail-header > .website-icon,
+    .website-detail-header > .website-icon-fallback {
+        width: 44px;
+        height: 44px;
+    }
+
+    .website-detail-heading {
+        align-self: center;
+    }
+
+    .website-detail-heading h1 {
+        font-size: 17px;
+    }
+
+    .website-detail-url {
+        font-size: 12px;
+    }
+
+    .website-detail-actions {
+        gap: 3px;
+    }
+
+    .website-detail-icon-button {
+        width: 30px;
+        min-width: 30px;
+        height: 30px;
+    }
+
+    .website-detail-card .card-body {
+        padding: 12px;
+    }
+
+    .website-detail-share-status {
+        flex-basis: 100%;
+        margin-inline-start: 0;
+    }
+
+    .website-detail-review-form {
+        flex-direction: column;
+    }
+
+    .website-detail-review-form textarea,
+    .website-detail-review-form .form-control,
+    .website-detail-review-form p,
+    .website-detail-review-form .btn {
+        width: 100%;
+    }
+
+    .website-detail-report-form {
+        grid-template-columns: 1fr;
+    }
+
+    .website-detail-report-form .btn {
+        justify-self: start;
+    }
+}
+
 [data-theme="dark"] .accordion-item {
     background-color: #212529;
     border-color: #373b3e;

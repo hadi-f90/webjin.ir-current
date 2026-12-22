@@ -1282,6 +1282,21 @@ class WebsiteDetailViewTests(TestCase):
         response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
         self.assertEqual(response.status_code, 200)
 
+    def test_detail_uses_compact_layout_without_nested_container(self):
+        response = self.client.get(reverse('website_detail', kwargs={'slug': 'test-site'}))
+        content = response.content.decode()
+
+        self.assertIn('class="flex-shrink-0 website-detail-main"', content)
+        self.assertIn('class="container website-detail-page py-3 pb-5"', content)
+        self.assertIn('class="website-detail-meta"', content)
+        self.assertIn('website-detail-sidebar', content)
+
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
+        self.assertIn("--website-detail-brand: #2563eb", custom_css)
+        self.assertIn("border-radius: 12px", custom_css)
+        self.assertIn("border-radius: 11px", custom_css)
+        self.assertIn("font-size: 20px", custom_css)
+
     def test_detail_view_404_for_pending(self):
         """Test detail view returns 404 for pending website."""
         self.website.status = 'pending'
@@ -3916,11 +3931,49 @@ class WebsiteShareButtonsTests(TestCase):
             with self.subTest(label=accessible_name):
                 self.assertContains(response, f'aria-label="{accessible_name}"')
                 self.assertContains(response, f'title="{accessible_name}"')
-        self.assertIn('class="d-md-none ms-1">ویرایش</span>', content)
-        self.assertIn('class="d-md-none ms-1">بازدید</span>', content)
+        self.assertIn('class="website-detail-actions"', content)
+        self.assertIn('class="website-detail-url"', content)
+        self.assertIn('website-detail-visit-button', content)
+        self.assertIn('aria-label="بازدید از وب‌سایت"', content)
+        self.assertNotIn('class="d-md-none ms-1">ویرایش</span>', content)
+        self.assertNotIn('class="d-md-none ms-1">بازدید</span>', content)
         self.assertIn('class="d-md-none ms-1">کپی پیوند</span>', content)
         self.assertIn('امتیاز میانگین:', content)
         self.assertIn('اطلاعات تماس', content)
+
+    def test_story_9_report_form_uses_detail_styles(self):
+        user = User.objects.create_user('report-style-user', password='pass12345')
+        website = Website.objects.create(
+            title='Report Form Website',
+            url='https://example.com',
+            status=Website.STATUS_APPROVED,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(website.get_absolute_url())
+        content = response.content.decode()
+
+        self.assertContains(response, 'class="website-detail-report-form mt-2"')
+        self.assertContains(response, 'class="card-body">\n                    <details class="website-detail-report"')
+        self.assertContains(response, 'class="website-detail-report-field"')
+        self.assertContains(response, 'label for="id_report_type">نوع گزارش</label>')
+        self.assertContains(response, 'name="report_type" class="form-control"')
+        self.assertContains(response, 'id="id_description"')
+        self.assertContains(response, 'rows="3"')
+        self.assertContains(response, 'placeholder="توضیحات بیشتر"')
+        self.assertContains(response, 'class="form-control"')
+
+        custom_css = (settings.BASE_DIR / "static" / "css" / "custom.css").read_text(encoding="utf-8")
+        self.assertIn("grid-template-columns: 56px minmax(0, 1fr) auto", custom_css)
+        self.assertIn("grid-template-columns: 44px minmax(0, 1fr) auto", custom_css)
+        self.assertIn(".website-detail-report-field .form-control", custom_css)
+        self.assertIn("grid-template-columns: minmax(150px, 1fr) minmax(180px, 2fr) auto", custom_css)
+        self.assertIn("[data-theme=\"dark\"] .website-detail-review-form .btn-primary", custom_css)
+        self.assertIn("[data-theme=\"dark\"] .website-detail-report-form .btn-danger", custom_css)
+        self.assertIn("height: 40px;", custom_css)
+        self.assertIn("--website-detail-input-bg: #f4f6fa", custom_css)
+        self.assertIn("--website-detail-input-bg: #12161c", custom_css)
+        self.assertIn("background-color: var(--website-detail-input-bg)", custom_css)
 
     def test_story_8_restore_action_has_icon_and_mobile_label(self):
         owner = User.objects.create_user('restore-action-owner', password='pass12345')

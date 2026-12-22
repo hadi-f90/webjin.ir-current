@@ -214,6 +214,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Owner/staff thumbnail and screenshot media on cards and detail pages; compress derivatives and lazy-load below-fold media
 - [x] Monthly self-hosted screenshot candidate command with SSRF safeguards and staff approval before replacement (host scheduler required)
 - [x] Mobile discovery: show suggestions and websites before a collapsed categories/tags filter panel
+- [x] Compact, RTL-first website detail layout with merged public statistics, media, actions, reviews, reporting, related websites, and responsive sidebar
 - [x] Share buttons (copy link + social)
 - [ ] Rate limiting restored product-wide on submit, rate, review, report
 - [ ] Email: approval/rejection to `owner_email`; contact form → admin inbox

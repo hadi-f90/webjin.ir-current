@@ -67,6 +67,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Fix staff access and keyword editing in django-check-seo
 - [x] Persian Jalali dates and Hindi digits across public and dashboard templates
 - [x] Responsive discovery layout, compressed/lazy-loaded approved media, country display, and website statistics
+- [x] Compact responsive website detail layout with merged statistics and preserved actions
 - [x] Monthly private screenshot candidates with SSRF protection and staff approval (host scheduler required)
 - [x] Contact inbox in staff dashboard and authenticated username prefill in contact form
 - [ ] System theme, practical color-blindness-friendly accessibility improvements
