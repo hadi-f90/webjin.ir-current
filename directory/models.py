@@ -103,6 +103,7 @@ class HomepageSuggestion(models.Model):
     )
     included_at = models.DateTimeField('زمان افزودن', default=timezone.now)
     expires_at = models.DateTimeField('زمان پایان نمایش', editable=False, db_index=True)
+    is_active = models.BooleanField('در فهرست پیشنهادها فعال باشد', default=True)
 
     class Meta:
         verbose_name = 'پیشنهاد صفحهٔ خانه'
@@ -124,6 +125,61 @@ class HomepageSuggestion(models.Model):
         if update_fields is not None:
             kwargs['update_fields'] = set(update_fields) | {'expires_at'}
         super().save(*args, **kwargs)
+
+
+class HomepageSuggestionPeriod(models.Model):
+    suggestion = models.ForeignKey(
+        HomepageSuggestion,
+        on_delete=models.CASCADE,
+        related_name='periods',
+        verbose_name='پیشنهاد صفحهٔ خانه',
+    )
+    duration_hours = models.PositiveIntegerField(
+        'مدت نمایش به ساعت',
+        validators=[MinValueValidator(1)],
+    )
+    started_at = models.DateTimeField('زمان آغاز')
+    expires_at = models.DateTimeField('زمان پایان')
+    ended_at = models.DateTimeField('زمان پایان زودهنگام', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'دورهٔ پیشنهاد صفحهٔ خانه'
+        verbose_name_plural = 'دوره‌های پیشنهاد صفحهٔ خانه'
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f'دورهٔ پیشنهاد صفحهٔ خانه: {self.suggestion.website}'
+
+
+class HomepageSuggestionDailyMetric(models.Model):
+    period = models.ForeignKey(
+        HomepageSuggestionPeriod,
+        on_delete=models.CASCADE,
+        related_name='daily_metrics',
+        verbose_name='دورهٔ پیشنهاد',
+    )
+    date = models.DateField('روز')
+    suggestion_impressions = models.PositiveBigIntegerField('نمایش پیشنهاد', default=0)
+    suggestion_clicks = models.PositiveBigIntegerField('کلیک روی پیشنهاد', default=0)
+    detail_views = models.PositiveBigIntegerField('بازدید صفحهٔ جزئیات', default=0)
+    approved_review_delta = models.IntegerField('خالص تغییر دیدگاه‌های تأییدشده', default=0)
+    rating_submissions = models.PositiveBigIntegerField('ثبت امتیاز', default=0)
+    rating_changes = models.PositiveBigIntegerField('تغییر امتیاز', default=0)
+    rating_points_added = models.PositiveBigIntegerField('مجموع امتیازهای ثبت‌شده', default=0)
+    rating_points_delta = models.IntegerField('خالص تغییر امتیازها', default=0)
+    favorite_additions = models.PositiveBigIntegerField('افزودن علاقه‌مندی', default=0)
+    favorite_removals = models.PositiveBigIntegerField('حذف علاقه‌مندی', default=0)
+
+    class Meta:
+        verbose_name = 'آمار روزانهٔ پیشنهاد صفحهٔ خانه'
+        verbose_name_plural = 'آمار روزانهٔ پیشنهادهای صفحهٔ خانه'
+        ordering = ['-date']
+        constraints = [
+            models.UniqueConstraint(
+                fields=('period', 'date'),
+                name='unique_homepage_suggestion_daily_metric',
+            ),
+        ]
 
 
 class Category(models.Model):

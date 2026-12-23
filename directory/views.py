@@ -14,7 +14,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, logout, authenticate
 from django.db import transaction
-from django.db.models import F, Q, Count, Prefetch
+from django.db.models import Exists, F, OuterRef, Q, Count, Prefetch
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 import json
@@ -23,6 +23,8 @@ from django.contrib.admin.views.decorators import staff_member_required
 from .models import (
     AdvertisingScript,
     HomepageSuggestion,
+    HomepageSuggestionDailyMetric,
+    HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
     WebsiteFavorite,
@@ -109,6 +111,85 @@ def _approved_media_prefetch():
 
 
 # ==================== Home Page ====================
+HOMEPAGE_SUGGESTION_METRIC_FIELDS = frozenset({
+    'suggestion_impressions',
+    'suggestion_clicks',
+    'detail_views',
+    'approved_review_delta',
+    'rating_submissions',
+    'rating_changes',
+    'rating_points_added',
+    'rating_points_delta',
+    'favorite_additions',
+    'favorite_removals',
+})
+
+
+def _record_homepage_suggestion_metric(period, metric_name, amount=1):
+    return _record_homepage_suggestion_metrics(
+        period,
+        {metric_name: amount},
+    )
+
+
+def _record_homepage_suggestion_metrics(period, metric_increments):
+    unsupported_fields = set(metric_increments) - HOMEPAGE_SUGGESTION_METRIC_FIELDS
+    if unsupported_fields:
+        raise ValueError(
+            f'Unsupported homepage suggestion metrics: {sorted(unsupported_fields)}'
+        )
+    now = timezone.now()
+    website = period.suggestion.website
+    if (
+        not HomepageSuggestionSettings.get_configuration().use_curated_suggestions
+        or
+        period.ended_at is not None
+        or not period.started_at <= now < period.expires_at
+        or not period.suggestion.is_active
+        or website.status != Website.STATUS_APPROVED
+        or website.is_deleted
+    ):
+        return False
+
+    daily_metric, _created = HomepageSuggestionDailyMetric.objects.get_or_create(
+        period=period,
+        date=timezone.localdate(now),
+    )
+    HomepageSuggestionDailyMetric.objects.filter(pk=daily_metric.pk).update(
+        **{
+            metric_name: F(metric_name) + amount
+            for metric_name, amount in metric_increments.items()
+        }
+    )
+    return True
+
+
+def _record_current_homepage_suggestion_metric(website, metric_name, amount=1):
+    return _record_current_homepage_suggestion_metrics(
+        website,
+        {metric_name: amount},
+    )
+
+
+def _record_current_homepage_suggestion_metrics(website, metric_increments):
+    now = timezone.now()
+    period = HomepageSuggestionPeriod.objects.select_related(
+        'suggestion',
+        'suggestion__website',
+    ).filter(
+        suggestion__website=website,
+        suggestion__is_active=True,
+        suggestion__website__status=Website.STATUS_APPROVED,
+        suggestion__website__is_deleted=False,
+        ended_at__isnull=True,
+        started_at__lte=now,
+        expires_at__gt=now,
+    ).first()
+    if period is None:
+        return False
+    return _record_homepage_suggestion_metrics(period, metric_increments)
+
+
 def index(request):
     websites = Website.objects.filter(
         status=Website.STATUS_APPROVED,
@@ -161,19 +242,39 @@ def index(request):
         ).distinct()
 
     featured_websites = []
+    is_curated_suggestions = False
     if not (category_slug or tag_slug or search):
         suggestion_settings = HomepageSuggestionSettings.get_configuration()
         if suggestion_settings.use_curated_suggestions:
-            featured_websites = [
-                suggestion.website
-                for suggestion in HomepageSuggestion.objects.filter(
-                    website__status=Website.STATUS_APPROVED,
-                    website__is_deleted=False,
-                    expires_at__gt=timezone.now(),
+            is_curated_suggestions = True
+            now = timezone.now()
+            featured_suggestions = list(
+                HomepageSuggestionPeriod.objects.filter(
+                    suggestion__is_active=True,
+                    ended_at__isnull=True,
+                    started_at__lte=now,
+                    expires_at__gt=now,
+                    suggestion__website__status=Website.STATUS_APPROVED,
+                    suggestion__website__is_deleted=False,
                 )
-                .select_related('website', 'website__category')
-                .order_by('-included_at')[:6]
-            ]
+                .select_related(
+                    'suggestion',
+                    'suggestion__website',
+                    'suggestion__website__category',
+                )
+                .order_by('-started_at')[:6]
+            )
+            for suggestion_period in featured_suggestions:
+                website = suggestion_period.suggestion.website
+                website.suggestion_click_url = reverse(
+                    'record_homepage_suggestion_click_ajax',
+                    args=(suggestion_period.pk,),
+                )
+                featured_websites.append(website)
+                _record_homepage_suggestion_metric(
+                    suggestion_period,
+                    'suggestion_impressions',
+                )
         else:
             eligible_websites = Website.objects.filter(
                 status=Website.STATUS_APPROVED,
@@ -261,6 +362,7 @@ def index(request):
         'categories': categories,
         'all_tags': all_tags,
         'featured_websites': featured_websites,
+        'is_curated_suggestions': is_curated_suggestions,
         'page_range': paginator.get_elided_page_range(page_obj.number),
         'category_slug': category_slug,
         'selected_category': selected_category,
@@ -305,9 +407,27 @@ def search_suggestions(request):
     return JsonResponse({'suggestions': suggestions[:10]})
 
 def website_detail(request, slug):
+    now = timezone.now()
+    active_suggestion_periods = HomepageSuggestionPeriod.objects.filter(
+        suggestion__website_id=OuterRef('pk'),
+        suggestion__is_active=True,
+        suggestion__website__status=Website.STATUS_APPROVED,
+        suggestion__website__is_deleted=False,
+        ended_at__isnull=True,
+        started_at__lte=now,
+        expires_at__gt=now,
+    ).filter(
+        Exists(
+            HomepageSuggestionSettings.objects.filter(
+                pk=1,
+                use_curated_suggestions=True,
+            )
+        )
+    )
     website = get_object_or_404(
         Website.objects.select_related('category')
         .annotate(
+            has_active_homepage_suggestion=Exists(active_suggestion_periods),
             approved_review_count=Count(
                 'reviews',
                 filter=Q(reviews__is_approved=True),
@@ -336,6 +456,8 @@ def website_detail(request, slug):
         ).update(view_count=F('view_count') + 1)
         if updated_count:
             website.view_count += 1
+            if website.has_active_homepage_suggestion:
+                _record_current_homepage_suggestion_metric(website, 'detail_views')
 
     # Prefer shared tags (prefetch avoids extra tag-id query); fill with category
     tag_ids = [t.id for t in website.tags.all()]
@@ -441,11 +563,32 @@ def rate_website(request, slug):
         messages.error(request, 'امتیاز باید بین ۱ تا ۵ باشد.')
         return redirect('website_detail', slug=slug)
 
-    Rating.objects.update_or_create(
+    previous_rating = Rating.objects.filter(
+        website=website,
+        user=request.user,
+    ).values_list('rating', flat=True).first()
+    _rating, created = Rating.objects.update_or_create(
         website=website,
         user=request.user,
         defaults={'rating': score},
     )
+    if created:
+        _record_current_homepage_suggestion_metrics(
+            website,
+            {
+                'rating_submissions': 1,
+                'rating_points_added': score,
+                'rating_points_delta': score,
+            },
+        )
+    elif previous_rating != score:
+        _record_current_homepage_suggestion_metrics(
+            website,
+            {
+                'rating_changes': 1,
+                'rating_points_delta': score - previous_rating,
+            },
+        )
     website.update_rating()
     messages.success(request, 'امتیاز شما ثبت شد!')
     return redirect('website_detail', slug=slug)
@@ -767,6 +910,10 @@ def toggle_favorite_website(request, slug):
 
     if favorite:
         website = favorite.website
+        _record_current_homepage_suggestion_metric(
+            website,
+            'favorite_removals',
+        )
         favorite.delete()
         messages.success(request, 'وب‌سایت از علاقه‌مندی‌های شما حذف شد.')
         if (
@@ -783,7 +930,15 @@ def toggle_favorite_website(request, slug):
         status=Website.STATUS_APPROVED,
         is_deleted=False,
     )
-    WebsiteFavorite.objects.get_or_create(user=request.user, website=website)
+    _favorite, created = WebsiteFavorite.objects.get_or_create(
+        user=request.user,
+        website=website,
+    )
+    if created:
+        _record_current_homepage_suggestion_metric(
+            website,
+            'favorite_additions',
+        )
     messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
     if return_to_dashboard:
         return redirect('user_dashboard')
@@ -857,6 +1012,15 @@ def admin_dashboard(request):
         )
     if category_slug:
         website_filters &= Q(category__slug=category_slug)
+    current_time = timezone.now()
+    current_homepage_suggestions = Prefetch(
+        'homepage_suggestions',
+        queryset=HomepageSuggestion.objects.filter(
+            is_active=True,
+            included_at__lte=current_time,
+            expires_at__gt=current_time,
+        ),
+    )
 
     pending_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_PENDING,
@@ -874,7 +1038,7 @@ def admin_dashboard(request):
         ),
     )
     approved_websites = Website.objects.select_related('category').prefetch_related(
-        'homepage_suggestions',
+        current_homepage_suggestions,
     ).filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
@@ -1063,15 +1227,37 @@ def admin_dashboard(request):
     advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
     homepage_suggestion_settings = HomepageSuggestionSettings.get_configuration()
     homepage_suggestion_form = HomepageSuggestionForm()
-    homepage_suggestions = list(
-        HomepageSuggestion.objects.select_related('website').order_by('-included_at')
+    homepage_suggestion_periods = list(
+        HomepageSuggestionPeriod.objects.select_related(
+            'suggestion',
+            'suggestion__website',
+        ).prefetch_related(
+            Prefetch(
+                'daily_metrics',
+                queryset=HomepageSuggestionDailyMetric.objects.order_by('-date'),
+                to_attr='daily_metric_rows',
+            )
+        ).order_by('-started_at')
     )
-    current_time = timezone.now()
-    for suggestion in homepage_suggestions:
-        suggestion.is_active = (
-            suggestion.expires_at > current_time
-            and suggestion.website.status == Website.STATUS_APPROVED
-            and not suggestion.website.is_deleted
+    for period in homepage_suggestion_periods:
+        period.is_active = (
+            period.ended_at is None
+            and period.expires_at > current_time
+            and period.suggestion.is_active
+            and period.suggestion.website.status == Website.STATUS_APPROVED
+            and not period.suggestion.website.is_deleted
+        )
+        period.metric_totals = {
+            metric_name: sum(
+                getattr(daily_metric, metric_name)
+                for daily_metric in period.daily_metric_rows
+            )
+            for metric_name in HOMEPAGE_SUGGESTION_METRIC_FIELDS
+            if metric_name != 'rating_points_delta'
+        }
+        period.metric_totals['rating_points_delta'] = sum(
+            daily_metric.rating_points_delta
+            for daily_metric in period.daily_metric_rows
         )
 
     # For the dashboard, we might want to count websites per tag
@@ -1118,7 +1304,7 @@ def admin_dashboard(request):
         'advertising_script': advertising_script,
         'homepage_suggestion_settings': homepage_suggestion_settings,
         'homepage_suggestion_form': homepage_suggestion_form,
-        'homepage_suggestions': homepage_suggestions,
+        'homepage_suggestion_periods': homepage_suggestion_periods,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
@@ -1328,13 +1514,36 @@ def manage_homepage_suggestions(request):
 def add_homepage_suggestion(request):
     form = HomepageSuggestionForm(request.POST)
     if form.is_valid():
-        HomepageSuggestion.objects.update_or_create(
-            website=form.cleaned_data['website'],
-            defaults={
-                'duration_hours': form.cleaned_data['duration_hours'],
-                'included_at': timezone.now(),
-            },
-        )
+        website = form.cleaned_data['website']
+        duration_hours = form.cleaned_data['duration_hours']
+        now = timezone.now()
+        with transaction.atomic():
+            suggestion = HomepageSuggestion.objects.select_for_update().filter(
+                website=website,
+            ).first()
+            if suggestion is None:
+                suggestion = HomepageSuggestion.objects.create(
+                    website=website,
+                    duration_hours=duration_hours,
+                    included_at=now,
+                )
+            else:
+                HomepageSuggestionPeriod.objects.filter(
+                    suggestion=suggestion,
+                    ended_at__isnull=True,
+                ).update(ended_at=now)
+                suggestion.duration_hours = duration_hours
+                suggestion.included_at = now
+                suggestion.is_active = True
+                suggestion.save(
+                    update_fields=('duration_hours', 'included_at', 'is_active'),
+                )
+            HomepageSuggestionPeriod.objects.create(
+                suggestion=suggestion,
+                duration_hours=duration_hours,
+                started_at=now,
+                expires_at=suggestion.expires_at,
+            )
         messages.success(request, 'پیشنهاد وب‌سایت به‌روزرسانی شد.')
     else:
         for error in form.errors.values():
@@ -1346,9 +1555,43 @@ def add_homepage_suggestion(request):
 @user_passes_test(is_admin)
 def remove_homepage_suggestion(request, pk):
     suggestion = get_object_or_404(HomepageSuggestion, pk=pk)
-    suggestion.delete()
+    now = timezone.now()
+    HomepageSuggestionPeriod.objects.filter(
+        suggestion=suggestion,
+        ended_at__isnull=True,
+    ).update(ended_at=now)
+    suggestion.is_active = False
+    suggestion.save(update_fields=('is_active',))
     messages.success(request, 'وب‌سایت از پیشنهادهای صفحهٔ خانه حذف شد.')
     return _homepage_suggestions_redirect()
+
+
+@require_POST
+def record_homepage_suggestion_click_ajax(request, pk):
+    now = timezone.now()
+    period = get_object_or_404(
+        HomepageSuggestionPeriod.objects.select_related(
+            'suggestion',
+            'suggestion__website',
+        ).filter(
+            suggestion__is_active=True,
+            suggestion__website__status=Website.STATUS_APPROVED,
+            suggestion__website__is_deleted=False,
+            ended_at__isnull=True,
+            started_at__lte=now,
+            expires_at__gt=now,
+        ),
+        pk=pk,
+    )
+    if not _record_homepage_suggestion_metric(period, 'suggestion_clicks'):
+        return JsonResponse(
+            {'status': 'error', 'message': 'این دورهٔ پیشنهاد فعال نیست.'},
+            status=404,
+        )
+    return JsonResponse({
+        'status': 'success',
+        'message': 'کلیک پیشنهاد ثبت شد.',
+    })
 
 
 def _review_dashboard_redirect(request):
@@ -1392,8 +1635,15 @@ def update_review_approval(request, pk):
     if approval_status not in {'0', '1'}:
         messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
         return _review_dashboard_redirect(request)
+    was_approved = review.is_approved
     review.is_approved = approval_status == '1'
     review.save(update_fields=('is_approved', 'updated_at'))
+    if review.is_approved != was_approved:
+        _record_current_homepage_suggestion_metric(
+            review.website,
+            'approved_review_delta',
+            1 if review.is_approved else -1,
+        )
     if review.is_approved:
         messages.success(request, 'دیدگاه تأیید شد.')
     else:
@@ -1405,6 +1655,12 @@ def update_review_approval(request, pk):
 @user_passes_test(is_admin)
 def delete_review(request, pk):
     review = get_object_or_404(Review, pk=pk)
+    if review.is_approved:
+        _record_current_homepage_suggestion_metric(
+            review.website,
+            'approved_review_delta',
+            -1,
+        )
     review.delete()
     messages.success(request, 'دیدگاه حذف شد.')
     return _review_dashboard_redirect(request)

@@ -227,6 +227,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
 - [x] Advertising management MVP: staff can switch homepage suggestions between the existing automatic selection and an approved, non-deleted curated list with per-site expiry; automatic mode remains the default and the six-item display limit remains in force.
 - [x] Advertising management MVP: staff can independently enable or disable the four existing Yektanet placements while retaining the global script switch.
+- [x] Curated homepage suggestions: retain per-inclusion history and daily aggregate counts for card renders/clicks plus un-attributed website views, approved-review deltas, rating changes, and favorites; keep distinct from paid-ad metrics.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
 - [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved

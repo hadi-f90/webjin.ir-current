@@ -89,7 +89,10 @@
         </div>
         <div class="wj-featured-list">
             {% for website in featured_websites %}
-            <a class="wj-chip" href="{% url 'website_detail' website.slug %}">
+            <a class="wj-chip" href="{% url 'website_detail' website.slug %}"
+                {% if is_curated_suggestions %}
+                data-suggestion-click-url="{{ website.suggestion_click_url }}"
+                {% endif %}>
                 {{ website|website_icon:24 }}
                 <span class="text-truncate">{{ website.title }}</span>
             </a>
@@ -213,7 +216,36 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if is_curated_suggestions %}
+<form class="d-none" method="post" aria-hidden="true">{% csrf_token %}</form>
+{% endif %}
 <script nonce="{{ request.csp_nonce }}">
+    document.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        const suggestionLink = event.target.closest('[data-suggestion-click-url]');
+        if (!suggestionLink) return;
+
+        const csrfInput = document.querySelector(
+            'input[name="csrfmiddlewaretoken"]'
+        );
+        if (!csrfInput) {
+            console.error('Suggestion click tracking is missing its CSRF token.');
+            return;
+        }
+
+        fetch(suggestionLink.dataset.suggestionClickUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'X-CSRFToken': csrfInput.value},
+            body: new URLSearchParams({
+                csrfmiddlewaretoken: csrfInput.value,
+            }),
+            keepalive: true,
+        }).catch(error => {
+            console.error('Suggestion click tracking failed:', error);
+        });
+    });
+
     const searchInput = document.getElementById('searchInput');
     const resultsDiv = document.getElementById('searchResults');
 
