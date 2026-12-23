@@ -87,6 +87,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] Bulk admin tools
 - [x] Yektanet display ads in reserved card/footer space
 - [x] Phase 2 advertising-management MVP: switch homepage suggestions between automatic selection and a timed, staff-curated list; independently enable the four existing Yektanet placements (default enabled)
+- [x] Curated homepage suggestions: retain per-inclusion history and daily aggregate card renders/clicks plus un-attributed website views, approved-review deltas, rating changes, and favorites; do not treat as paid-ad analytics
 - [ ] Phase 2B creative uploads and per-slot custom scripts
 - [ ] Phase 2B first-party aggregate ad impressions/clicks, time-window deltas, and advertiser analytics, separate from organic popularity; no user-level click identities
 - Website views, reviews, and favorites are not ad-specific and must not be reported as ad metrics

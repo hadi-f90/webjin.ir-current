@@ -31,6 +31,8 @@ from PIL import Image
 from .models import (
     AdvertisingScript,
     HomepageSuggestion,
+    HomepageSuggestionDailyMetric,
+    HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
     WebsiteFavorite,
@@ -320,24 +322,42 @@ class HomepageSuggestionManagementTests(TestCase):
         settings.save(update_fields=('use_curated_suggestions',))
         now = timezone.now()
         for index, website in enumerate(self.websites[:8]):
-            HomepageSuggestion.objects.create(
+            suggestion = HomepageSuggestion.objects.create(
                 website=website,
                 duration_hours=24,
                 included_at=now - timedelta(hours=index),
             )
-        HomepageSuggestion.objects.create(
+            HomepageSuggestionPeriod.objects.create(
+                suggestion=suggestion,
+                duration_hours=suggestion.duration_hours,
+                started_at=suggestion.included_at,
+                expires_at=suggestion.expires_at,
+            )
+        expired_suggestion = HomepageSuggestion.objects.create(
             website=self.websites[8],
             duration_hours=1,
             included_at=now - timedelta(hours=2),
+        )
+        HomepageSuggestionPeriod.objects.create(
+            suggestion=expired_suggestion,
+            duration_hours=expired_suggestion.duration_hours,
+            started_at=expired_suggestion.included_at,
+            expires_at=expired_suggestion.expires_at,
         )
         Website.objects.filter(pk=self.websites[7].pk).update(is_deleted=True)
         Website.objects.filter(pk=self.websites[9].pk).update(
             status=Website.STATUS_PENDING,
         )
-        HomepageSuggestion.objects.create(
+        pending_suggestion = HomepageSuggestion.objects.create(
             website=self.websites[9],
             duration_hours=24,
             included_at=now,
+        )
+        HomepageSuggestionPeriod.objects.create(
+            suggestion=pending_suggestion,
+            duration_hours=pending_suggestion.duration_hours,
+            started_at=pending_suggestion.included_at,
+            expires_at=pending_suggestion.expires_at,
         )
 
         response = self.client.get(reverse('index'))
@@ -389,6 +409,7 @@ class HomepageSuggestionManagementTests(TestCase):
             suggestion.expires_at,
             suggestion.included_at + timedelta(hours=48),
         )
+        first_period = HomepageSuggestionPeriod.objects.get(suggestion=suggestion)
         previous_expires_at = suggestion.expires_at
 
         response = self.client.post(
@@ -403,11 +424,130 @@ class HomepageSuggestionManagementTests(TestCase):
             suggestion.expires_at,
             suggestion.included_at + timedelta(hours=24),
         )
+        periods = list(
+            HomepageSuggestionPeriod.objects.filter(suggestion=suggestion).order_by(
+                'started_at',
+            )
+        )
+        self.assertEqual(len(periods), 2)
+        first_period.refresh_from_db()
+        self.assertIsNotNone(first_period.ended_at)
         response = self.client.post(
             reverse('remove_homepage_suggestion', args=(suggestion.pk,)),
         )
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(HomepageSuggestion.objects.filter(pk=suggestion.pk).exists())
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_active)
+        periods[-1].refresh_from_db()
+        self.assertIsNotNone(periods[-1].ended_at)
+        self.assertEqual(
+            HomepageSuggestionPeriod.objects.filter(suggestion=suggestion).count(),
+            2,
+        )
+
+    def test_story_1_suggestion_history_tracks_impressions_and_clicks(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        suggestion = HomepageSuggestion.objects.create(website=self.websites[0])
+        period = HomepageSuggestionPeriod.objects.create(
+            suggestion=suggestion,
+            duration_hours=24,
+            started_at=timezone.now(),
+            expires_at=suggestion.expires_at,
+        )
+
+        homepage_response = self.client.get(reverse('index'))
+        self.assertEqual(homepage_response.status_code, 200)
+        click_response = self.client.post(
+            reverse('record_homepage_suggestion_click_ajax', args=(period.pk,)),
+        )
+        self.assertEqual(click_response.status_code, 200)
+        metric = HomepageSuggestionDailyMetric.objects.get(period=period)
+        self.assertEqual(metric.suggestion_impressions, 1)
+        self.assertEqual(metric.suggestion_clicks, 1)
+
+        self.client.force_login(self.staff)
+        remove_response = self.client.post(
+            reverse('remove_homepage_suggestion', args=(suggestion.pk,)),
+        )
+        self.assertEqual(remove_response.status_code, 302)
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_active)
+        self.assertEqual(
+            HomepageSuggestionDailyMetric.objects.filter(period=period).count(),
+            1,
+        )
+        history_response = self.client.get(
+            reverse('admin_dashboard'),
+            {'section': 'manage-suggestions'},
+        )
+        self.assertEqual(history_response.status_code, 200)
+        self.assertEqual(len(history_response.context['homepage_suggestion_periods']), 1)
+        self.assertContains(history_response, 'آمار روزانهٔ فعالیت در دورهٔ پیشنهاد')
+        history_period = history_response.context['homepage_suggestion_periods'][0]
+        self.assertFalse(history_period.is_active)
+        self.assertEqual(history_period.metric_totals['suggestion_clicks'], 1)
+
+    def test_story_1_suggestion_history_tracks_website_interactions_as_deltas(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        website = self.websites[0]
+        suggestion = HomepageSuggestion.objects.create(website=website)
+        period = HomepageSuggestionPeriod.objects.create(
+            suggestion=suggestion,
+            duration_hours=24,
+            started_at=timezone.now(),
+            expires_at=suggestion.expires_at,
+        )
+        reviewer = User.objects.create_user(
+            username='suggestion-reviewer',
+            password='test-password',
+        )
+
+        detail_response = self.client.get(website.get_absolute_url())
+        self.assertEqual(detail_response.status_code, 200)
+        self.client.force_login(reviewer)
+        for score in ('4', '2'):
+            self.client.post(
+                reverse('rate_website', args=(website.slug,)),
+                {'rating': score},
+            )
+        self.client.post(
+            reverse('toggle_favorite_website', args=(website.slug,)),
+        )
+        self.client.post(
+            reverse('toggle_favorite_website', args=(website.slug,)),
+        )
+        self.client.post(
+            reverse('review_website', args=(website.slug,)),
+            {'content': 'دیدگاه آزمایشی'},
+        )
+        review = Review.objects.get(website=website, user=reviewer)
+        metric = HomepageSuggestionDailyMetric.objects.get(period=period)
+        self.assertEqual(metric.detail_views, 1)
+        self.assertEqual(metric.rating_submissions, 1)
+        self.assertEqual(metric.rating_changes, 1)
+        self.assertEqual(metric.rating_points_added, 4)
+        self.assertEqual(metric.rating_points_delta, 2)
+        self.assertEqual(metric.favorite_additions, 1)
+        self.assertEqual(metric.favorite_removals, 1)
+        self.assertEqual(metric.approved_review_delta, 0)
+
+        self.client.force_login(self.staff)
+        for approval in ('1', '0'):
+            self.client.post(
+                reverse('update_review_approval', args=(review.pk,)),
+                {'is_approved': approval},
+            )
+        self.client.post(
+            reverse('update_review_approval', args=(review.pk,)),
+            {'is_approved': '1'},
+        )
+        self.client.post(reverse('delete_review', args=(review.pk,)))
+        metric.refresh_from_db()
+        self.assertEqual(metric.approved_review_delta, 0)
 
     def test_story_1_suggestion_partial_update_persists_derived_expiry(self):
         suggestion = HomepageSuggestion.objects.create(

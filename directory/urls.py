@@ -27,6 +27,11 @@ urlpatterns = [
         views.toggle_favorite_website,
         name='toggle_favorite_website',
     ),
+    path(
+        'ajax/homepage-suggestions/<int:pk>/click/',
+        views.record_homepage_suggestion_click_ajax,
+        name='record_homepage_suggestion_click_ajax',
+    ),
 
     # Actions
     path(

@@ -1514,6 +1514,10 @@
                 <div class="tab-pane fade{% if active_section == 'manage-suggestions' %} show active{% endif %}"
                     id="manage-suggestions" role="tabpanel">
                     <h3 class="mb-4"><i class="bi bi-stars" aria-hidden="true"></i> مدیریت پیشنهادهای صفحهٔ خانه</h3>
+                    <p class="small text-muted">
+                        آمار بازدید، دیدگاه، امتیاز و علاقه‌مندی فقط فعالیت هم‌زمان در دورهٔ پیشنهاد است؛
+                        این آمار انتساب علّی به پیشنهاد یا تبلیغ نیست و هویت کاربران را ذخیره نمی‌کند.
+                    </p>
                     <div class="card mb-3">
                         <div class="card-body">
                             <h4 class="h5"><i class="bi bi-sliders" aria-hidden="true"></i> شیوهٔ نمایش</h4>
@@ -1571,42 +1575,106 @@
                     </div>
 
                     <div class="row g-3">
-                        {% for suggestion in homepage_suggestions %}
+                        {% for period in homepage_suggestion_periods %}
                         <div class="col-12 col-lg-6">
                             <article class="card h-100">
                                 <div class="card-body d-flex flex-column">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <h4 class="h6 mb-2">
-                                            <a href="{{ suggestion.website.get_absolute_url }}">
+                                            <a href="{{ period.suggestion.website.get_absolute_url }}">
                                                 <i class="bi bi-globe2" aria-hidden="true"></i>
-                                                {{ suggestion.website.title }}
+                                                {{ period.suggestion.website.title }}
                                             </a>
                                         </h4>
-                                        {% if suggestion.is_active %}
+                                        {% if period.is_active %}
                                         <span class="badge bg-success">فعال</span>
+                                        {% elif period.ended_at %}
+                                        <span class="badge bg-secondary">پایان‌یافته</span>
                                         {% else %}
-                                        <span class="badge bg-secondary">غیرفعال یا منقضی</span>
+                                        <span class="badge bg-secondary">منقضی یا غیرفعال</span>
                                         {% endif %}
                                     </div>
                                     <p class="small text-muted mb-3">
-                                        مدت: {{ suggestion.duration_hours|to_hindi }} ساعت
+                                        آغاز: {{ period.started_at|to_jalali|to_hindi }}
                                         <span class="mx-1" aria-hidden="true">·</span>
-                                        پایان: {{ suggestion.expires_at|to_jalali|to_hindi }}
+                                        مدت: {{ period.duration_hours|to_hindi }} ساعت
+                                        <span class="mx-1" aria-hidden="true">·</span>
+                                        پایان: {{ period.expires_at|to_jalali|to_hindi }}
                                     </p>
-                                    <form method="post" action="{% url 'remove_homepage_suggestion' suggestion.pk %}"
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered align-middle mb-3">
+                                            <caption class="caption-top small">
+                                                آمار روزانهٔ فعالیت در دورهٔ پیشنهاد
+                                            </caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">روز</th>
+                                                    <th scope="col">نمایش</th>
+                                                    <th scope="col">کلیک</th>
+                                                    <th scope="col">بازدید صفحه</th>
+                                                    <th scope="col">خالص تغییر دیدگاه تأییدشده</th>
+                                                    <th scope="col">ثبت امتیاز</th>
+                                                    <th scope="col">تغییر امتیاز</th>
+                                                    <th scope="col">امتیاز ثبت‌شده</th>
+                                                    <th scope="col">خالص تغییر ستاره</th>
+                                                    <th scope="col">علاقه‌مندی + / −</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for metric in period.daily_metric_rows %}
+                                                <tr>
+                                                    <th scope="row">{{ metric.date|to_jalali|to_hindi }}</th>
+                                                    <td>{{ metric.suggestion_impressions|to_hindi }}</td>
+                                                    <td>{{ metric.suggestion_clicks|to_hindi }}</td>
+                                                    <td>{{ metric.detail_views|to_hindi }}</td>
+                                                    <td>{{ metric.approved_review_delta|to_hindi }}</td>
+                                                    <td>{{ metric.rating_submissions|to_hindi }}</td>
+                                                    <td>{{ metric.rating_changes|to_hindi }}</td>
+                                                    <td>{{ metric.rating_points_added|to_hindi }}</td>
+                                                    <td>{{ metric.rating_points_delta|to_hindi }}</td>
+                                                    <td>{{ metric.favorite_additions|to_hindi }} / {{ metric.favorite_removals|to_hindi }}</td>
+                                                </tr>
+                                                {% empty %}
+                                                <tr>
+                                                    <td colspan="10" class="text-muted">
+                                                        هنوز آماری برای این دوره ثبت نشده است.
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <th scope="row">جمع دوره</th>
+                                                    <td>{{ period.metric_totals.suggestion_impressions|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.suggestion_clicks|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.detail_views|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.approved_review_delta|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.rating_submissions|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.rating_changes|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.rating_points_added|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.rating_points_delta|to_hindi }}</td>
+                                                    <td>{{ period.metric_totals.favorite_additions|to_hindi }} / {{ period.metric_totals.favorite_removals|to_hindi }}</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                    {% if period.is_active %}
+                                    <form method="post"
+                                        action="{% url 'remove_homepage_suggestion' period.suggestion.pk %}"
                                         class="mt-auto">
                                         {% csrf_token %}
                                         <button class="btn btn-sm btn-outline-danger" type="submit"
-                                            aria-label="حذف پیشنهاد {{ suggestion.website.title }}">
-                                            <i class="bi bi-trash" aria-hidden="true"></i> حذف
+                                            aria-label="حذف پیشنهاد {{ period.suggestion.website.title }}">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> حذف پیشنهاد
                                         </button>
                                     </form>
+                                    {% endif %}
                                 </div>
                             </article>
                         </div>
                         {% empty %}
                         <div class="col-12">
-                            <p class="text-muted" role="status">هنوز وب‌سایتی به فهرست پیشنهادها افزوده نشده است.</p>
+                            <p class="text-muted" role="status">هنوز دوره‌ای برای پیشنهادهای صفحهٔ خانه ثبت نشده است.</p>
                         </div>
                         {% endfor %}
                     </div>
