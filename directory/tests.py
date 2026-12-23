@@ -258,6 +258,62 @@ class HomepageSuggestionManagementTests(TestCase):
         self.assertContains(response, 'حذف پیشنهاد')
         self.assertContains(response, 'is_index_inline_enabled')
 
+    def test_story_1_approved_website_rows_offer_add_or_remove_shortcuts(self):
+        listed_website = self.websites[0]
+        suggestion = HomepageSuggestion.objects.create(website=listed_website)
+        deleted_website = Website.objects.create(
+            title='حذف‌شده',
+            slug='deleted-suggestion-shortcut',
+            url='https://deleted.example',
+            category=self.category,
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+        )
+        pending_website = Website.objects.create(
+            title='در انتظار',
+            slug='pending-suggestion-shortcut',
+            url='https://pending.example',
+            category=self.category,
+            status=Website.STATUS_PENDING,
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse('admin_dashboard'))
+        approved_content = response.content.decode().split(
+            '<!-- Approved Content -->',
+            1,
+        )[1].split('<!-- Rejected Content -->', 1)[0]
+
+        self.assertIn(
+            f'action="{reverse("remove_homepage_suggestion", args=(suggestion.pk,))}"',
+            approved_content,
+        )
+        self.assertIn(
+            f'aria-label="حذف پیشنهاد {listed_website.title}"',
+            approved_content,
+        )
+        for website in self.websites[1:]:
+            with self.subTest(website=website.pk):
+                self.assertRegex(
+                    approved_content,
+                    rf'<button type="button"[^>]*data-bs-toggle="modal"'
+                    rf'[^>]*data-bs-target="#addHomepageSuggestionModal"'
+                    rf'[^>]*data-website-id="{website.pk}"',
+                )
+                self.assertIn(
+                    f'data-website-title="{website.title}"',
+                    approved_content,
+                )
+        self.assertContains(response, 'id="addHomepageSuggestionModal"')
+        self.assertContains(
+            response,
+            f'action="{reverse("add_homepage_suggestion")}"',
+        )
+        self.assertContains(response, 'name="duration_hours"')
+        self.assertContains(response, 'min="1" step="1" required')
+        self.assertNotIn(f'value="{deleted_website.pk}"', approved_content)
+        self.assertNotIn(f'value="{pending_website.pk}"', approved_content)
+
     def test_story_1_curated_suggestions_enforce_lifecycle_expiry_and_limit(self):
         settings = HomepageSuggestionSettings.get_configuration()
         settings.use_curated_suggestions = True

@@ -873,7 +873,9 @@ def admin_dashboard(request):
             distinct=True,
         ),
     )
-    approved_websites = Website.objects.select_related('category').filter(
+    approved_websites = Website.objects.select_related('category').prefetch_related(
+        'homepage_suggestions',
+    ).filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
     ).filter(website_filters).annotate(

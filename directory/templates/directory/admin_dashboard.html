@@ -552,6 +552,28 @@
                                                                 </a></li>
                                                         </ul>
                                                     </div>
+                                                    {% with homepage_suggestion=website.homepage_suggestions.all|first %}
+                                                    {% if homepage_suggestion %}
+                                                    <form method="post"
+                                                        action="{% url 'remove_homepage_suggestion' homepage_suggestion.pk %}"
+                                                        class="d-inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
+                                                                aria-label="حذف پیشنهاد {{ website.title }}">
+                                                                <i class="bi bi-star" aria-hidden="true"></i> حذف پیشنهاد
+                                                        </button>
+                                                    </form>
+                                                    {% else %}
+                                                    <button type="button" class="btn btn-sm btn-outline-success ms-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#addHomepageSuggestionModal"
+                                                        data-website-id="{{ website.pk }}"
+                                                        data-website-title="{{ website.title }}"
+                                                        aria-label="افزودن پیشنهاد برای {{ website.title }}">
+                                                        <i class="bi bi-star" aria-hidden="true"></i> افزودن پیشنهاد
+                                                    </button>
+                                                    {% endif %}
+                                                    {% endwith %}
                                                 </div>
                                             </td>
                                         </tr>
@@ -1642,6 +1664,45 @@
     </div>
 </div>
 
+<!-- Add Homepage Suggestion Modal -->
+<div class="modal fade" id="addHomepageSuggestionModal" tabindex="-1"
+    aria-labelledby="addHomepageSuggestionModalTitle"
+    aria-describedby="addHomepageSuggestionWebsiteName" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addHomepageSuggestionModalTitle">
+                    <i class="bi bi-star" aria-hidden="true"></i> افزودن به پیشنهادهای صفحهٔ خانه
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <form method="post" action="{% url 'add_homepage_suggestion' %}">
+                {% csrf_token %}
+                <input type="hidden" name="website">
+                <div class="modal-body">
+                    <p id="addHomepageSuggestionWebsiteName" class="mb-3"></p>
+                    <div>
+                        <label class="form-label" for="addHomepageSuggestionDurationHours">
+                            مدت نمایش (ساعت)
+                        </label>
+                        <input type="number" id="addHomepageSuggestionDurationHours"
+                            name="duration_hours" class="form-control" min="1" step="1" required
+                            inputmode="numeric">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> انصراف
+                    </button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-star" aria-hidden="true"></i> افزودن پیشنهاد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Generic Confirmation Modal -->
 <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -1961,6 +2022,26 @@
 
 {% block extra_js %}
 <script nonce="{{ request.csp_nonce }}">
+    const addHomepageSuggestionModal = document.getElementById('addHomepageSuggestionModal');
+    addHomepageSuggestionModal.addEventListener('show.bs.modal', event => {
+        const triggerButton = event.relatedTarget;
+        const websiteInput = addHomepageSuggestionModal.querySelector('[name="website"]');
+        const websiteName = addHomepageSuggestionModal.querySelector(
+            '#addHomepageSuggestionWebsiteName'
+        );
+        const durationInput = addHomepageSuggestionModal.querySelector(
+            '#addHomepageSuggestionDurationHours'
+        );
+        websiteInput.value = triggerButton.getAttribute('data-website-id');
+        websiteName.textContent = triggerButton.getAttribute('data-website-title');
+        durationInput.value = '';
+    });
+    addHomepageSuggestionModal.addEventListener('shown.bs.modal', () => {
+        addHomepageSuggestionModal.querySelector(
+            '#addHomepageSuggestionDurationHours'
+        ).focus();
+    });
+
     // ==========================================
     // Helper Functions
     // ==========================================

@@ -21,6 +21,11 @@ placements without changing organic discovery or claiming ad-specific reporting.
        is omitted rather than silently reverting to automatic selection.
      - [x] Staff can add and remove entries and change the mode using
        staff-authorized POST forms protected by Django CSRF middleware.
+     - [x] In the approved websites table, staff can add an eligible website
+       through a modal opened by its row action; the modal identifies the
+       website and requires a positive duration in hours before submission.
+       An already listed website offers a remove action instead, and the
+       existing suggestions-management section remains available.
      - [x] Anonymous and non-staff users cannot change mode or entries.
 2. As staff, I want to enable or disable each existing Yektanet placement
    independently, so that I can control reserved ad surfaces while retaining
@@ -41,6 +46,7 @@ placements without changing organic discovery or claiming ad-specific reporting.
 
 ### In scope
 - Staff-managed automatic/curated homepage suggestion mode and timed entries.
+- Per-row add/remove shortcuts in the approved websites table.
 - Independent enable/disable controls for the four existing Yektanet slots.
 - Responsive, Persian-first staff controls, migrations, and focused tests.
 
@@ -76,8 +82,13 @@ from organic popularity; no per-user click identity may be collected.
 | URL paths | `admin-dashboard/homepage-suggestions/`, `admin-dashboard/homepage-suggestions/add/`, `admin-dashboard/homepage-suggestions/<int:pk>/remove/` | English kebab-case paths |
 | Template tag | `advertising_slot_enabled` | English `snake_case` |
 | Model fields | `is_index_inline_enabled`, `is_detail_inline_enabled`, `is_detail_sidebar_enabled`, `is_footer_inline_enabled` | English `snake_case`; booleans use `is_` |
+| DOM IDs | `addHomepageSuggestionModal`, `addHomepageSuggestionModalTitle`, `addHomepageSuggestionWebsiteName`, `addHomepageSuggestionDurationHours` | English `camelCase`; modal uses `<action><Entity>Modal` |
+| Data attributes | `data-website-id`, `data-website-title` | English kebab-case |
+| JavaScript variables | `addHomepageSuggestionModal`, `triggerButton`, `websiteInput`, `websiteName`, `durationInput` | English `camelCase` |
 
 ## Revision Notes
 - 2026-12-22: Initial Phase 2 advertising-management MVP scope.
 - 2026-12-22: Removed the middle homepage `index-inline` slot at the owner's
   direction; retained the footer and detail-page slots and all four settings.
+- 2026-12-23: Added and verified a duration modal with per-row add/remove
+  shortcuts for approved, non-deleted websites in the staff dashboard.
