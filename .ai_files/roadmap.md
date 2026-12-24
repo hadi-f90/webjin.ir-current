@@ -316,7 +316,10 @@ Use **seo-agent**, **business-model-agent**, **growth-agent**, **analytics-metri
 - [ ] Staging environment with production-like env vars
 - [ ] Log aggregation / error reporting (Sentry or equivalent)
 - [ ] Backup + restore drill for MySQL
-- [ ] Document Passenger / WSGI deployment path used on host
+- [x] Document local release packaging and a guarded, existing-app cPanel/Passenger
+  update procedure in `installation_guide.md`
+- [ ] Verify and record the exact live app root, domain mapping, environment source,
+  and restart procedure after checking the current host configuration
 - [ ] History hygiene: old secret-tipped branches deleted or rewritten after password rotation
 
 ---

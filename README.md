@@ -116,22 +116,16 @@ If a database password ever appeared in git history, **rotate it on the server**
 
 ---
 
-## Production notes (Passenger / host)
+## Installation and production upgrade
 
-1. Set env vars (`DEBUG=False`, secret, hosts, MySQL credentials).
-2. Back up MySQL with `--default-character-set=utf8mb4` and note pending migrations.
-3. `python manage.py migrate`
-4. `python manage.py collectstatic --noinput`
-5. `python manage.py check --deploy`
-6. Restart Passenger, for example by touching `tmp/restart.txt`.
-7. Smoke-test the index, listing detail, submit flow, and staff dashboard.
-8. If a release fails, restore the previous Git commit and MySQL backup;
-   restore the database dump only when the migration changed or removed data.
+For step-by-step updates to an existing cPanel/Passenger server, see the
+[installation and upgrade guide](installation_guide.md). It
+covers clean local release packaging, production database and media backups,
+deployment through the existing app mapping, smoke checks, and rollback.
 
 The production database is MySQL utf8mb4; local development uses SQLite while
 `DEBUG=True`. Keep secrets only in `.env` locally or the host environment.
-
-Entry points: `passenger_wsgi.py` or `config.wsgi:application`.
+Passenger's WSGI entry point is `passenger_wsgi.py`.
 
 ---
 
