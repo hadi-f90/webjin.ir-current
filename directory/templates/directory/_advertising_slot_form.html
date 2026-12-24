@@ -1,0 +1,21 @@
+<fieldset class="mb-4 p-3 border rounded">
+    <legend class="fs-6">{{ script_field.label }}</legend>
+    <div class="form-check mb-3">
+        {{ enabled_field }}
+        <label class="form-check-label" for="{{ enabled_field.id_for_label }}">
+            {{ enabled_field.label }}
+        </label>
+    </div>
+    <label class="form-label" for="{{ script_field.id_for_label }}">
+        کد جاوااسکریپت این جایگاه
+    </label>
+    {{ script_field }}
+    {% if script_field.errors %}
+    <div class="invalid-feedback d-block">
+        {{ script_field.errors|join:" " }}
+    </div>
+    {% endif %}
+    <div class="form-text">
+        فقط کد داخل تگ <code>&lt;script&gt;</code> را وارد کنید؛ مبدأهای شبکه باید در سیاست امنیت محتوا مجاز باشند.
+    </div>
+</fieldset>

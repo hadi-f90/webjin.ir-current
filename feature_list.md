@@ -86,13 +86,17 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Product rate limits; approval emails
 - [x] Bulk admin tools
 - [x] Yektanet display ads in reserved card/footer space
-- [ ] Phase 2 advertising-management MVP: switch homepage suggestions between automatic selection and a timed, staff-curated list; independently enable the four existing Yektanet placements (default enabled)
-- [ ] Phase 2B creative uploads and per-slot custom scripts
+- [x] Phase 2 advertising-management MVP: switch homepage suggestions between automatic selection and a timed, staff-curated list; independently enable the four existing Yektanet placements (default enabled)
+- [x] Curated homepage suggestions: retain per-inclusion history and daily aggregate card renders/clicks plus un-attributed website views, approved-review deltas, rating changes, and favorites; do not treat as paid-ad analytics
+- [x] Phase 2B: distinct CSP-nonced JavaScript snippets per Yektanet slot with independent enable switches
+- [ ] Phase 2B: disclosed media creative uploads
 - [ ] Phase 2B first-party aggregate ad impressions/clicks, time-window deltas, and advertiser analytics, separate from organic popularity; no user-level click identities
 - Website views, reviews, and favorites are not ad-specific and must not be reported as ad metrics
 - [x] About/FAQ/Terms/contact feedback/footer completion
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
+- [x] Private user-owned collections for saved websites, with multi-collection assignment and All/Unassigned/per-collection filters
+- [x] Bookmark websites and manage collection membership from detail pages and public index cards, including filtered/paginated results
 - CI, staging, Sentry, backups, Passenger docs
  - TopAI benchmark gaps: Persian assisted discovery, richer listing filters/attributes,
   category/use-case indexes, sorting and curated lists, verified-listing workflow,
@@ -130,7 +134,8 @@ See `.ai_files/roadmap.md` § Agent skills — profitability track.
 - [ ] Editorial and verified-listing badges
 - [ ] Verified-listing review workflow
 - [ ] Listing comparison view
-- [ ] Saved/favorite listings
+- [x] Saved/favorite listings
+- [x] Private collections for saved listings, including multi-collection assignment and collection filters
 - [ ] Listing screenshots and SSRF-safe optional media
 - [ ] Verification, deal, and advertising disclosure pages
 - [ ] Paid submission tracks

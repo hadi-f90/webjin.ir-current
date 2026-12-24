@@ -14,8 +14,9 @@ from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, logout, authenticate
 from django.db import transaction
-from django.db.models import F, Q, Count, Prefetch
+from django.db.models import Exists, F, OuterRef, Q, Count, Prefetch
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django_ratelimit.decorators import ratelimit
 import json
 from django.views.decorators.http import require_GET, require_POST
@@ -23,8 +24,12 @@ from django.contrib.admin.views.decorators import staff_member_required
 from .models import (
     AdvertisingScript,
     HomepageSuggestion,
+    HomepageSuggestionDailyMetric,
+    HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
+    WebsiteCollection,
+    WebsiteCollectionMembership,
     WebsiteFavorite,
     WebsiteMedia,
     Category,
@@ -35,7 +40,9 @@ from .models import (
 from contact.models import Contact
 from .forms import (
     AdvertisingScriptForm,
+    FavoriteCollectionsForm,
     HomepageSuggestionForm,
+    WebsiteCollectionForm,
     WebsiteSubmitForm,
     PublicWebsiteSubmitForm,
     RatingForm,
@@ -109,6 +116,123 @@ def _approved_media_prefetch():
 
 
 # ==================== Home Page ====================
+HOMEPAGE_SUGGESTION_METRIC_FIELDS = frozenset({
+    'suggestion_impressions',
+    'suggestion_clicks',
+    'detail_views',
+    'approved_review_delta',
+    'rating_submissions',
+    'rating_changes',
+    'rating_points_added',
+    'rating_points_delta',
+    'favorite_additions',
+    'favorite_removals',
+})
+
+
+def _record_homepage_suggestion_metric(period, metric_name, amount=1):
+    return _record_homepage_suggestion_metrics(
+        period,
+        {metric_name: amount},
+    )
+
+
+def _record_homepage_suggestion_metrics(period, metric_increments):
+    unsupported_fields = set(metric_increments) - HOMEPAGE_SUGGESTION_METRIC_FIELDS
+    if unsupported_fields:
+        raise ValueError(
+            f'Unsupported homepage suggestion metrics: {sorted(unsupported_fields)}'
+        )
+    now = timezone.now()
+    website = period.suggestion.website
+    if (
+        not HomepageSuggestionSettings.get_configuration().use_curated_suggestions
+        or
+        period.ended_at is not None
+        or not period.started_at <= now < period.expires_at
+        or not period.suggestion.is_active
+        or website.status != Website.STATUS_APPROVED
+        or website.is_deleted
+    ):
+        return False
+
+    daily_metric, _created = HomepageSuggestionDailyMetric.objects.get_or_create(
+        period=period,
+        date=timezone.localdate(now),
+    )
+    HomepageSuggestionDailyMetric.objects.filter(pk=daily_metric.pk).update(
+        **{
+            metric_name: F(metric_name) + amount
+            for metric_name, amount in metric_increments.items()
+        }
+    )
+    return True
+
+
+def _record_current_homepage_suggestion_metric(website, metric_name, amount=1):
+    return _record_current_homepage_suggestion_metrics(
+        website,
+        {metric_name: amount},
+    )
+
+
+def _record_current_homepage_suggestion_metrics(website, metric_increments):
+    now = timezone.now()
+    period = HomepageSuggestionPeriod.objects.select_related(
+        'suggestion',
+        'suggestion__website',
+    ).filter(
+        suggestion__website=website,
+        suggestion__is_active=True,
+        suggestion__website__status=Website.STATUS_APPROVED,
+        suggestion__website__is_deleted=False,
+        ended_at__isnull=True,
+        started_at__lte=now,
+        expires_at__gt=now,
+    ).first()
+    if period is None:
+        return False
+    return _record_homepage_suggestion_metrics(period, metric_increments)
+
+
+def _attach_user_favorites(request, websites):
+    websites = list(websites)
+    for website in websites:
+        website.user_favorite = None
+        website.collection_picker_open = False
+
+    if not request.user.is_authenticated:
+        return []
+
+    website_collections = list(
+        WebsiteCollection.objects.filter(user=request.user)
+    )
+    website_ids = {website.pk for website in websites}
+    if not website_ids:
+        return website_collections
+
+    favorites = WebsiteFavorite.objects.filter(
+        user=request.user,
+        website_id__in=website_ids,
+    ).prefetch_related(
+        Prefetch(
+            'collections',
+            queryset=WebsiteCollection.objects.filter(user=request.user),
+        ),
+    )
+    favorites_by_website = {
+        favorite.website_id: favorite for favorite in favorites
+    }
+    for website in websites:
+        favorite = favorites_by_website.get(website.pk)
+        website.user_favorite = favorite
+        website.collection_picker_open = bool(
+            favorite
+            and request.GET.get('open_collection') == str(favorite.pk)
+        )
+    return website_collections
+
+
 def index(request):
     websites = Website.objects.filter(
         status=Website.STATUS_APPROVED,
@@ -161,19 +285,39 @@ def index(request):
         ).distinct()
 
     featured_websites = []
+    is_curated_suggestions = False
     if not (category_slug or tag_slug or search):
         suggestion_settings = HomepageSuggestionSettings.get_configuration()
         if suggestion_settings.use_curated_suggestions:
-            featured_websites = [
-                suggestion.website
-                for suggestion in HomepageSuggestion.objects.filter(
-                    website__status=Website.STATUS_APPROVED,
-                    website__is_deleted=False,
-                    expires_at__gt=timezone.now(),
+            is_curated_suggestions = True
+            now = timezone.now()
+            featured_suggestions = list(
+                HomepageSuggestionPeriod.objects.filter(
+                    suggestion__is_active=True,
+                    ended_at__isnull=True,
+                    started_at__lte=now,
+                    expires_at__gt=now,
+                    suggestion__website__status=Website.STATUS_APPROVED,
+                    suggestion__website__is_deleted=False,
                 )
-                .select_related('website', 'website__category')
-                .order_by('-included_at')[:6]
-            ]
+                .select_related(
+                    'suggestion',
+                    'suggestion__website',
+                    'suggestion__website__category',
+                )
+                .order_by('-started_at')[:6]
+            )
+            for suggestion_period in featured_suggestions:
+                website = suggestion_period.suggestion.website
+                website.suggestion_click_url = reverse(
+                    'record_homepage_suggestion_click_ajax',
+                    args=(suggestion_period.pk,),
+                )
+                featured_websites.append(website)
+                _record_homepage_suggestion_metric(
+                    suggestion_period,
+                    'suggestion_impressions',
+                )
         else:
             eligible_websites = Website.objects.filter(
                 status=Website.STATUS_APPROVED,
@@ -228,6 +372,10 @@ def index(request):
             approved_media_by_website.setdefault(asset.website_id, []).append(asset)
     for website in (*featured_websites, *page_websites):
         website.approved_media_assets = approved_media_by_website.get(website.pk, [])
+    website_collections = _attach_user_favorites(
+        request,
+        (*featured_websites, *page_websites),
+    )
 
     is_search_page = bool(search)
     has_unknown_filter = bool(
@@ -261,6 +409,8 @@ def index(request):
         'categories': categories,
         'all_tags': all_tags,
         'featured_websites': featured_websites,
+        'website_collections': website_collections,
+        'is_curated_suggestions': is_curated_suggestions,
         'page_range': paginator.get_elided_page_range(page_obj.number),
         'category_slug': category_slug,
         'selected_category': selected_category,
@@ -305,9 +455,27 @@ def search_suggestions(request):
     return JsonResponse({'suggestions': suggestions[:10]})
 
 def website_detail(request, slug):
+    now = timezone.now()
+    active_suggestion_periods = HomepageSuggestionPeriod.objects.filter(
+        suggestion__website_id=OuterRef('pk'),
+        suggestion__is_active=True,
+        suggestion__website__status=Website.STATUS_APPROVED,
+        suggestion__website__is_deleted=False,
+        ended_at__isnull=True,
+        started_at__lte=now,
+        expires_at__gt=now,
+    ).filter(
+        Exists(
+            HomepageSuggestionSettings.objects.filter(
+                pk=1,
+                use_curated_suggestions=True,
+            )
+        )
+    )
     website = get_object_or_404(
         Website.objects.select_related('category')
         .annotate(
+            has_active_homepage_suggestion=Exists(active_suggestion_periods),
             approved_review_count=Count(
                 'reviews',
                 filter=Q(reviews__is_approved=True),
@@ -336,6 +504,8 @@ def website_detail(request, slug):
         ).update(view_count=F('view_count') + 1)
         if updated_count:
             website.view_count += 1
+            if website.has_active_homepage_suggestion:
+                _record_current_homepage_suggestion_metric(website, 'detail_views')
 
     # Prefer shared tags (prefetch avoids extra tag-id query); fill with category
     tag_ids = [t.id for t in website.tags.all()]
@@ -376,15 +546,16 @@ def website_detail(request, slug):
     user_review = None
     user_report = None
     is_favorite = False
+    user_favorite = None
+    website_collections = []
 
     if request.user.is_authenticated and not website.is_deleted:
         user_rating = website.ratings.filter(user=request.user).first()
         user_review = website.reviews.filter(user=request.user).first()
         user_report = website.reports.filter(user=request.user).first()
-        is_favorite = WebsiteFavorite.objects.filter(
-            website=website,
-            user=request.user,
-        ).exists()
+        website_collections = _attach_user_favorites(request, [website])
+        user_favorite = website.user_favorite
+        is_favorite = user_favorite is not None
 
     rating_form = RatingForm()
     review_form = ReviewForm()
@@ -410,6 +581,8 @@ def website_detail(request, slug):
         'user_review': user_review,
         'user_report': user_report,
         'is_favorite': is_favorite,
+        'user_favorite': user_favorite,
+        'website_collections': website_collections,
         'is_owner': is_owner,
         'can_edit_website': can_edit_website and not website.is_deleted,
         'can_restore_website': can_restore_website,
@@ -441,11 +614,32 @@ def rate_website(request, slug):
         messages.error(request, 'امتیاز باید بین ۱ تا ۵ باشد.')
         return redirect('website_detail', slug=slug)
 
-    Rating.objects.update_or_create(
+    previous_rating = Rating.objects.filter(
+        website=website,
+        user=request.user,
+    ).values_list('rating', flat=True).first()
+    _rating, created = Rating.objects.update_or_create(
         website=website,
         user=request.user,
         defaults={'rating': score},
     )
+    if created:
+        _record_current_homepage_suggestion_metrics(
+            website,
+            {
+                'rating_submissions': 1,
+                'rating_points_added': score,
+                'rating_points_delta': score,
+            },
+        )
+    elif previous_rating != score:
+        _record_current_homepage_suggestion_metrics(
+            website,
+            {
+                'rating_changes': 1,
+                'rating_points_delta': score - previous_rating,
+            },
+        )
     website.update_rating()
     messages.success(request, 'امتیاز شما ثبت شد!')
     return redirect('website_detail', slug=slug)
@@ -722,6 +916,36 @@ def user_logout(request):
     return redirect('index')
 
 # ==================== User Dashboard ====================
+def _user_favorites_redirect(request, collection_id=None):
+    collection_id = (
+        request.POST.get('collection_id', 'all')
+        if collection_id is None
+        else str(collection_id)
+    )
+    if collection_id not in {'all', 'unassigned'}:
+        if (
+            not collection_id.isdecimal()
+            or not WebsiteCollection.objects.filter(
+                user=request.user,
+                pk=collection_id,
+            ).exists()
+        ):
+            collection_id = 'all'
+    query = urlencode({'collection_id': collection_id})
+    return redirect(f"{reverse('user_dashboard')}?{query}#favoritesPane")
+
+
+def _safe_post_redirect(request, fallback_response):
+    next_url = request.POST.get('next_url')
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+    return fallback_response
+
+
 @login_required
 def user_dashboard(request):
     my_websites = Website.objects.filter(
@@ -740,9 +964,39 @@ def user_dashboard(request):
     ).select_related('deleted_by')
     my_ratings = Rating.objects.filter(user=request.user)
     my_reviews = Review.objects.filter(user=request.user)
+    favorite_collection_filter = request.GET.get('collection_id') or 'all'
+    show_favorites = 'collection_id' in request.GET
+    website_collections = WebsiteCollection.objects.filter(
+        user=request.user,
+    )
     favorite_websites = WebsiteFavorite.objects.filter(
         user=request.user,
-    ).select_related('website')
+    ).select_related('website').prefetch_related(
+        Prefetch(
+            'collections',
+            queryset=website_collections,
+        ),
+    )
+    favorite_count = favorite_websites.count()
+    selected_collection = None
+    if favorite_collection_filter == 'unassigned':
+        user_collection_memberships = WebsiteCollectionMembership.objects.filter(
+            favorite=OuterRef('pk'),
+            collection__user=request.user,
+        )
+        favorite_websites = favorite_websites.annotate(
+            has_user_collection=Exists(user_collection_memberships),
+        ).filter(has_user_collection=False)
+    elif favorite_collection_filter != 'all':
+        if not favorite_collection_filter.isdecimal():
+            raise Http404
+        selected_collection = get_object_or_404(
+            website_collections,
+            pk=favorite_collection_filter,
+        )
+        favorite_websites = favorite_websites.filter(
+            collections=selected_collection,
+        )
 
     context = {
         'my_websites': my_websites,
@@ -750,10 +1004,111 @@ def user_dashboard(request):
         'my_ratings': my_ratings,
         'my_reviews': my_reviews,
         'favorite_websites': favorite_websites,
+        'favorite_count': favorite_count,
+        'website_collections': website_collections,
+        'collection_form': WebsiteCollectionForm(user=request.user),
+        'collection_filter': favorite_collection_filter,
+        'selected_collection': selected_collection,
+        'show_favorites': show_favorites,
         'is_noindex': True,
         'seo_title': 'پنل کاربری',
     }
     return render(request, 'directory/user_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def create_website_collection(request):
+    form = WebsiteCollectionForm(request.POST, user=request.user)
+    if not form.is_valid():
+        messages.error(
+            request,
+            form.errors.get('name', ['اطلاعات مجموعه معتبر نیست.'])[0],
+        )
+        return _user_favorites_redirect(request)
+
+    try:
+        with transaction.atomic():
+            collection = form.save(commit=False)
+            collection.user = request.user
+            collection.save()
+    except IntegrityError:
+        messages.error(request, 'مجموعه‌ای با این نام از قبل وجود دارد.')
+        return _user_favorites_redirect(request)
+
+    messages.success(request, 'مجموعه ساخته شد.')
+    return _user_favorites_redirect(request, collection.pk)
+
+
+@login_required
+@require_POST
+def update_website_collection(request, pk):
+    collection = get_object_or_404(
+        WebsiteCollection,
+        pk=pk,
+        user=request.user,
+    )
+    form = WebsiteCollectionForm(
+        request.POST,
+        instance=collection,
+        user=request.user,
+    )
+    if not form.is_valid():
+        messages.error(
+            request,
+            form.errors.get('name', ['اطلاعات مجموعه معتبر نیست.'])[0],
+        )
+        return _user_favorites_redirect(request)
+
+    try:
+        with transaction.atomic():
+            form.save()
+    except IntegrityError:
+        messages.error(request, 'مجموعه‌ای با این نام از قبل وجود دارد.')
+        return _user_favorites_redirect(request)
+
+    messages.success(request, 'نام مجموعه تغییر کرد.')
+    return _user_favorites_redirect(request)
+
+
+@login_required
+@require_POST
+def delete_website_collection(request, pk):
+    collection = get_object_or_404(
+        WebsiteCollection,
+        pk=pk,
+        user=request.user,
+    )
+    collection.delete()
+    messages.success(
+        request,
+        'مجموعه حذف شد؛ وب‌سایت‌های ذخیره‌شدهٔ شما باقی ماندند.',
+    )
+    return _user_favorites_redirect(request, 'all')
+
+
+@login_required
+@require_POST
+def update_favorite_collections(request, pk):
+    favorite = get_object_or_404(
+        WebsiteFavorite,
+        pk=pk,
+        user=request.user,
+    )
+    form = FavoriteCollectionsForm(request.POST, user=request.user)
+    if not form.is_valid():
+        messages.error(request, 'انتخاب مجموعه‌ها معتبر نیست.')
+        return _safe_post_redirect(
+            request,
+            _user_favorites_redirect(request),
+        )
+
+    favorite.collections.set(form.cleaned_data['collections'])
+    messages.success(request, 'مجموعه‌های وب‌سایت ذخیره شد.')
+    return _safe_post_redirect(
+        request,
+        _user_favorites_redirect(request),
+    )
 
 
 @login_required
@@ -767,6 +1122,10 @@ def toggle_favorite_website(request, slug):
 
     if favorite:
         website = favorite.website
+        _record_current_homepage_suggestion_metric(
+            website,
+            'favorite_removals',
+        )
         favorite.delete()
         messages.success(request, 'وب‌سایت از علاقه‌مندی‌های شما حذف شد.')
         if (
@@ -774,8 +1133,11 @@ def toggle_favorite_website(request, slug):
             or website.status != Website.STATUS_APPROVED
             or website.is_deleted
         ):
-            return redirect('user_dashboard')
-        return redirect('website_detail', slug=website.slug)
+            return _user_favorites_redirect(request)
+        return _safe_post_redirect(
+            request,
+            redirect('website_detail', slug=website.slug),
+        )
 
     website = get_object_or_404(
         Website,
@@ -783,11 +1145,31 @@ def toggle_favorite_website(request, slug):
         status=Website.STATUS_APPROVED,
         is_deleted=False,
     )
-    WebsiteFavorite.objects.get_or_create(user=request.user, website=website)
-    messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
+    _favorite, created = WebsiteFavorite.objects.get_or_create(
+        user=request.user,
+        website=website,
+    )
+    if created:
+        _record_current_homepage_suggestion_metric(
+            website,
+            'favorite_additions',
+        )
+    extra_tags = (
+        f'favorite_saved_{_favorite.pk}'
+        if created and not return_to_dashboard
+        else ''
+    )
+    messages.success(
+        request,
+        'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.',
+        extra_tags=extra_tags,
+    )
     if return_to_dashboard:
-        return redirect('user_dashboard')
-    return redirect('website_detail', slug=website.slug)
+        return _user_favorites_redirect(request)
+    return _safe_post_redirect(
+        request,
+        redirect('website_detail', slug=website.slug),
+    )
 
 
 @login_required
@@ -857,6 +1239,15 @@ def admin_dashboard(request):
         )
     if category_slug:
         website_filters &= Q(category__slug=category_slug)
+    current_time = timezone.now()
+    current_homepage_suggestions = Prefetch(
+        'homepage_suggestions',
+        queryset=HomepageSuggestion.objects.filter(
+            is_active=True,
+            included_at__lte=current_time,
+            expires_at__gt=current_time,
+        ),
+    )
 
     pending_websites = Website.objects.select_related('category').filter(
         status=Website.STATUS_PENDING,
@@ -873,7 +1264,9 @@ def admin_dashboard(request):
             distinct=True,
         ),
     )
-    approved_websites = Website.objects.select_related('category').filter(
+    approved_websites = Website.objects.select_related('category').prefetch_related(
+        current_homepage_suggestions,
+    ).filter(
         status=Website.STATUS_APPROVED,
         is_deleted=False,
     ).filter(website_filters).annotate(
@@ -1061,15 +1454,37 @@ def admin_dashboard(request):
     advertising_script_form = AdvertisingScriptForm(instance=advertising_script)
     homepage_suggestion_settings = HomepageSuggestionSettings.get_configuration()
     homepage_suggestion_form = HomepageSuggestionForm()
-    homepage_suggestions = list(
-        HomepageSuggestion.objects.select_related('website').order_by('-included_at')
+    homepage_suggestion_periods = list(
+        HomepageSuggestionPeriod.objects.select_related(
+            'suggestion',
+            'suggestion__website',
+        ).prefetch_related(
+            Prefetch(
+                'daily_metrics',
+                queryset=HomepageSuggestionDailyMetric.objects.order_by('-date'),
+                to_attr='daily_metric_rows',
+            )
+        ).order_by('-started_at')
     )
-    current_time = timezone.now()
-    for suggestion in homepage_suggestions:
-        suggestion.is_active = (
-            suggestion.expires_at > current_time
-            and suggestion.website.status == Website.STATUS_APPROVED
-            and not suggestion.website.is_deleted
+    for period in homepage_suggestion_periods:
+        period.is_active = (
+            period.ended_at is None
+            and period.expires_at > current_time
+            and period.suggestion.is_active
+            and period.suggestion.website.status == Website.STATUS_APPROVED
+            and not period.suggestion.website.is_deleted
+        )
+        period.metric_totals = {
+            metric_name: sum(
+                getattr(daily_metric, metric_name)
+                for daily_metric in period.daily_metric_rows
+            )
+            for metric_name in HOMEPAGE_SUGGESTION_METRIC_FIELDS
+            if metric_name != 'rating_points_delta'
+        }
+        period.metric_totals['rating_points_delta'] = sum(
+            daily_metric.rating_points_delta
+            for daily_metric in period.daily_metric_rows
         )
 
     # For the dashboard, we might want to count websites per tag
@@ -1116,7 +1531,7 @@ def admin_dashboard(request):
         'advertising_script': advertising_script,
         'homepage_suggestion_settings': homepage_suggestion_settings,
         'homepage_suggestion_form': homepage_suggestion_form,
-        'homepage_suggestions': homepage_suggestions,
+        'homepage_suggestion_periods': homepage_suggestion_periods,
         'is_noindex': True,
         'seo_title': 'پنل مدیریت',
     }
@@ -1326,13 +1741,36 @@ def manage_homepage_suggestions(request):
 def add_homepage_suggestion(request):
     form = HomepageSuggestionForm(request.POST)
     if form.is_valid():
-        HomepageSuggestion.objects.update_or_create(
-            website=form.cleaned_data['website'],
-            defaults={
-                'duration_hours': form.cleaned_data['duration_hours'],
-                'included_at': timezone.now(),
-            },
-        )
+        website = form.cleaned_data['website']
+        duration_hours = form.cleaned_data['duration_hours']
+        now = timezone.now()
+        with transaction.atomic():
+            suggestion = HomepageSuggestion.objects.select_for_update().filter(
+                website=website,
+            ).first()
+            if suggestion is None:
+                suggestion = HomepageSuggestion.objects.create(
+                    website=website,
+                    duration_hours=duration_hours,
+                    included_at=now,
+                )
+            else:
+                HomepageSuggestionPeriod.objects.filter(
+                    suggestion=suggestion,
+                    ended_at__isnull=True,
+                ).update(ended_at=now)
+                suggestion.duration_hours = duration_hours
+                suggestion.included_at = now
+                suggestion.is_active = True
+                suggestion.save(
+                    update_fields=('duration_hours', 'included_at', 'is_active'),
+                )
+            HomepageSuggestionPeriod.objects.create(
+                suggestion=suggestion,
+                duration_hours=duration_hours,
+                started_at=now,
+                expires_at=suggestion.expires_at,
+            )
         messages.success(request, 'پیشنهاد وب‌سایت به‌روزرسانی شد.')
     else:
         for error in form.errors.values():
@@ -1344,9 +1782,43 @@ def add_homepage_suggestion(request):
 @user_passes_test(is_admin)
 def remove_homepage_suggestion(request, pk):
     suggestion = get_object_or_404(HomepageSuggestion, pk=pk)
-    suggestion.delete()
+    now = timezone.now()
+    HomepageSuggestionPeriod.objects.filter(
+        suggestion=suggestion,
+        ended_at__isnull=True,
+    ).update(ended_at=now)
+    suggestion.is_active = False
+    suggestion.save(update_fields=('is_active',))
     messages.success(request, 'وب‌سایت از پیشنهادهای صفحهٔ خانه حذف شد.')
     return _homepage_suggestions_redirect()
+
+
+@require_POST
+def record_homepage_suggestion_click_ajax(request, pk):
+    now = timezone.now()
+    period = get_object_or_404(
+        HomepageSuggestionPeriod.objects.select_related(
+            'suggestion',
+            'suggestion__website',
+        ).filter(
+            suggestion__is_active=True,
+            suggestion__website__status=Website.STATUS_APPROVED,
+            suggestion__website__is_deleted=False,
+            ended_at__isnull=True,
+            started_at__lte=now,
+            expires_at__gt=now,
+        ),
+        pk=pk,
+    )
+    if not _record_homepage_suggestion_metric(period, 'suggestion_clicks'):
+        return JsonResponse(
+            {'status': 'error', 'message': 'این دورهٔ پیشنهاد فعال نیست.'},
+            status=404,
+        )
+    return JsonResponse({
+        'status': 'success',
+        'message': 'کلیک پیشنهاد ثبت شد.',
+    })
 
 
 def _review_dashboard_redirect(request):
@@ -1390,8 +1862,15 @@ def update_review_approval(request, pk):
     if approval_status not in {'0', '1'}:
         messages.error(request, 'وضعیت انتخاب‌شده معتبر نیست.')
         return _review_dashboard_redirect(request)
+    was_approved = review.is_approved
     review.is_approved = approval_status == '1'
     review.save(update_fields=('is_approved', 'updated_at'))
+    if review.is_approved != was_approved:
+        _record_current_homepage_suggestion_metric(
+            review.website,
+            'approved_review_delta',
+            1 if review.is_approved else -1,
+        )
     if review.is_approved:
         messages.success(request, 'دیدگاه تأیید شد.')
     else:
@@ -1403,6 +1882,12 @@ def update_review_approval(request, pk):
 @user_passes_test(is_admin)
 def delete_review(request, pk):
     review = get_object_or_404(Review, pk=pk)
+    if review.is_approved:
+        _record_current_homepage_suggestion_metric(
+            review.website,
+            'approved_review_delta',
+            -1,
+        )
     review.delete()
     messages.success(request, 'دیدگاه حذف شد.')
     return _review_dashboard_redirect(request)

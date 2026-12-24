@@ -4,267 +4,409 @@
 
 {% block content %}
 <div class="user-dashboard">
-<div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-    <h1 class="h4 mb-0">پنل کاربری</h1>
-    <a class="btn btn-sm btn-primary" href="{% url 'submit_website' %}">
-        <i class="bi bi-plus-circle" aria-hidden="true"></i> ثبت وب‌سایت
-    </a>
-</div>
-
-<div class="row">
-    <div class="col-lg-6 mb-3">
-        <div class="card compact-card">
-            <div class="card-header">
-                <h2 class="h6 mb-0"><i class="bi bi-bookmark-heart text-primary" aria-hidden="true"></i> وب‌سایت‌های موردعلاقه</h2>
+    <header class="card compact-card shadow-sm mb-3">
+        <div class="card-body d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+            <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold p-3"
+                aria-hidden="true">
+                {{ user.get_full_name|default:user.username|first|upper }}
+            </span>
+            <div class="me-sm-auto">
+                <h1 class="h4 mb-1">سلام، {{ user.get_full_name|default:user.username }}</h1>
+                <p class="text-muted mb-0">وب‌سایت‌ها، علاقه‌مندی‌ها و دیدگاه‌های شما در یک‌جا</p>
             </div>
-            <div class="card-body">
-                {% if favorite_websites %}
+            <a class="btn btn-primary" href="{% url 'submit_website' %}">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> ثبت وب‌سایت
+            </a>
+        </div>
+    </header>
+
+    <nav aria-label="بخش‌های پنل کاربری">
+        <ul class="nav nav-pills row row-cols-2 row-cols-lg-4 g-2 mb-3" role="tablist">
+            <li class="nav-item col" role="presentation">
+                <button class="nav-link{% if not show_favorites %} active{% endif %} w-100 h-100 d-flex align-items-center gap-2 text-start"
+                    id="myWebsitesTab" type="button" role="tab" data-bs-toggle="tab"
+                    data-bs-target="#myWebsitesPane" aria-controls="myWebsitesPane"
+                    aria-selected="{% if show_favorites %}false{% else %}true{% endif %}">
+                    <i class="bi bi-globe2" aria-hidden="true"></i>
+                    <span class="flex-grow-1">وب‌سایت‌های من</span>
+                    <span class="badge rounded-pill bg-secondary">{{ my_websites|length|to_hindi }}</span>
+                </button>
+            </li>
+            <li class="nav-item col" role="presentation">
+                <button class="nav-link{% if show_favorites %} active{% endif %} w-100 h-100 d-flex align-items-center gap-2 text-start"
+                    id="favoritesTab" type="button" role="tab" data-bs-toggle="tab"
+                    data-bs-target="#favoritesPane" aria-controls="favoritesPane"
+                    aria-selected="{% if show_favorites %}true{% else %}false{% endif %}">
+                    <i class="bi bi-bookmark-heart" aria-hidden="true"></i>
+                    <span class="flex-grow-1">علاقه‌مندی‌ها</span>
+                    <span class="badge rounded-pill bg-secondary">{{ favorite_count|to_hindi }}</span>
+                </button>
+            </li>
+            <li class="nav-item col" role="presentation">
+                <button class="nav-link w-100 h-100 d-flex align-items-center gap-2 text-start"
+                    id="myReviewsTab" type="button" role="tab" data-bs-toggle="tab"
+                    data-bs-target="#myReviewsPane" aria-controls="myReviewsPane" aria-selected="false">
+                    <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                    <span class="flex-grow-1">دیدگاه‌های من</span>
+                    <span class="badge rounded-pill bg-secondary">{{ my_reviews|length|to_hindi }}</span>
+                </button>
+            </li>
+            <li class="nav-item col" role="presentation">
+                <button class="nav-link w-100 h-100 d-flex align-items-center gap-2 text-start"
+                    id="deletedWebsitesTab" type="button" role="tab" data-bs-toggle="tab"
+                    data-bs-target="#deletedWebsitesPane" aria-controls="deletedWebsitesPane" aria-selected="false">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                    <span class="flex-grow-1">حذف‌شده‌ها</span>
+                    <span class="badge rounded-pill bg-secondary">{{ deleted_websites|length|to_hindi }}</span>
+                </button>
+            </li>
+        </ul>
+    </nav>
+
+    <div class="tab-content">
+        <section class="tab-pane fade{% if not show_favorites %} show active{% endif %}" id="myWebsitesPane"
+            role="tabpanel" aria-labelledby="myWebsitesTab" tabindex="0">
+            <div class="card compact-card shadow-sm mb-3">
+                <ul class="list-group list-group-flush">
+                    {% for website in my_websites %}
+                    <li class="list-group-item d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 py-3">
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <a class="fw-semibold text-decoration-none"
+                                    href="{% url 'website_detail' website.slug %}">
+                                    {{ website.title }}
+                                </a>
+                                {% if website.status == 'approved' %}
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i> تأییدشده
+                                </span>
+                                {% elif website.status == 'pending' %}
+                                <span class="badge bg-warning text-dark">
+                                    <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i> در انتظار بررسی
+                                </span>
+                                {% else %}
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i> ردشده
+                                </span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 gap-lg-3 mt-2 small text-muted">
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>ثبت: {{ website.created_at|to_jalali|to_hindi }}</span>
+                                <span><i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})</span>
+                                <span><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>دیدگاه: {{ website.approved_review_count|to_hindi }}</span>
+                                <span><i class="bi bi-eye me-1" aria-hidden="true"></i>بازدید: {{ website.view_count|to_hindi }}</span>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if website.status == 'approved' and not website.is_deleted %}
+                            {% url 'website_detail' website.slug as website_detail_path %}
+                            <a class="btn btn-sm btn-outline-info"
+                                href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
+                                target="_blank" rel="noopener"
+                                aria-label="بررسی سئو برای {{ website.title }}">
+                                <i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i> بررسی سئو
+                            </a>
+                            {% endif %}
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="modal" data-bs-target="#deleteWebsiteModal"
+                                data-delete-url="{% url 'delete_my_website' website.pk %}"
+                                data-website-title="{{ website.title }}"
+                                aria-label="حذف {{ website.title }} از فهرست">
+                                <i class="bi bi-trash me-1" aria-hidden="true"></i> حذف
+                            </button>
+                        </div>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-center py-5">
+                        <i class="bi bi-globe2 d-block fs-2 text-muted mb-2" aria-hidden="true"></i>
+                        <p class="mb-2">هنوز وب‌سایتی ثبت نکرده‌اید.</p>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'submit_website' %}">
+                            ثبت نخستین وب‌سایت
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+
+        <section class="tab-pane fade{% if show_favorites %} show active{% endif %}" id="favoritesPane"
+            role="tabpanel" aria-labelledby="favoritesTab" tabindex="0">
+            <section class="card compact-card shadow-sm mb-3" aria-labelledby="collectionControlsTitle">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="collectionControlsTitle">مجموعه‌های وب‌سایت‌های ذخیره‌شده</h2>
+                    <form method="post" action="{% url 'create_website_collection' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                        <label class="form-label" for="{{ collection_form.name.id_for_label }}">
+                            {{ collection_form.name.label }}
+                        </label>
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            {{ collection_form.name }}
+                            <button type="submit" class="btn btn-primary flex-shrink-0">
+                                <i class="bi bi-folder-plus me-1" aria-hidden="true"></i> ساخت مجموعه
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3" id="collectionFilter"
+                        role="group" aria-label="فیلتر وب‌سایت‌های ذخیره‌شده">
+                        <a class="btn btn-sm {% if collection_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id=all#favoritesPane"
+                            {% if collection_filter == 'all' %}aria-current="page"{% endif %}>
+                            همهٔ وب‌سایت‌ها <span class="badge rounded-pill bg-secondary">{{ favorite_count|to_hindi }}</span>
+                        </a>
+                        <a class="btn btn-sm {% if collection_filter == 'unassigned' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id=unassigned#favoritesPane"
+                            {% if collection_filter == 'unassigned' %}aria-current="page"{% endif %}>
+                            بدون مجموعه
+                        </a>
+                        {% for collection in website_collections %}
+                        <a class="btn btn-sm {% if selected_collection.pk == collection.pk %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id={{ collection.pk }}#favoritesPane"
+                            {% if selected_collection.pk == collection.pk %}aria-current="page"{% endif %}>
+                            {{ collection.name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+
+                    {% if website_collections %}
+                    <details class="mt-3">
+                        <summary class="small fw-semibold">مدیریت نام و حذف مجموعه‌ها</summary>
+                        <ul class="list-group list-group-flush mt-2">
+                            {% for collection in website_collections %}
+                            <li class="list-group-item d-flex flex-column flex-md-row align-items-md-center gap-2 px-0">
+                                <form method="post" action="{% url 'update_website_collection' collection.pk %}"
+                                    class="d-flex flex-column flex-sm-row flex-grow-1 gap-2">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                    <label class="visually-hidden" for="collectionName{{ collection.pk }}">
+                                        نام مجموعه
+                                    </label>
+                                    <input class="form-control" id="collectionName{{ collection.pk }}"
+                                        name="name" value="{{ collection.name }}" maxlength="80" required>
+                                    <button type="submit" class="btn btn-outline-primary flex-shrink-0">
+                                        <i class="bi bi-pencil me-1" aria-hidden="true"></i> ذخیرهٔ نام
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'delete_website_collection' collection.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                    <button type="submit" class="btn btn-outline-danger"
+                                        aria-label="حذف مجموعهٔ {{ collection.name }}">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i> حذف مجموعه
+                                    </button>
+                                </form>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    {% endif %}
+                </div>
+            </section>
+
+            <div class="card compact-card shadow-sm mb-3">
                 <ul class="list-group list-group-flush">
                     {% for favorite in favorite_websites %}
-                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
+                    <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 py-3">
+                        <div class="flex-grow-1">
                             {% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}
-                            <a href="{% url 'website_detail' favorite.website.slug %}">{{ favorite.website.title }}</a>
+                            <a class="fw-semibold text-decoration-none"
+                                href="{% url 'website_detail' favorite.website.slug %}">
+                                {{ favorite.website.title }}
+                            </a>
                             {% else %}
                             <span class="text-muted">این وب‌سایت ذخیره‌شده فعلاً در دسترس نیست.</span>
                             {% endif %}
-                            <small class="d-block text-muted">
-                                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                                {{ favorite.created_at|to_jalali|to_hindi }}
-                            </small>
+                            <div class="small text-muted mt-1">
+                                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
+                                ذخیره‌شده در {{ favorite.created_at|to_jalali|to_hindi }}
+                            </div>
+                            {% if favorite.collections.all %}
+                            <div class="d-flex flex-wrap gap-1 mt-2" role="group"
+                                aria-label="مجموعه‌های این وب‌سایت">
+                                {% for collection in favorite.collections.all %}
+                                <span class="badge bg-primary">{{ collection.name }}</span>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <span class="badge bg-secondary mt-2">بدون مجموعه</span>
+                            {% endif %}
                         </div>
+                        {% if website_collections %}
+                        <details class="mt-2 mt-sm-0">
+                            <summary class="small fw-semibold">انتخاب مجموعه‌ها</summary>
+                            <form method="post"
+                                action="{% url 'update_favorite_collections' favorite.pk %}" class="mt-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                <label class="form-label small" for="favoriteCollections{{ favorite.pk }}">
+                                    مجموعه‌های وب‌سایت
+                                </label>
+                                <select class="form-select" id="favoriteCollections{{ favorite.pk }}"
+                                    name="collections" multiple size="3">
+                                    {% for collection in website_collections %}
+                                    <option value="{{ collection.pk }}"
+                                        {% if collection in favorite.collections.all %}selected{% endif %}>
+                                        {{ collection.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary mt-2">
+                                    ذخیرهٔ مجموعه‌ها
+                                </button>
+                            </form>
+                        </details>
+                        {% endif %}
                         <form method="post"
                             action="{% url 'toggle_favorite_website' favorite.website.slug %}">
                             {% csrf_token %}
                             <input type="hidden" name="return_to" value="dashboard">
-                            <button type="submit" class="btn btn-sm btn-outline-danger dashboard-icon-button"
-                                aria-label="{% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}حذف {{ favorite.website.title }} از علاقه‌مندی‌ها{% else %}حذف علاقه‌مندی{% endif %}"
-                                title="حذف از علاقه‌مندی‌ها">
-                                <i class="bi bi-bookmark-x" aria-hidden="true"></i>
-                                <span class="visually-hidden">حذف از علاقه‌مندی‌ها</span>
+                            <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                aria-label="{% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}حذف {{ favorite.website.title }} از علاقه‌مندی‌ها{% else %}حذف علاقه‌مندی{% endif %}">
+                                <i class="bi bi-bookmark-x me-1" aria-hidden="true"></i> برداشتن
                             </button>
                         </form>
                     </li>
+                    {% empty %}
+                    <li class="list-group-item text-center py-5">
+                        <i class="bi bi-bookmark-heart d-block fs-2 text-muted mb-2" aria-hidden="true"></i>
+                        {% if favorite_count == 0 %}
+                        <p class="mb-2">هنوز وب‌سایتی به علاقه‌مندی‌ها اضافه نکرده‌اید.</p>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'index' %}">دیدن وب‌سایت‌ها</a>
+                        {% elif selected_collection %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شده‌ای در این مجموعه نیست.</p>
+                        {% elif collection_filter == 'unassigned' %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شدهٔ بدون مجموعه‌ای ندارید.</p>
+                        {% else %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شده‌ای برای نمایش ندارید.</p>
+                        {% endif %}
+                    </li>
                     {% endfor %}
                 </ul>
-                {% else %}
-                <p class="text-muted mb-0">هنوز وب‌سایتی به علاقه‌مندی‌ها اضافه نکرده‌اید.</p>
-                {% endif %}
             </div>
-        </div>
-    </div>
+        </section>
 
-    <!-- My Websites -->
-    <div class="col-lg-6 mb-3">
-        <div class="card compact-card">
-            <div class="card-header">
-                <h2 class="h6 mb-0"><i class="bi bi-globe2 text-primary" aria-hidden="true"></i> وب‌سایت‌های ثبت‌شده توسط من</h2>
-            </div>
-            <div class="card-body">
-                {% if my_websites %}
-                <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
-                            <th><i class="bi bi-activity" aria-hidden="true"></i> وضعیت</th>
-                            <th><i class="bi bi-calendar3" aria-hidden="true"></i> تاریخ</th>
-                            <th><i class="bi bi-bar-chart" aria-hidden="true"></i> آمار</th>
-                            <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for website in my_websites %}
-                        <tr>
-                            <td>
-                                <a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a>
-                            </td>
-                            <td>
-                                {% if website.status == 'approved' %}
-                                <span class="badge bg-success">
-                                    <i class="bi bi-check-circle" aria-hidden="true"></i> تأیید شده
-                                </span>
-                                {% elif website.status == 'pending' %}
-                                <span class="badge bg-warning">
-                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> در انتظار
-                                </span>
+        <section class="tab-pane fade" id="myReviewsPane"
+            role="tabpanel" aria-labelledby="myReviewsTab" tabindex="0">
+            <div class="card compact-card shadow-sm mb-3">
+                <ul class="list-group list-group-flush">
+                    {% for review in my_reviews %}
+                    <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-2 py-3">
+                        <div class="flex-grow-1">
+                            {% if review.website.status == 'approved' and not review.website.is_deleted %}
+                            <a class="fw-semibold text-decoration-none"
+                                href="{% url 'website_detail' review.website.slug %}">
+                                {{ review.website.title }}
+                            </a>
+                            {% else %}
+                            <span class="fw-semibold">{{ review.website.title }}</span>
+                            {% endif %}
+                            <p class="my-2 text-break">{{ review.content }}</p>
+                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                                {% if review.is_approved %}
+                                <span class="badge bg-success">تأییدشده</span>
                                 {% else %}
-                                <span class="badge bg-danger">
-                                    <i class="bi bi-x-circle" aria-hidden="true"></i> رد شده
-                                </span>
+                                <span class="badge bg-warning text-dark">در انتظار تأیید مدیر</span>
                                 {% endif %}
-                            </td>
-                            <td>
-                                <i class="bi bi-calendar3 text-secondary" aria-hidden="true"></i>
-                                {{ website.created_at|to_jalali|to_hindi }}
-                            </td>
-                            <td>
-                                <small class="dashboard-statistics">
-                                    <span>
-                                        <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
-                                        امتیاز: {{ website.average_rating|floatformat:1|to_hindi }} از ۵ ({{ website.total_ratings|to_hindi }})
-                                    </span>
-                                    <span>
-                                        <i class="bi bi-chat-dots text-primary" aria-hidden="true"></i>
-                                        دیدگاه: {{ website.approved_review_count|to_hindi }}
-                                    </span>
-                                    <span>
-                                        <i class="bi bi-eye text-secondary" aria-hidden="true"></i>
-                                        بازدید: {{ website.view_count|to_hindi }}
-                                    </span>
-                                </small>
-                            </td>
-                            <td>
-                                {% if website.status == 'approved' and not website.is_deleted %}
-                                {% url 'website_detail' website.slug as website_detail_path %}
-                                <a class="btn btn-sm btn-outline-info dashboard-icon-button mb-2"
-                                    href="{% url 'Index' %}?page={{ website_detail_path|urlencode:'' }}"
-                                    target="_blank" rel="noopener"
-                                    aria-label="بررسی سئو برای {{ website.title }}" title="بررسی سئو">
-                                    <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
-                                    <span class="visually-hidden">بررسی سئو</span>
-                                </a>
-                                {% endif %}
-                                <button type="button" class="btn btn-sm btn-danger dashboard-icon-button"
-                                    data-bs-toggle="modal" data-bs-target="#deleteWebsiteModal"
-                                    data-delete-url="{% url 'delete_my_website' website.pk %}"
-                                    data-website-title="{{ website.title }}"
-                                    aria-label="حذف {{ website.title }} از فهرست" title="حذف از فهرست">
-                                    <i class="bi bi-trash" aria-hidden="true"></i>
-                                    <span class="visually-hidden">حذف از فهرست</span>
-                                </button>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-                </div>
-                {% else %}
-                <p class="text-muted">هنوز وب‌سایتی ثبت نکرده‌اید.</p>
-                {% endif %}
+                                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ review.created_at|to_jalali|to_hindi }}</span>
+                            </div>
+                        </div>
+                        <form method="post" action="{% url 'delete_my_review' review.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                aria-label="حذف دیدگاه درباره {{ review.website.title }}">
+                                <i class="bi bi-trash me-1" aria-hidden="true"></i> حذف
+                            </button>
+                        </form>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-center py-5">
+                        <i class="bi bi-chat-dots d-block fs-2 text-muted mb-2" aria-hidden="true"></i>
+                        <p class="mb-2">هنوز دیدگاهی ننوشته‌اید.</p>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'index' %}">
+                            دیدن وب‌سایت‌ها
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
             </div>
-        </div>
+        </section>
 
-        <div class="card compact-card mt-3">
-            <div class="card-header">
-                <h2 class="h6 mb-0"><i class="bi bi-trash text-secondary" aria-hidden="true"></i> وب‌سایت‌های حذف‌شده</h2>
-            </div>
-            <div class="card-body">
-                {% if deleted_websites %}
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th><i class="bi bi-globe2" aria-hidden="true"></i> عنوان</th>
-                                <th><i class="bi bi-info-circle" aria-hidden="true"></i> دلیل</th>
-                                <th><i class="bi bi-person" aria-hidden="true"></i> انتقال‌دهنده</th>
-                                <th><i class="bi bi-gear" aria-hidden="true"></i> عملیات</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for website in deleted_websites %}
-                            <tr>
-                                <td><a href="{% url 'website_detail' website.slug %}">{{ website.title }}</a></td>
-                                <td>{{ website.deletion_reason|default:"دلیلی ثبت نشده است." }}</td>
-                                <td>
+        <section class="tab-pane fade" id="deletedWebsitesPane"
+            role="tabpanel" aria-labelledby="deletedWebsitesTab" tabindex="0">
+            <div class="card compact-card shadow-sm mb-3">
+                <ul class="list-group list-group-flush">
+                    {% for website in deleted_websites %}
+                    <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 py-3">
+                        <div class="flex-grow-1">
+                            <a class="fw-semibold text-decoration-none"
+                                href="{% url 'website_detail' website.slug %}">
+                                {{ website.title }}
+                            </a>
+                            <div class="d-flex flex-wrap gap-2 gap-lg-3 mt-2 small text-muted">
+                                <span><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ website.deletion_reason|default:"دلیلی ثبت نشده است." }}</span>
+                                <span>
+                                    <i class="bi bi-person me-1" aria-hidden="true"></i>
                                     {% if website.deleted_by %}
-                                    {{ website.deleted_by.get_full_name|default:website.deleted_by.username }}
-                                    {% else %}—{% endif %}
-                                </td>
-                                <td>
-                                    {% if website.deleted_by_id == user.id %}
-                                    <form method="post" action="{% url 'restore_my_website' website.pk %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-success dashboard-icon-button"
-                                            aria-label="بازگردانی {{ website.title }}" title="بازگردانی">
-                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                                            <span class="visually-hidden">بازگردانی</span>
-                                        </button>
-                                    </form>
+                                    انتقال‌دهنده: {{ website.deleted_by.get_full_name|default:website.deleted_by.username }}
                                     {% else %}
-                                    <span class="text-muted">بازگردانی فقط با دسترسی کارکنان</span>
+                                    انتقال‌دهنده ثبت نشده
                                     {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="text-muted mb-0">وب‌سایتی در این بخش وجود ندارد.</p>
-                {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        {% if website.deleted_by_id == user.id %}
+                        <form method="post" action="{% url 'restore_my_website' website.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-success"
+                                aria-label="بازگردانی {{ website.title }}">
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> بازگردانی
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="small text-muted">بازگردانی فقط با دسترسی کارکنان</span>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-center py-5">
+                        <i class="bi bi-trash d-block fs-2 text-muted mb-2" aria-hidden="true"></i>
+                        <p class="mb-0">وب‌سایت حذف‌شده‌ای ندارید.</p>
+                    </li>
+                    {% endfor %}
+                </ul>
             </div>
-        </div>
+        </section>
     </div>
 
-    <!-- My Reviews -->
-    <div class="col-lg-6">
-        <div class="card compact-card">
-            <div class="card-header">
-                <h2 class="h6 mb-0"><i class="bi bi-chat-dots text-primary" aria-hidden="true"></i> دیدگاه‌های من</h2>
-            </div>
-            <div class="card-body">
-                {% if my_reviews %}
-                {% for review in my_reviews %}
-                <div class="border-bottom pb-3 mb-3">
-                    <strong>{{ review.website.title }}</strong>
-                    <p class="mb-1">{{ review.content }}</p>
-                    <div class="d-flex align-items-center justify-content-between gap-2">
-                    <small class="text-muted">
-                        <i class="bi bi-activity" aria-hidden="true"></i>
-                        {% if review.is_approved %}تأییدشده{% else %}در انتظار تأیید مدیر{% endif %}
-                        <span class="ms-2">
-                        <i class="bi bi-calendar3" aria-hidden="true"></i>
-                        {{ review.created_at|to_jalali|to_hindi }}
-                        </span>
-                    </small>
-                    <form method="post" action="{% url 'delete_my_review' review.pk %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-outline-danger dashboard-icon-button"
-                            aria-label="حذف دیدگاه درباره {{ review.website.title }}" title="حذف دیدگاه">
-                            <i class="bi bi-trash" aria-hidden="true"></i>
-                            <span class="visually-hidden">حذف</span>
-                        </button>
-                    </form>
+    <div class="modal fade" id="deleteWebsiteModal" tabindex="-1"
+        aria-labelledby="deleteWebsiteModalTitle" aria-describedby="deleteWebsiteMessage" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="deleteWebsiteForm" method="post">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="deleteWebsiteModalTitle">تأیید حذف وب‌سایت</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
                     </div>
-                </div>
-                {% endfor %}
-                {% else %}
-                <p class="text-muted">شما هنوز دیدگاهی ثبت نکرده‌اید.</p>
-                {% endif %}
+                    <div class="modal-body">
+                        <p id="deleteWebsiteMessage" class="mb-3">
+                            برای ادامه، حذف این وب‌سایت را تأیید کنید.
+                        </p>
+                        <label class="form-label" for="deleteWebsiteReason">دلیل حذف (اختیاری)</label>
+                        <textarea id="deleteWebsiteReason" name="deletion_reason"
+                            class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i> تأیید و حذف
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
-</div>
-
-<div class="modal fade" id="deleteWebsiteModal" tabindex="-1"
-    aria-labelledby="deleteWebsiteModalTitle" aria-describedby="deleteWebsiteMessage" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form id="deleteWebsiteForm" method="post">
-                {% csrf_token %}
-                <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="deleteWebsiteModalTitle">تأیید حذف وب‌سایت</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
-                </div>
-                <div class="modal-body">
-                    <p id="deleteWebsiteMessage" class="mb-3">
-                        برای ادامه، حذف این وب‌سایت را تأیید کنید.
-                    </p>
-                    <label class="form-label" for="deleteWebsiteReason">دلیل حذف (اختیاری)</label>
-                    <textarea id="deleteWebsiteReason" name="deletion_reason"
-                        class="form-control" rows="3"></textarea>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-                    <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash" aria-hidden="true"></i> تأیید و حذف
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 </div>
 {% endblock %}
 

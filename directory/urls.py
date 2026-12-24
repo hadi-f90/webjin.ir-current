@@ -16,6 +16,26 @@ urlpatterns = [
     path('login/', views.user_login, name='login'),
     path('logout/', views.user_logout, name='logout'),
     path('dashboard/', views.user_dashboard, name='user_dashboard'),
+    path(
+        'dashboard/collections/',
+        views.create_website_collection,
+        name='create_website_collection',
+    ),
+    path(
+        'dashboard/collections/<int:pk>/update/',
+        views.update_website_collection,
+        name='update_website_collection',
+    ),
+    path(
+        'dashboard/collections/<int:pk>/delete/',
+        views.delete_website_collection,
+        name='delete_website_collection',
+    ),
+    path(
+        'dashboard/favorites/<int:pk>/collections/',
+        views.update_favorite_collections,
+        name='update_favorite_collections',
+    ),
 
     # Website
     path('submit/', views.submit_website, name='submit_website'),
@@ -26,6 +46,11 @@ urlpatterns = [
         'website/<persian_slug:slug>/favorite/',
         views.toggle_favorite_website,
         name='toggle_favorite_website',
+    ),
+    path(
+        'ajax/homepage-suggestions/<int:pk>/click/',
+        views.record_homepage_suggestion_click_ajax,
+        name='record_homepage_suggestion_click_ajax',
     ),
 
     # Actions

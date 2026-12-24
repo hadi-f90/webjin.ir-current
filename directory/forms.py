@@ -9,6 +9,7 @@ Phase 0 fix:
 """
 
 from datetime import timedelta
+import re
 
 from django import forms
 from django.core.validators import URLValidator
@@ -21,17 +22,32 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .models import AdvertisingScript, Website
+from .models import AdvertisingScript, Website, WebsiteCollection
 from .countries import suggest_country_code
 from taggit.models import Tag
 from captcha.fields import CaptchaField
 
 
+def _contains_script_element(value):
+    return bool(re.search(r'<\s*/?\s*script\b', value, re.IGNORECASE))
+
+
 class AdvertisingScriptForm(forms.ModelForm):
+    SLOT_SCRIPT_FIELDS = (
+        'index_inline_script',
+        'detail_inline_script',
+        'detail_sidebar_script',
+        'footer_inline_script',
+    )
+
     class Meta:
         model = AdvertisingScript
         fields = [
             'script_text',
+            'index_inline_script',
+            'detail_inline_script',
+            'detail_sidebar_script',
+            'footer_inline_script',
             'is_enabled',
             'is_index_inline_enabled',
             'is_detail_inline_enabled',
@@ -39,7 +55,11 @@ class AdvertisingScriptForm(forms.ModelForm):
             'is_footer_inline_enabled',
         ]
         labels = {
-            'script_text': 'کد جاوااسکریپت تبلیغاتی',
+            'script_text': 'اسکریپت بارگذاری سراسری Yektanet',
+            'index_inline_script': 'اسکریپت میان‌صفحهٔ خانه',
+            'detail_inline_script': 'اسکریپت میان‌صفحهٔ جزئیات',
+            'detail_sidebar_script': 'اسکریپت کنار جزئیات',
+            'footer_inline_script': 'اسکریپت پایین صفحه',
             'is_enabled': 'بارگذاری تبلیغات',
             'is_index_inline_enabled': 'تبلیغ میان‌صفحهٔ خانه',
             'is_detail_inline_enabled': 'تبلیغ میان‌صفحهٔ جزئیات',
@@ -50,7 +70,39 @@ class AdvertisingScriptForm(forms.ModelForm):
             'script_text': forms.Textarea(
                 attrs={
                     'class': 'form-control font-monospace',
-                    'rows': 16,
+                    'rows': 8,
+                    'dir': 'ltr',
+                    'spellcheck': 'false',
+                }
+            ),
+            'index_inline_script': forms.Textarea(
+                attrs={
+                    'class': 'form-control font-monospace',
+                    'rows': 5,
+                    'dir': 'ltr',
+                    'spellcheck': 'false',
+                }
+            ),
+            'detail_inline_script': forms.Textarea(
+                attrs={
+                    'class': 'form-control font-monospace',
+                    'rows': 5,
+                    'dir': 'ltr',
+                    'spellcheck': 'false',
+                }
+            ),
+            'detail_sidebar_script': forms.Textarea(
+                attrs={
+                    'class': 'form-control font-monospace',
+                    'rows': 5,
+                    'dir': 'ltr',
+                    'spellcheck': 'false',
+                }
+            ),
+            'footer_inline_script': forms.Textarea(
+                attrs={
+                    'class': 'form-control font-monospace',
+                    'rows': 5,
                     'dir': 'ltr',
                     'spellcheck': 'false',
                 }
@@ -72,11 +124,26 @@ class AdvertisingScriptForm(forms.ModelForm):
 
     def clean_script_text(self):
         script_text = self.cleaned_data['script_text'].strip()
-        if script_text and '<script' in script_text.lower():
+        if _contains_script_element(script_text):
             raise ValidationError(
                 'تگ‌های <script> را وارد نکنید؛ فقط کد جاوااسکریپت داخل تگ را درج کنید.'
             )
         return script_text
+
+    def clean(self):
+        cleaned_data = super().clean()
+        for field_name in self.SLOT_SCRIPT_FIELDS:
+            script_text = cleaned_data.get(field_name, '').strip()
+            if _contains_script_element(script_text):
+                self.add_error(
+                    field_name,
+                    ValidationError(
+                        'تگ‌های <script> را وارد نکنید؛ فقط کد جاوااسکریپت داخل تگ را درج کنید.'
+                    ),
+                )
+            else:
+                cleaned_data[field_name] = script_text
+        return cleaned_data
 
 
 class HomepageSuggestionForm(forms.Form):
@@ -106,6 +173,56 @@ class HomepageSuggestionForm(forms.Form):
                 'مدت نمایش از محدودهٔ زمانی قابل پشتیبانی بیشتر است.'
             ) from error
         return duration_hours
+
+
+class WebsiteCollectionForm(forms.ModelForm):
+    class Meta:
+        model = WebsiteCollection
+        fields = ['name']
+        labels = {'name': 'نام مجموعه'}
+        widgets = {
+            'name': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'id': 'createCollectionName',
+                    'maxlength': '80',
+                    'autocomplete': 'off',
+                }
+            ),
+        }
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if not name:
+            raise ValidationError('نام مجموعه را وارد کنید.')
+        collections = WebsiteCollection.objects.filter(
+            user=self.user,
+            name__iexact=name,
+        )
+        if self.instance.pk:
+            collections = collections.exclude(pk=self.instance.pk)
+        if collections.exists():
+            raise ValidationError('مجموعه‌ای با این نام از قبل وجود دارد.')
+        return name
+
+
+class FavoriteCollectionsForm(forms.Form):
+    collections = forms.ModelMultipleChoiceField(
+        queryset=WebsiteCollection.objects.none(),
+        required=False,
+        label='مجموعه‌ها',
+        widget=forms.SelectMultiple(attrs={'class': 'form-select'}),
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['collections'].queryset = WebsiteCollection.objects.filter(
+            user=user,
+        )
 
 
 def _compress_uploaded_image(uploaded_image, max_dimensions):

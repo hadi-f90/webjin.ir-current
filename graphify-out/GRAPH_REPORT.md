@@ -1,18 +1,18 @@
-# Graph Report - webjin.ir-current  (2026-12-22)
+# Graph Report - hadi-f91-probable-waffle  (2026-12-24)
 
 ## Corpus Check
-- 361 files · ~2,480,949 words
+- 496 files · ~3,001,507 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 767 file(s) not represented in the graph (top: .gz 451, .css 131, .woff2 58)
-- WARNING: 767 of 1269 files seen (60%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 637 file(s) not represented in the graph (top: .gz 451, .woff2 58, .ttf 54)
+- WARNING: 637 of 1274 files seen (50%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 11350 nodes · 21787 edges · 737 communities (290 shown, 447 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 1027 edges (avg confidence: 0.86)
+- 11428 nodes · 22068 edges · 740 communities (293 shown, 447 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 1168 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2781a201`
+- Built from commit: `61c45983`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -76,11 +76,10 @@
 - jquery/jquery.js
 - jquery.2849239b95f5.js
 - Pe
-- jquery-3.1.0.8777f761b846.js
 - WebsiteModelTests
 - django_db
 - farsi/tests.py
-- directory/forms.py
+- WebsiteSubmitForm
 - static/js/bootstrap.js
 - TemplateFactory
 - staticfiles/js/bootstrap.js
@@ -95,7 +94,7 @@
 - ht
 - staticfiles/js/fontawesome.js
 - all.fcd011feaa2f.js
-- config/urls.py
+- to_hindi
 - TemplateFactory
 - fontawesome.f98c5f0c8288.js
 - ._queueCallback
@@ -105,7 +104,7 @@
 - Modal
 - Modal
 - Modal
-- preventOverflow
+- AGENTS.md — WebJin (dirweb.ir / webjin.ir)
 - Modal
 - Modal
 - TemplateFactory
@@ -124,7 +123,7 @@
 - BaseComponent
 - Carousel
 - xregexp.min.js
-- ni
+- St
 - Modal
 - Carousel
 - Carousel
@@ -140,16 +139,16 @@
 - Carousel
 - bootstrap.min.78ec300a4030.js
 - Nt
-- St
+- mt
 - WebJin (dirweb.ir / webjin.ir) Development Roadmap
-- WebsiteMedia
+- AdvertisingScript
 - xregexp.min.f1ae4617847c.js
 - directory/tests.py
 - Dropdown
 - Dropdown
 - ScrollSpy
 - Carousel
-- mt
+- QuickSubmitForm
 - Results
 - Vt
 - ScrollSpy
@@ -183,7 +182,7 @@
 - Offcanvas
 - TemplateFactory
 - ni
-- an
+- V
 - BaseComponent
 - Offcanvas
 - BaseComponent
@@ -195,7 +194,7 @@
 - TemplateFactory
 - Toast
 - ScrollSpy
-- V
+- farsi/tests.py
 - SelectAdapter
 - .apply
 - Security
@@ -250,7 +249,7 @@
 - ScrollSpy
 - Tab
 - Tab
-- D
+- WebsiteModelTests
 - Naming Law
 - bi
 - BaseComponent
@@ -286,7 +285,7 @@
 - auth-contact-forms.js
 - Collapse
 - U
-- ReviewViewTests
+- HomepageSuggestionManagementTests
 - Collapse
 - Toast
 - getCanonicalIcon
@@ -306,10 +305,10 @@
 - _toConsumableArray
 - ts
 - getCanonicalIcon
-- Command
+- Swipe
 - Swipe
 - .GetData
-- ReviewModelTests
+- ot
 - select2.full.min.fcd7500d8e13.js
 - Backdrop
 - Swipe
@@ -359,8 +358,8 @@
 - AuthenticationViewTests
 - Swipe
 - PermissionTests
-- htmx.2.0.8.min.d073ff63d1ed.js
-- AGENTS.md — WebJin (dirweb.ir / webjin.ir)
+- an
+- Technical Conventions — WebJin (dirweb.ir)
 - classParser
 - BaseComponent
 - classParser
@@ -392,11 +391,13 @@
 - WebsiteDetailViewTests
 - Backdrop
 - Backdrop
+- persianize
 - domManip
 - actions.js
 - lt
 - ._queueCallback
 - domManip
+- WebJin (وب‌جین) — Persian Web Directory
 - Backdrop
 - matcherFromTokens
 - Backdrop
@@ -434,17 +435,19 @@
 - Animation
 - Zi
 - Tags
+- CategoryModelTests
 - Animation
 - Spec: Authentication and Contact Form UX
 - Spec: Staff Moderation Dashboard
 - Spec: Website Edit Permissions and Approval Lifecycle
+- Vt
 - domManip
 - Spec: Website Trash
 - Spec: Contact Management and SEO Dashboard Access
 - static/js/brands.min.js
 - domManip
 - Spec: Website Presentation and Statistics
-- un
+- K
 - staticfiles/js/brands.min.js
 - Spec: Yektanet Advertising Slots
 - InputData
@@ -453,12 +456,13 @@
 - replaceForPosition
 - Ei
 - Spec: Ratings & Reviews
-- ot
+- K
 - generateMutation
 - generateMutation
 - Animation
 - replaceForPosition
 - nodeName
+- Metrics framework
 - InfiniteScroll
 - generateMutation
 - Information about icons in this directory
@@ -471,11 +475,12 @@
 - _setPrototypeOf
 - _setPrototypeOf
 - getWidthOrHeight
+- Spec: Advertising Management MVP
 - Spec: Phase 1 Dashboard Options
 - _setPrototypeOf
 - nodeName
 - _setPrototypeOf
-- CategoryModelTests
+- Persian QA
 - getWidthOrHeight
 - Ei
 - migrate_skills_layout.sh
@@ -485,6 +490,7 @@
 - calendar.js
 - domManip
 - admin/js/theme.js
+- Et
 - AjaxAdapter
 - InfiniteScroll
 - generateMutation
@@ -504,6 +510,7 @@
 - resolve
 - getWidthOrHeight
 - theme.91cf832f559e.js
+- StaticPagesTests
 - AjaxAdapter
 - done
 - getWidthOrHeight
@@ -551,17 +558,16 @@
 - Spec: User Accounts & Dashboard
 - on
 - on
-- PerformanceTests
 - Ut
 - Me
-- RatingModelTests
+- text_align
 - Spec: Authenticated Submission Identity
-- ReportFormTests
+- done
+- buildParams
 - PrivateMediaStorage
-- K
 
 ## God Nodes (most connected - your core abstractions)
-1. `Website` - 42 edges
+1. `Website` - 89 edges
 2. `Tooltip` - 41 edges
 3. `Tooltip` - 41 edges
 4. `Tooltip` - 41 edges
@@ -587,7 +593,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (737 total, 447 thin omitted)
+## Communities (740 total, 447 thin omitted)
 
 ### Community 0 - "htmx.2.0.8.min.js"
 Cohesion: 0.08
@@ -598,8 +604,8 @@ Cohesion: 0.05
 Nodes (91): addHandler(), applyStyles(), areValidElements(), arrow(), bootstrapDelegationHandler(), bootstrapHandler(), computeAutoPlacement(), computeOffsets() (+83 more)
 
 ### Community 2 - "static/js/bootstrap.bundle.js"
-Cohesion: 0.06
-Nodes (74): addHandler(), applyStyles(), areValidElements(), bootstrapDelegationHandler(), bootstrapHandler(), contains(), debounce(), detectOverflow() (+66 more)
+Cohesion: 0.05
+Nodes (91): addHandler(), applyStyles(), areValidElements(), arrow(), bootstrapDelegationHandler(), bootstrapHandler(), computeAutoPlacement(), computeOffsets() (+83 more)
 
 ### Community 3 - "staticfiles/js/bootstrap.bundle.js"
 Cohesion: 0.05
@@ -614,16 +620,16 @@ Cohesion: 0.02
 Nodes (4): buildAstral(), cacheAstral(), getContextualTokenSeparator(), isQuantifierNext()
 
 ### Community 6 - "staticfiles/js/bootstrap.bundle.min.js"
-Cohesion: 0.08
-Nodes (48): be(), bi(), Ce(), D(), De(), _e(), ei(), F() (+40 more)
+Cohesion: 0.06
+Nodes (49): He(), be(), bi(), Ce(), D(), _e(), ei(), F() (+41 more)
 
 ### Community 7 - "He"
-Cohesion: 0.15
-Nodes (41): a(), Ae(), at(), ce(), cn(), ct(), De(), dn() (+33 more)
+Cohesion: 0.08
+Nodes (94): a(), Ae(), an(), at(), B(), be(), bn(), c() (+86 more)
 
 ### Community 8 - "directory/views.py"
 Cohesion: 0.04
-Nodes (75): Names introduced, In Scope, Names introduced, In Scope, In Scope, Names introduced, Naming, Known bugs (fix with a failing test first) (+67 more)
+Nodes (89): Names introduced, Names introduced, In Scope, Names introduced, In Scope, In Scope, Names introduced, Naming (+81 more)
 
 ### Community 9 - "staticfiles/js/bootstrap.esm.js"
 Cohesion: 0.03
@@ -643,7 +649,7 @@ Nodes (59): addHandler(), allowedAttribute(), AttachmentMap, bootstrapDelegation
 
 ### Community 13 - "static/js/bootstrap.esm.min.js"
 Cohesion: 0.04
-Nodes (56): addHandler(), allowedAttribute(), AttachmentMap, bootstrapDelegationHandler(), bootstrapHandler(), customEvents, Data, Default (+48 more)
+Nodes (58): addHandler(), allowedAttribute(), AttachmentMap, bootstrapDelegationHandler(), bootstrapHandler(), customEvents, Data, Default (+50 more)
 
 ### Community 14 - "bootstrap.esm.min.3ba018d84c8c.js"
 Cohesion: 0.04
@@ -670,8 +676,8 @@ Cohesion: 0.08
 Nodes (50): $1(), _2(), a(), A1(), a2(), b(), c(), c2() (+42 more)
 
 ### Community 20 - "static/js/fontawesome.min.js"
-Cohesion: 0.09
-Nodes (44): a(), b(), be(), d(), de(), E(), ee(), en() (+36 more)
+Cohesion: 0.10
+Nodes (42): a(), b(), be(), d(), de(), E(), ee(), en() (+34 more)
 
 ### Community 21 - "bootstrap.bundle.min.46f7b49f1198.js"
 Cohesion: 0.10
@@ -682,12 +688,12 @@ Cohesion: 0.08
 Nodes (38): Ae(), B(), Be(), c(), $e(), ee(), F(), fe() (+30 more)
 
 ### Community 23 - "fontawesome.min.e1ef1d1c28e6.js"
-Cohesion: 0.10
-Nodes (43): a(), b(), be(), d(), de(), E(), ee(), en() (+35 more)
+Cohesion: 0.11
+Nodes (41): a(), b(), be(), d(), de(), E(), ee(), Ft() (+33 more)
 
 ### Community 24 - "TestCase"
-Cohesion: 0.02
-Nodes (14): AjaxReportEndpointTests, AuthenticationAjaxFeedbackTests, CategoryTagIntegrationTests, DataIntegrityTests, MobileDiscoveryTemplateTests, ReportModelTests, ReviewFormTests, SeoMetadataTests (+6 more)
+Cohesion: 0.03
+Nodes (10): AuthenticationAjaxFeedbackTests, CategoryTagIntegrationTests, MobileDiscoveryTemplateTests, ReviewModelTests, ReviewViewTests, SeoMetadataAndSitemapTests, SoftDeletedWebsiteVisibilityTests, TagSuggestionsTests (+2 more)
 
 ### Community 25 - "jquery.min (copy).js"
 Cohesion: 0.07
@@ -698,12 +704,12 @@ Cohesion: 0.07
 Nodes (31): A(), at(), b(), be(), ce(), e(), Ee(), fe() (+23 more)
 
 ### Community 27 - "static/js/bootstrap.bundle.min.js"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (45): ae(), be(), Bt(), ce(), D(), de(), ee(), Ft() (+37 more)
 
 ### Community 28 - "config/urls.py"
-Cohesion: 0.06
-Nodes (14): MyInlines1, PostAdmin, ContactForm, Meta, Contact, ContactFormView, AdvertisingScriptAdmin, CategoryAdmin (+6 more)
+Cohesion: 0.04
+Nodes (11): StaffSEOIndexView, StaffSEOKeywordsEditView, StaffSeoPermissionMixin, MyInlines1, PostAdmin, ContactForm, Meta, Contact (+3 more)
 
 ### Community 29 - "Tooltip"
 Cohesion: 0.08
@@ -770,23 +776,23 @@ Cohesion: 0.06
 Nodes (12): ajaxConvert(), ajaxHandleResponses(), computeStyleTests(), dataAttr(), done(), finalPropName(), getData(), leverageNative() (+4 more)
 
 ### Community 57 - "jquery.2849239b95f5.js"
-Cohesion: 0.05
-Nodes (9): ajaxConvert(), ajaxHandleResponses(), computeStyleTests(), dataAttr(), done(), finalPropName(), getData(), roundPixelMeasures() (+1 more)
+Cohesion: 0.06
+Nodes (6): computeStyleTests(), dataAttr(), finalPropName(), getData(), roundPixelMeasures(), vendorPropName()
 
-### Community 58 - "Pe"
-Cohesion: 0.11
-Nodes (3): ke(), Pe, Ce()
+### Community 60 - "WebsiteModelTests"
+Cohesion: 0.04
+Nodes (16): AdvertisingScriptAdmin, CategoryAdmin, RatingAdmin, ReportAdmin, ReviewAdmin, WebsiteAdmin, Rating, Meta (+8 more)
 
 ### Community 61 - "django_db"
-Cohesion: 0.05
-Nodes (17): Migration, Migration, Migration, Command, Migration, Migration, Migration, Migration (+9 more)
+Cohesion: 0.03
+Nodes (23): Migration, Migration, Migration, Command, Command, Command, Migration, Migration (+15 more)
 
 ### Community 64 - "farsi/tests.py"
-Cohesion: 0.03
-Nodes (38): Checklist (blocker = B, advisory = A), Guidelines, Handoff (end every task with this block), In/Out, Known defects in the `farsi` app (fix with tests), Persian QA, Required Input, Role & Scope (+30 more)
+Cohesion: 0.08
+Nodes (10): persian_weekday(), remove_get_param(), rtl_class(), to_jalali_datetime(), to_jalali_relative(), to_jalali_short(), truncate_persian(), PersianWeekdayTestCase (+2 more)
 
-### Community 65 - "directory/forms.py"
-Cohesion: 0.05
+### Community 65 - "WebsiteSubmitForm"
+Cohesion: 0.06
 Nodes (7): suggest_country_code(), _compress_uploaded_image(), WebsiteSubmitForm, Meta, WebsiteMediaAndCountryTests, WebsiteSubmitFormTests, XSSAndInputValidationTests
 
 ### Community 66 - "static/js/bootstrap.js"
@@ -837,9 +843,9 @@ Nodes (21): _classCallCheck(), convertSVG(), _createClass(), css(), _definePrope
 Cohesion: 0.08
 Nodes (21): _classCallCheck(), convertSVG(), _createClass(), css(), _defineProperties(), _defineProperty(), disableObservation(), enableObservation() (+13 more)
 
-### Community 80 - "config/urls.py"
-Cohesion: 0.11
-Nodes (4): StaffSEOIndexView, StaffSEOKeywordsEditView, StaffSeoPermissionMixin, ApprovedWebsiteSitemap
+### Community 80 - "to_hindi"
+Cohesion: 0.12
+Nodes (5): 3. Stack (do not invent alternatives), WebsiteViewCountTests, to_hindi(), to_jalali(), ToHindiFilterTestCase
 
 ### Community 81 - "TemplateFactory"
 Cohesion: 0.10
@@ -853,9 +859,9 @@ Nodes (21): _classCallCheck(), convertSVG(), _createClass(), css(), _definePrope
 Cohesion: 0.09
 Nodes (3): CSRFProtectionTests, SubmitWebsiteViewTests, WebsiteScreenshotCaptureCommandTests
 
-### Community 90 - "preventOverflow"
-Cohesion: 0.21
-Nodes (17): arrow(), computeAutoPlacement(), computeOffsets(), computeStyles(), flip(), getAltAxis(), getBasePlacement(), getExpandedFallbackPlacements() (+9 more)
+### Community 90 - "AGENTS.md — WebJin (dirweb.ir / webjin.ir)"
+Cohesion: 0.11
+Nodes (17): 10. Files agents edit most often, 11. Known operational follow-up, 12. Deployment notes (Passenger / host), 13. Questions to ask the user if unclear, 1. Project in one paragraph, 2. Canonical sources of truth (read order), 4. Quick start (local), 5. Project layout (what lives where) (+9 more)
 
 ### Community 93 - "TemplateFactory"
 Cohesion: 0.10
@@ -878,48 +884,40 @@ Cohesion: 0.25
 Nodes (7): Assumptions / Open Questions, In Scope / Out of Scope, Names introduced, Problem Statement, Revision Notes, Spec: Public Discovery / Search, User Stories
 
 ### Community 99 - "StaffAjaxCsrfTests"
-Cohesion: 0.05
-Nodes (11): Assumptions / Open Questions, In scope, In Scope / Out of Scope, Out of scope, Problem Statement, Revision Notes, Spec: Phase 2 Trust and Account Features, User Stories (+3 more)
+Cohesion: 0.08
+Nodes (10): Assumptions / Open Questions, In scope, In Scope / Out of Scope, Out of scope, Problem Statement, Revision Notes, Spec: Phase 2 Trust and Account Features, User Stories (+2 more)
 
 ### Community 100 - "jquery.min.2c872dbe60f4.js"
-Cohesion: 0.11
-Nodes (17): Ae(), B(), Be(), fe(), Ge(), He(), ht(), it() (+9 more)
+Cohesion: 0.12
+Nodes (16): Ae(), B(), Be(), fe(), Ge(), it(), J(), K() (+8 more)
 
 ### Community 102 - "BaseComponent"
 Cohesion: 0.09
 Nodes (4): Alert, BaseComponent, Button, Toast
-
-### Community 103 - "Modal"
-Cohesion: 0.12
-Nodes (3): Modal, reflow(), ScrollBarHelper
 
 ### Community 104 - "static/js/bootstrap.min.js"
 Cohesion: 0.15
 Nodes (18): B(), D(), F(), getDataAttributes(), I(), j(), M(), N() (+10 more)
 
 ### Community 105 - "mt"
-Cohesion: 0.14
-Nodes (3): mt, Ct(), Tt()
+Cohesion: 0.11
+Nodes (6): mt, Ct(), Et(), me(), Nt(), Tt()
 
 ### Community 106 - "BaseComponent"
-Cohesion: 0.09
-Nodes (6): BaseComponent, Button, Config, getElement(), isElement(), toType()
+Cohesion: 0.13
+Nodes (3): Alert, BaseComponent, Button
 
 ### Community 108 - "xregexp.min.js"
 Cohesion: 0.10
 Nodes (13): _arrayLikeToArray(), augment(), cacheInvertedBmp(), charCode(), clipDuplicates(), copyRegex(), _createForOfIteratorHelper(), isType() (+5 more)
-
-### Community 112 - "Carousel"
-Cohesion: 0.14
-Nodes (4): Carousel, getNextActiveElement(), isRTL(), isVisible()
 
 ### Community 117 - "Si"
 Cohesion: 0.12
 Nodes (3): fi, Si, ci()
 
 ### Community 121 - "Ln"
-Cohesion: 0.15
-Nodes (5): B(), bn(), pn(), xn(), Ln
+Cohesion: 0.17
+Nodes (3): gn(), pn(), Ln
 
 ### Community 123 - "bootstrap.min.78ec300a4030.js"
 Cohesion: 0.11
@@ -929,17 +927,17 @@ Nodes (19): B(), D(), F(), getDataAttributes(), I(), j(), M(), N() (+11 more)
 Cohesion: 0.16
 Nodes (3): bt(), Nt, At()
 
-### Community 125 - "St"
+### Community 125 - "mt"
 Cohesion: 0.14
-Nodes (3): St, Et(), Nt()
+Nodes (3): mt, Ct(), Tt()
 
 ### Community 126 - "WebJin (dirweb.ir / webjin.ir) Development Roadmap"
-Cohesion: 0.05
-Nodes (32): 1.1 Submission UX, 1.2 Staff / admin dashboard, 1.3 Permissions & lifecycle messaging, 1.4 Public discovery & UX, 1.5 Hygiene & repo, 1A — Core directory and trust foundation (Phase 1), 2A — Discovery and trust expansion (Phase 2), 2B — Monetization and offers (Phase 2, gated by business/analytics specs) (+24 more)
+Cohesion: 0.07
+Nodes (29): 1.1 Submission UX, 1.2 Staff / admin dashboard, 1.3 Permissions & lifecycle messaging, 1.4 Public discovery & UX, 1.5 Hygiene & repo, 1A — Core directory and trust foundation (Phase 1), 2A — Discovery and trust expansion (Phase 2), 2B — Monetization and offers (Phase 2, gated by business/analytics specs) (+21 more)
 
-### Community 127 - "WebsiteMedia"
-Cohesion: 0.17
-Nodes (8): Priority findings to verify and fix, country_flag_emoji(), AdvertisingScript, Meta, advertising_script(), website_asset(), website_country(), website_icon()
+### Community 127 - "AdvertisingScript"
+Cohesion: 0.09
+Nodes (11): Priority findings to verify and fix, country_flag_emoji(), AdvertisingScript, Meta, advertising_script(), advertising_slot_enabled(), website_asset(), website_country() (+3 more)
 
 ### Community 128 - "xregexp.min.f1ae4617847c.js"
 Cohesion: 0.10
@@ -947,19 +945,19 @@ Nodes (13): G(), _arrayLikeToArray(), augment(), cacheInvertedBmp(), charCode(),
 
 ### Community 129 - "directory/tests.py"
 Cohesion: 0.04
-Nodes (16): blocks_of(), find_template(), RatingForm, Command, _browser_environment(), _capture_firefox_screenshot(), capture_website_screenshot(), _connect_public_address() (+8 more)
+Nodes (15): RatingForm, ReviewForm, _browser_environment(), _capture_firefox_screenshot(), capture_website_screenshot(), _connect_public_address(), _PublicOnlyProxy, _resolve_public_addresses() (+7 more)
 
 ### Community 130 - "Dropdown"
 Cohesion: 0.13
 Nodes (3): distanceAndSkiddingToXY(), Dropdown, offset()
 
 ### Community 131 - "Dropdown"
-Cohesion: 0.14
-Nodes (3): Dropdown, isDisabled(), noop()
-
-### Community 134 - "mt"
 Cohesion: 0.13
-Nodes (4): mt, Ct(), me(), Tt()
+Nodes (4): Dropdown, enableDismissTrigger(), isDisabled(), noop()
+
+### Community 134 - "QuickSubmitForm"
+Cohesion: 0.16
+Nodes (4): Phase 0 — Foundation (DONE), QuickSubmitForm, Meta, QuickSubmitFormTests
 
 ### Community 138 - "BaseComponent"
 Cohesion: 0.11
@@ -977,6 +975,10 @@ Nodes (3): li, Oe(), Ue()
 Cohesion: 0.14
 Nodes (4): Dropdown, enableDismissTrigger(), isDisabled(), noop()
 
+### Community 142 - "Qn"
+Cohesion: 0.13
+Nodes (5): ln(), qn(), Qn, un, cn()
+
 ### Community 144 - "BaseComponent"
 Cohesion: 0.11
 Nodes (3): BaseComponent, Button, Config
@@ -986,10 +988,14 @@ Cohesion: 0.11
 Nodes (3): BaseComponent, Button, Config
 
 ### Community 147 - "B"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (3): B, U, W
 
 ### Community 150 - "Dropdown"
+Cohesion: 0.14
+Nodes (4): Dropdown, enableDismissTrigger(), isDisabled(), noop()
+
+### Community 151 - "Dropdown"
 Cohesion: 0.14
 Nodes (4): Dropdown, enableDismissTrigger(), isDisabled(), noop()
 
@@ -1013,6 +1019,10 @@ Nodes (3): distanceAndSkiddingToXY(), Dropdown, offset()
 Cohesion: 0.20
 Nodes (9): Facts Register (single source of truth for claims), Guidelines, Handoff (end every task with this block), In/Out, Procedure, Required Input, Role & Scope, Rules (+1 more)
 
+### Community 168 - "V"
+Cohesion: 0.11
+Nodes (3): R, V, Y
+
 ### Community 169 - "BaseComponent"
 Cohesion: 0.11
 Nodes (3): BaseComponent, Button, Config
@@ -1030,12 +1040,12 @@ Cohesion: 0.16
 Nodes (3): Alert, reflow(), Toast
 
 ### Community 179 - "ScrollSpy"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (3): getNextActiveElement(), isVisible(), ScrollSpy
 
-### Community 180 - "V"
-Cohesion: 0.11
-Nodes (3): R, V, Y
+### Community 180 - "farsi/tests.py"
+Cohesion: 0.10
+Nodes (11): Known defects in the `farsi` app (fix with tests), persian_currency(), persian_list(), persian_number_word(), persian_ordinal(), persian_phone(), to_hindi_with_comma(), PersianCurrencyTestCase (+3 more)
 
 ### Community 181 - "SelectAdapter"
 Cohesion: 0.13
@@ -1055,7 +1065,11 @@ Nodes (20): _arrayLikeToArray(), augment(), cacheInvertedBmp(), charCode(), clip
 
 ### Community 188 - "In"
 Cohesion: 0.17
-Nodes (3): kn(), In, q
+Nodes (4): kn(), xn(), In, q
+
+### Community 192 - "TemplateFactory"
+Cohesion: 0.09
+Nodes (5): Config, getElement(), isElement(), TemplateFactory, toType()
 
 ### Community 201 - "ScrollSpy"
 Cohesion: 0.16
@@ -1094,16 +1108,12 @@ Cohesion: 0.17
 Nodes (3): getNextActiveElement(), isVisible(), ScrollSpy
 
 ### Community 232 - "ScrollSpy"
-Cohesion: 0.18
-Nodes (3): enableDismissTrigger(), isDisabled(), ScrollSpy
-
-### Community 235 - "D"
-Cohesion: 0.22
-Nodes (9): kt(), L(), N(), T(), Tt(), Ut(), b(), D() (+1 more)
+Cohesion: 0.17
+Nodes (3): getNextActiveElement(), isVisible(), ScrollSpy
 
 ### Community 236 - "Naming Law"
-Cohesion: 0.08
-Nodes (22): Assumptions, In Scope, Open Questions, Out of Scope, Problem Statement, Spec: Website Submission, User Stories, 1. Language rule (+14 more)
+Cohesion: 0.06
+Nodes (24): Assumptions, In Scope, Open Questions, Out of Scope, Problem Statement, Spec: Website Submission, User Stories, 1. Language rule (+16 more)
 
 ### Community 238 - "BaseComponent"
 Cohesion: 0.13
@@ -1210,8 +1220,8 @@ Cohesion: 0.16
 Nodes (15): applyShimAndAlias(), asFoundIcon(), byAlias(), byOldName(), findIcon(), findIconDefinition(), getCanonicalIcon(), getCanonicalPrefix() (+7 more)
 
 ### Community 295 - "select2.full.min.fcd7500d8e13.js"
-Cohesion: 0.23
-Nodes (11): A(), c(), e(), l(), n(), S(), t(), u() (+3 more)
+Cohesion: 0.16
+Nodes (16): kt(), Tt(), Ut(), A(), b(), c(), D(), e() (+8 more)
 
 ### Community 296 - "Backdrop"
 Cohesion: 0.26
@@ -1220,10 +1230,6 @@ Nodes (5): Backdrop, execute(), executeAfterTransition(), getTransitionDurationF
 ### Community 299 - "Backdrop"
 Cohesion: 0.26
 Nodes (5): Backdrop, execute(), executeAfterTransition(), getTransitionDurationFromElement(), triggerTransitionEnd()
-
-### Community 301 - "Collapse"
-Cohesion: 0.24
-Nodes (5): Collapse, enableDismissTrigger(), getElementFromSelector(), getSelector(), getSelectorFromElement()
 
 ### Community 303 - "RelatedObjectLookups.js"
 Cohesion: 0.24
@@ -1243,7 +1249,7 @@ Nodes (15): applyShimAndAlias(), asFoundIcon(), byAlias(), byOldName(), findIcon
 
 ### Community 316 - "utils.py"
 Cohesion: 0.07
-Nodes (10): 6. Legacy exceptions register (finite; never copy these into new code), PersianSlugConverter, tag_suggestions(), format_jalali_date(), generate_slug(), get_client_ip(), send_email(), to_english_num() (+2 more)
+Nodes (12): blocks_of(), find_template(), 6. Legacy exceptions register (finite; never copy these into new code), PersianSlugConverter, tag_suggestions(), format_jalali_date(), generate_slug(), get_client_ip() (+4 more)
 
 ### Community 318 - "Backdrop"
 Cohesion: 0.26
@@ -1293,13 +1299,13 @@ Nodes (11): Business Model, Guidelines, Handoff (end every task with this block)
 Cohesion: 0.17
 Nodes (11): Deployment, Facts from the repo, Guidelines, Handoff (end every task with this block), In/Out, In scope, Never, Out of scope (+3 more)
 
-### Community 344 - "htmx.2.0.8.min.d073ff63d1ed.js"
-Cohesion: 0.12
-Nodes (42): be(), c(), d(), e(), en(), F(), Fe(), gn() (+34 more)
+### Community 344 - "an"
+Cohesion: 0.21
+Nodes (5): an, en(), nn(), rn(), W()
 
-### Community 345 - "AGENTS.md — WebJin (dirweb.ir / webjin.ir)"
-Cohesion: 0.04
-Nodes (40): 10. Files agents edit most often, 11. Known operational follow-up, 12. Deployment notes (Passenger / host), 13. Questions to ask the user if unclear, 1. Project in one paragraph, 2. Canonical sources of truth (read order), 3. Stack (do not invent alternatives), 4. Quick start (local) (+32 more)
+### Community 345 - "Technical Conventions — WebJin (dirweb.ir)"
+Cohesion: 0.14
+Nodes (10): AJAX conventions, Dependencies and ecosystem tools, Language & locale, Security, Stack, Static & media, Technical Conventions — WebJin (dirweb.ir), Testing expectations (+2 more)
 
 ### Community 346 - "classParser"
 Cohesion: 0.20
@@ -1369,17 +1375,17 @@ Nodes (11): buildFragment(), buildParams(), disableScript(), DOMEval(), domManip
 Cohesion: 0.38
 Nodes (8): checker(), clearAcross(), hide(), reset(), show(), showClear(), showQuestion(), updateCounter()
 
-### Community 381 - "lt"
-Cohesion: 0.15
-Nodes (8): et(), i(), it(), nt(), r(), rt(), tt(), lt
-
 ### Community 383 - "domManip"
 Cohesion: 0.22
 Nodes (11): buildFragment(), buildParams(), disableScript(), DOMEval(), domManip(), getAll(), isArrayLike(), remove() (+3 more)
 
+### Community 384 - "WebJin (وب‌جین) — Persian Web Directory"
+Cohesion: 0.17
+Nodes (12): Agent / contributor docs, Configuration, Core models (`directory`), Features, Import commands, License, Production notes (Passenger / host), Project layout (+4 more)
+
 ### Community 386 - "matcherFromTokens"
-Cohesion: 0.20
-Nodes (12): addCombinator(), condense(), createPositionalPseudo(), elementMatcher(), markFunction(), matcherFromGroupMatchers(), matcherFromTokens(), multipleContexts() (+4 more)
+Cohesion: 0.18
+Nodes (13): fcssescape(), addCombinator(), condense(), createPositionalPseudo(), elementMatcher(), markFunction(), matcherFromGroupMatchers(), matcherFromTokens() (+5 more)
 
 ### Community 388 - "_objectSpread2"
 Cohesion: 0.22
@@ -1414,12 +1420,12 @@ Cohesion: 0.20
 Nodes (3): ContactConfig, DirectoryConfig, FarsiConfig
 
 ### Community 398 - "re"
-Cohesion: 0.35
-Nodes (12): c(), ee(), F(), I(), ne(), Q(), re(), te() (+4 more)
+Cohesion: 0.31
+Nodes (13): c(), ee(), F(), I(), ne(), Q(), re(), te() (+5 more)
 
 ### Community 399 - "farsi_widgets.py"
-Cohesion: 0.27
-Nodes (4): persian_datepicker(), persian_datetimepicker(), persian_form_field(), persian_textarea()
+Cohesion: 0.16
+Nodes (5): query_string(), persian_datepicker(), persian_datetimepicker(), persian_form_field(), persian_textarea()
 
 ### Community 400 - "replaceForPosition"
 Cohesion: 0.24
@@ -1454,8 +1460,8 @@ Cohesion: 0.22
 Nodes (8): Django Backend, Done when, Guidelines, Handoff (end every task with this block), In/Out, In scope, Required Input, Role & Scope
 
 ### Community 412 - "matcherFromTokens"
-Cohesion: 0.18
-Nodes (13): fcssescape(), addCombinator(), condense(), createPositionalPseudo(), elementMatcher(), markFunction(), matcherFromGroupMatchers(), matcherFromTokens() (+5 more)
+Cohesion: 0.20
+Nodes (12): addCombinator(), condense(), createPositionalPseudo(), elementMatcher(), markFunction(), matcherFromGroupMatchers(), matcherFromTokens(), multipleContexts() (+4 more)
 
 ### Community 413 - "actions.f1d5653edb59.js"
 Cohesion: 0.38
@@ -1517,10 +1523,6 @@ Nodes (8): buildFragment(), disableScript(), DOMEval(), domManip(), getAll(), re
 Cohesion: 0.20
 Nodes (9): Assumptions / Open Questions, In scope, In Scope / Out of Scope, Names introduced, Out of scope, Problem Statement, Revision Notes, Spec: Website Presentation and Statistics (+1 more)
 
-### Community 435 - "un"
-Cohesion: 0.18
-Nodes (7): an(), fn(), ln(), on(), sn(), un, cn()
-
 ### Community 436 - "staticfiles/js/brands.min.js"
 Cohesion: 0.39
 Nodes (6): a(), e(), h(), M(), s(), y()
@@ -1561,6 +1563,10 @@ Nodes (10): blankMeta(), byOldUnicode(), byUnicode(), domVariants(), getPrefix()
 Cohesion: 0.29
 Nodes (7): boxModelAdjustment(), createButtonPseudo(), createInputPseudo(), curCSS(), getWidthOrHeight(), manipulationTarget(), nodeName()
 
+### Community 450 - "Metrics framework"
+Cohesion: 0.20
+Nodes (9): Decisions supported, Event and aggregate dictionary, Funnel interpretation, Metrics framework, Migration rollback, North star and KPI tree, Rollout, Scorecard (+1 more)
+
 ### Community 452 - "generateMutation"
 Cohesion: 0.33
 Nodes (7): callProvided(), generateMutation(), getKnownPrefixes(), getMutator(), onNode(), onTree(), perform()
@@ -1578,8 +1584,8 @@ Cohesion: 0.22
 Nodes (9): Animation(), camelCase(), createFxNow(), createTween(), defaultPrefilter(), fcamelCase(), getDefaultDisplay(), propFilter() (+1 more)
 
 ### Community 456 - "$e"
-Cohesion: 0.23
-Nodes (10): calendarMonth(), onClick(), $e(), Ie(), m(), o(), l(), We() (+2 more)
+Cohesion: 0.17
+Nodes (13): calendarMonth(), onClick(), $e(), ht(), Ie(), m(), o(), vt() (+5 more)
 
 ### Community 457 - "Animation"
 Cohesion: 0.29
@@ -1601,6 +1607,10 @@ Nodes (4): _inherits(), _setPrototypeOf(), _wrapRegExp(), BabelRegExp()
 Cohesion: 0.40
 Nodes (5): boxModelAdjustment(), curCSS(), getWidthOrHeight(), manipulationTarget(), nodeName()
 
+### Community 464 - "Spec: Advertising Management MVP"
+Cohesion: 0.22
+Nodes (8): Assumptions / Open Questions, In scope, In Scope / Out of Scope, Out of scope, Problem Statement, Revision Notes, Spec: Advertising Management MVP, User Stories
+
 ### Community 465 - "Spec: Phase 1 Dashboard Options"
 Cohesion: 0.25
 Nodes (7): Assumptions / Open Questions, In Scope / Out of Scope, Names introduced, Problem Statement, Revision Notes, Spec: Phase 1 Dashboard Options, User Stories
@@ -1616,6 +1626,10 @@ Nodes (8): addCombinator(), boxModelAdjustment(), createButtonPseudo(), createIn
 ### Community 468 - "_setPrototypeOf"
 Cohesion: 0.50
 Nodes (4): _inherits(), _setPrototypeOf(), _wrapRegExp(), BabelRegExp()
+
+### Community 469 - "Persian QA"
+Cohesion: 0.22
+Nodes (8): Checklist (blocker = B, advisory = A), Guidelines, Handoff (end every task with this block), In/Out, Persian QA, Required Input, Role & Scope, Tests to add
 
 ### Community 470 - "getWidthOrHeight"
 Cohesion: 0.40
@@ -1742,12 +1756,16 @@ Cohesion: 0.67
 Nodes (3): Identity(), resolve(), Thrower()
 
 ### Community 720 - "Spec: User Accounts & Dashboard"
-Cohesion: 0.33
-Nodes (5): Assumptions, Out of Scope, Problem Statement, Spec: User Accounts & Dashboard, User Stories
+Cohesion: 0.25
+Nodes (7): Assumptions, Names introduced, Out of Scope, Problem Statement, Revision Notes, Spec: User Accounts & Dashboard, User Stories
 
 ### Community 739 - "Spec: Authenticated Submission Identity"
 Cohesion: 0.25
 Nodes (7): Assumptions, In Scope, Open Questions, Out of Scope, Problem Statement, Spec: Authenticated Submission Identity, User Stories
+
+### Community 741 - "done"
+Cohesion: 0.67
+Nodes (3): ajaxConvert(), ajaxHandleResponses(), done()
 
 ## Knowledge Gaps
 - **447 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -1755,17 +1773,17 @@ Nodes (7): Assumptions, In Scope, Open Questions, Out of Scope, Problem Statemen
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Re()` connect `staticfiles/js/bootstrap.bundle.min.js` to `Ze`, `je`, `je`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
-- **Are the 26 inferred relationships involving `Website` (e.g. with `Assumptions` and `User Stories`) actually correct?**
-  _`Website` has 26 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `Re()` connect `staticfiles/js/bootstrap.bundle.min.js` to `je`, `je`, `Ze`?**
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Are the 73 inferred relationships involving `Website` (e.g. with `Assumptions` and `User Stories`) actually correct?**
+  _`Website` has 73 INFERRED edges - model-reasoned connections that need verification._
 - **Should `htmx.2.0.8.min.js` be split into smaller, more focused modules?**
   _Cohesion score 0.07690925426774484 - nodes in this community are weakly interconnected._
-- **Why does `$e()` connect `$e` to `jquery.min.2c872dbe60f4.js`, `Be`, `select2.full.min.fcd7500d8e13.js`, `re`, `Ie`, `bootstrap.bundle.min.46f7b49f1198.js`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+- **Why does `Ge()` connect `static/js/fontawesome.min.js` to `static/js/bootstrap.bundle.min.js`, `je`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `bootstrap.bundle.4c93ab530860.js` be split into smaller, more focused modules?**
   _Cohesion score 0.05 - nodes in this community are weakly interconnected._
-- **Why does `Ge()` connect `static/js/fontawesome.min.js` to `static/js/bootstrap.bundle.min.js`, `je`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+- **Why does `ei()` connect `staticfiles/js/bootstrap.bundle.min.js` to `ni`?**
+  _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Should `static/js/bootstrap.bundle.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.056948798328108674 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._

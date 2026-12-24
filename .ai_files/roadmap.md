@@ -146,8 +146,12 @@ product, security, and Persian-RTL requirements before implementation.
   expiry/re-review, and clear public disclosure of what “verified” means.
 - [ ] Add factual comparison views for 2–N listings when sufficient, normalized attributes exist;
   do not present unverified claims or scraped rankings as editorial fact.
-- [ ] Add saved/favorite listings for logged-in users, with private default visibility and easy
+- [x] Add saved/favorite listings for logged-in users, with private default visibility and easy
   removal.
+- [x] Organize saved listings into private, user-owned collections with multi-collection
+  assignment and All/Unassigned/per-collection filters.
+- [x] Add bookmark and collection controls to approved listing detail pages and public index cards,
+  including filtered and paginated results, with same-page return navigation.
 - [ ] Add listing-detail platforms, pricing-model, API, data/contact links, screenshots, and
   optional-media fields with SSRF-safe ingestion and broken-media fallbacks.
 - [ ] Publish verification, deal, and advertising disclosure pages in Persian.
@@ -225,8 +229,10 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Review moderation queue (`is_approved` used consistently; new reviews await staff approval)
 - [ ] Accessibility pass (RTL forms, focus, contrast)
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
-- [ ] Advertising management MVP: staff can switch homepage suggestions between the existing automatic selection and an approved, non-deleted curated list with per-site expiry; automatic mode remains the default and the six-item display limit remains in force.
-- [ ] Advertising management MVP: staff can independently enable or disable the four existing Yektanet placements while retaining the global script switch.
+- [x] Advertising management MVP: staff can switch homepage suggestions between the existing automatic selection and an approved, non-deleted curated list with per-site expiry; automatic mode remains the default and the six-item display limit remains in force.
+- [x] Advertising management MVP: staff can independently enable or disable the four existing Yektanet placements while retaining the global script switch.
+- [x] Advertising management: configure a distinct optional, CSP-nonced JavaScript snippet per placement; snippets render only in their enabled slot. The retained `index-inline` setting/snippet is not mounted on the current homepage.
+- [x] Curated homepage suggestions: retain per-inclusion history and daily aggregate counts for card renders/clicks plus un-attributed website views, approved-review deltas, rating changes, and favorites; keep distinct from paid-ad metrics.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
 - [x] Compact RTL redesign of shared chrome and public, account, staff, static, contact, and error pages with existing workflows preserved
@@ -241,6 +247,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Prefill the contact form's name with the logged-in username and prevent editing
 - [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [x] Save and list favorite websites for logged-in users
+- [x] Add bookmark and collection controls to website detail pages and public index cards
 - [x] Allow logged-in users to update their website rating from the detail page while preserving one rating per user/site
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
 - [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
@@ -254,8 +261,10 @@ product, security, and Persian-RTL requirements before implementation.
   inventory or advertiser reporting.
 - WebJin-owned inventory and the subscriber promotion/order flow remain tracked
   in the Phase 2B inventory and promotion items above.
-- [ ] Phase 2B: define disclosed media creatives and per-slot custom scripts
-  separately from the Yektanet network integration.
+- [x] Phase 2B: add per-slot custom scripts, separate from the shared Yektanet
+  loader, with per-slot controls and the existing CSP policy.
+- [ ] Phase 2B: define and upload disclosed media creatives separately from
+  the Yektanet network integration.
 - [ ] Phase 2B: if approved, add first-party aggregate ad impressions/clicks
   and time-window deltas, with advertiser analytics separated from organic
   popularity metrics.

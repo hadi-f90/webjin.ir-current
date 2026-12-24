@@ -31,8 +31,12 @@ from PIL import Image
 from .models import (
     AdvertisingScript,
     HomepageSuggestion,
+    HomepageSuggestionDailyMetric,
+    HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
+    WebsiteCollection,
+    WebsiteCollectionMembership,
     WebsiteFavorite,
     WebsiteMedia,
     Category,
@@ -40,7 +44,15 @@ from .models import (
     Review,
     Report,
 )
-from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
+from .forms import (
+    AdvertisingScriptForm,
+    WebsiteCollectionForm,
+    WebsiteSubmitForm,
+    QuickSubmitForm,
+    RatingForm,
+    ReviewForm,
+    ReportForm,
+)
 from .countries import country_flag_emoji, suggest_country_code
 from .screenshot_capture import (
     ScreenshotCaptureError,
@@ -100,6 +112,10 @@ class SeoMetadataTests(TestCase):
             reverse("update_advertising_script"),
             {
                 "script_text": "window.yektanetTestScript = true;",
+                "index_inline_script": "window.indexSlotTest = true;",
+                "detail_inline_script": "window.detailInlineSlotTest = true;",
+                "detail_sidebar_script": "window.detailSidebarSlotTest = true;",
+                "footer_inline_script": "window.footerSlotTest = true;",
                 "is_enabled": "on",
                 "is_index_inline_enabled": "on",
                 "is_detail_inline_enabled": "on",
@@ -122,9 +138,41 @@ class SeoMetadataTests(TestCase):
             configuration.script_text,
             "window.yektanetTestScript = true;",
         )
+        self.assertEqual(
+            configuration.index_inline_script,
+            "window.indexSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.detail_inline_script,
+            "window.detailInlineSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.detail_sidebar_script,
+            "window.detailSidebarSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.footer_inline_script,
+            "window.footerSlotTest = true;",
+        )
 
         index_response = self.client.get(reverse("index"))
         self.assertContains(index_response, "window.yektanetTestScript = true;")
+
+        management_response = self.client.get(
+            reverse("admin_dashboard"),
+            {'section': 'manage-advertising'},
+        )
+        for field_name in (
+            'index_inline_script',
+            'detail_inline_script',
+            'detail_sidebar_script',
+            'footer_inline_script',
+        ):
+            with self.subTest(field_name=field_name):
+                self.assertContains(
+                    management_response,
+                    f'name="{field_name}"',
+                )
 
     def test_advertising_script_management_requires_staff(self):
         response = self.client.post(
@@ -157,6 +205,138 @@ class SeoMetadataTests(TestCase):
 
         index_response = self.client.get(reverse("index"))
         self.assertNotContains(index_response, "window.disabledTestScript")
+
+    def test_story_3_slot_scripts_render_only_in_their_enabled_slots_with_nonce(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.index_inline_script = "window.indexSlotScript = true;"
+        configuration.detail_inline_script = "window.detailInlineSlotScript = true;"
+        configuration.detail_sidebar_script = "window.detailSidebarSlotScript = true;"
+        configuration.footer_inline_script = "window.footerSlotScript = true;"
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        slot_scripts = {
+            'index-inline': 'window.indexSlotScript = true;',
+            'detail-inline': 'window.detailInlineSlotScript = true;',
+            'detail-sidebar': 'window.detailSidebarSlotScript = true;',
+            'footer-inline': 'window.footerSlotScript = true;',
+        }
+        for slot_name, expected_script in slot_scripts.items():
+            with self.subTest(slot_name=slot_name):
+                rendered_slot = render_to_string(
+                    '_ad_slot.html',
+                    {'ad_slot_name': slot_name},
+                    request=request,
+                )
+                self.assertIn(expected_script, rendered_slot)
+                self.assertIn(
+                    f'<script nonce="slot-test-nonce">{expected_script}</script>',
+                    rendered_slot,
+                )
+                self.assertNotIn(
+                    'SlotScript',
+                    rendered_slot.replace(expected_script, ''),
+                )
+
+    def test_story_3_disabled_slot_or_global_switch_suppresses_slot_scripts(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.index_inline_script = "window.indexOnlyScript = true;"
+        configuration.detail_inline_script = "window.detailOnlyScript = true;"
+        configuration.detail_sidebar_script = "window.detailSidebarOnlyScript = true;"
+        configuration.footer_inline_script = "window.footerOnlyScript = true;"
+        configuration.is_index_inline_enabled = True
+        configuration.is_detail_inline_enabled = False
+        configuration.is_detail_sidebar_enabled = True
+        configuration.is_footer_inline_enabled = True
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        disabled_slot = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-inline'},
+            request=request,
+        )
+        self.assertNotIn('data-ad-slot="detail-inline"', disabled_slot)
+        self.assertNotIn('window.detailOnlyScript', disabled_slot)
+        for slot_name, expected_script in (
+            ('index-inline', 'window.indexOnlyScript = true;'),
+            ('detail-sidebar', 'window.detailSidebarOnlyScript = true;'),
+            ('footer-inline', 'window.footerOnlyScript = true;'),
+        ):
+            with self.subTest(slot_name=slot_name):
+                rendered_slot = render_to_string(
+                    '_ad_slot.html',
+                    {'ad_slot_name': slot_name},
+                    request=request,
+                )
+                self.assertIn(expected_script, rendered_slot)
+
+        configuration.is_detail_inline_enabled = True
+        configuration.is_enabled = False
+        configuration.save()
+        disabled_global = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-inline'},
+            request=request,
+        )
+        self.assertIn('data-ad-slot="detail-inline"', disabled_global)
+        self.assertNotIn('window.detailOnlyScript', disabled_global)
+        self.assertNotIn('<script', disabled_global)
+
+    def test_story_3_empty_slot_script_does_not_render_empty_script_element(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.detail_sidebar_script = ''
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        rendered_slot = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-sidebar'},
+            request=request,
+        )
+
+        self.assertIn('data-ad-slot="detail-sidebar"', rendered_slot)
+        self.assertNotIn('<script', rendered_slot)
+
+    def test_story_3_slot_scripts_reject_script_tag_wrappers(self):
+        form = AdvertisingScriptForm(
+            data={
+                'script_text': '</ScRiPt><img src=x onerror=alert(1)>',
+                'index_inline_script': '',
+                'detail_inline_script': '</ScRiPt><img src=x onerror=alert(1)>',
+                'detail_sidebar_script': '',
+                'footer_inline_script': '',
+                'is_index_inline_enabled': 'on',
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('script_text', form.errors)
+        self.assertIn('detail_inline_script', form.errors)
+
+    def test_story_3_advertising_script_updates_require_csrf(self):
+        staff = User.objects.create_user(
+            username='advertising-csrf-staff',
+            password='test-password',
+            is_staff=True,
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(staff)
+
+        response = csrf_client.post(
+            reverse('update_advertising_script'),
+            {'footer_inline_script': 'window.footerScript = true;'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        configuration = AdvertisingScript.get_configuration()
+        self.assertEqual(configuration.footer_inline_script, '')
 
     def test_story_2_yektanet_slots_can_be_disabled_independently(self):
         configuration = AdvertisingScript.get_configuration()
@@ -258,30 +438,104 @@ class HomepageSuggestionManagementTests(TestCase):
         self.assertContains(response, 'حذف پیشنهاد')
         self.assertContains(response, 'is_index_inline_enabled')
 
+    def test_story_1_approved_website_rows_offer_add_or_remove_shortcuts(self):
+        listed_website = self.websites[0]
+        suggestion = HomepageSuggestion.objects.create(website=listed_website)
+        deleted_website = Website.objects.create(
+            title='حذف‌شده',
+            slug='deleted-suggestion-shortcut',
+            url='https://deleted.example',
+            category=self.category,
+            status=Website.STATUS_APPROVED,
+            is_deleted=True,
+        )
+        pending_website = Website.objects.create(
+            title='در انتظار',
+            slug='pending-suggestion-shortcut',
+            url='https://pending.example',
+            category=self.category,
+            status=Website.STATUS_PENDING,
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse('admin_dashboard'))
+        approved_content = response.content.decode().split(
+            '<!-- Approved Content -->',
+            1,
+        )[1].split('<!-- Rejected Content -->', 1)[0]
+
+        self.assertIn(
+            f'action="{reverse("remove_homepage_suggestion", args=(suggestion.pk,))}"',
+            approved_content,
+        )
+        self.assertIn(
+            f'aria-label="حذف پیشنهاد {listed_website.title}"',
+            approved_content,
+        )
+        for website in self.websites[1:]:
+            with self.subTest(website=website.pk):
+                self.assertRegex(
+                    approved_content,
+                    rf'<button type="button"[^>]*data-bs-toggle="modal"'
+                    rf'[^>]*data-bs-target="#addHomepageSuggestionModal"'
+                    rf'[^>]*data-website-id="{website.pk}"',
+                )
+                self.assertIn(
+                    f'data-website-title="{website.title}"',
+                    approved_content,
+                )
+        self.assertContains(response, 'id="addHomepageSuggestionModal"')
+        self.assertContains(
+            response,
+            f'action="{reverse("add_homepage_suggestion")}"',
+        )
+        self.assertContains(response, 'name="duration_hours"')
+        self.assertContains(response, 'min="1" step="1" required')
+        self.assertNotIn(f'value="{deleted_website.pk}"', approved_content)
+        self.assertNotIn(f'value="{pending_website.pk}"', approved_content)
+
     def test_story_1_curated_suggestions_enforce_lifecycle_expiry_and_limit(self):
         settings = HomepageSuggestionSettings.get_configuration()
         settings.use_curated_suggestions = True
         settings.save(update_fields=('use_curated_suggestions',))
         now = timezone.now()
         for index, website in enumerate(self.websites[:8]):
-            HomepageSuggestion.objects.create(
+            suggestion = HomepageSuggestion.objects.create(
                 website=website,
                 duration_hours=24,
                 included_at=now - timedelta(hours=index),
             )
-        HomepageSuggestion.objects.create(
+            HomepageSuggestionPeriod.objects.create(
+                suggestion=suggestion,
+                duration_hours=suggestion.duration_hours,
+                started_at=suggestion.included_at,
+                expires_at=suggestion.expires_at,
+            )
+        expired_suggestion = HomepageSuggestion.objects.create(
             website=self.websites[8],
             duration_hours=1,
             included_at=now - timedelta(hours=2),
+        )
+        HomepageSuggestionPeriod.objects.create(
+            suggestion=expired_suggestion,
+            duration_hours=expired_suggestion.duration_hours,
+            started_at=expired_suggestion.included_at,
+            expires_at=expired_suggestion.expires_at,
         )
         Website.objects.filter(pk=self.websites[7].pk).update(is_deleted=True)
         Website.objects.filter(pk=self.websites[9].pk).update(
             status=Website.STATUS_PENDING,
         )
-        HomepageSuggestion.objects.create(
+        pending_suggestion = HomepageSuggestion.objects.create(
             website=self.websites[9],
             duration_hours=24,
             included_at=now,
+        )
+        HomepageSuggestionPeriod.objects.create(
+            suggestion=pending_suggestion,
+            duration_hours=pending_suggestion.duration_hours,
+            started_at=pending_suggestion.included_at,
+            expires_at=pending_suggestion.expires_at,
         )
 
         response = self.client.get(reverse('index'))
@@ -333,6 +587,7 @@ class HomepageSuggestionManagementTests(TestCase):
             suggestion.expires_at,
             suggestion.included_at + timedelta(hours=48),
         )
+        first_period = HomepageSuggestionPeriod.objects.get(suggestion=suggestion)
         previous_expires_at = suggestion.expires_at
 
         response = self.client.post(
@@ -347,11 +602,130 @@ class HomepageSuggestionManagementTests(TestCase):
             suggestion.expires_at,
             suggestion.included_at + timedelta(hours=24),
         )
+        periods = list(
+            HomepageSuggestionPeriod.objects.filter(suggestion=suggestion).order_by(
+                'started_at',
+            )
+        )
+        self.assertEqual(len(periods), 2)
+        first_period.refresh_from_db()
+        self.assertIsNotNone(first_period.ended_at)
         response = self.client.post(
             reverse('remove_homepage_suggestion', args=(suggestion.pk,)),
         )
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(HomepageSuggestion.objects.filter(pk=suggestion.pk).exists())
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_active)
+        periods[-1].refresh_from_db()
+        self.assertIsNotNone(periods[-1].ended_at)
+        self.assertEqual(
+            HomepageSuggestionPeriod.objects.filter(suggestion=suggestion).count(),
+            2,
+        )
+
+    def test_story_1_suggestion_history_tracks_impressions_and_clicks(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        suggestion = HomepageSuggestion.objects.create(website=self.websites[0])
+        period = HomepageSuggestionPeriod.objects.create(
+            suggestion=suggestion,
+            duration_hours=24,
+            started_at=timezone.now(),
+            expires_at=suggestion.expires_at,
+        )
+
+        homepage_response = self.client.get(reverse('index'))
+        self.assertEqual(homepage_response.status_code, 200)
+        click_response = self.client.post(
+            reverse('record_homepage_suggestion_click_ajax', args=(period.pk,)),
+        )
+        self.assertEqual(click_response.status_code, 200)
+        metric = HomepageSuggestionDailyMetric.objects.get(period=period)
+        self.assertEqual(metric.suggestion_impressions, 1)
+        self.assertEqual(metric.suggestion_clicks, 1)
+
+        self.client.force_login(self.staff)
+        remove_response = self.client.post(
+            reverse('remove_homepage_suggestion', args=(suggestion.pk,)),
+        )
+        self.assertEqual(remove_response.status_code, 302)
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_active)
+        self.assertEqual(
+            HomepageSuggestionDailyMetric.objects.filter(period=period).count(),
+            1,
+        )
+        history_response = self.client.get(
+            reverse('admin_dashboard'),
+            {'section': 'manage-suggestions'},
+        )
+        self.assertEqual(history_response.status_code, 200)
+        self.assertEqual(len(history_response.context['homepage_suggestion_periods']), 1)
+        self.assertContains(history_response, 'آمار روزانهٔ فعالیت در دورهٔ پیشنهاد')
+        history_period = history_response.context['homepage_suggestion_periods'][0]
+        self.assertFalse(history_period.is_active)
+        self.assertEqual(history_period.metric_totals['suggestion_clicks'], 1)
+
+    def test_story_1_suggestion_history_tracks_website_interactions_as_deltas(self):
+        settings = HomepageSuggestionSettings.get_configuration()
+        settings.use_curated_suggestions = True
+        settings.save(update_fields=('use_curated_suggestions',))
+        website = self.websites[0]
+        suggestion = HomepageSuggestion.objects.create(website=website)
+        period = HomepageSuggestionPeriod.objects.create(
+            suggestion=suggestion,
+            duration_hours=24,
+            started_at=timezone.now(),
+            expires_at=suggestion.expires_at,
+        )
+        reviewer = User.objects.create_user(
+            username='suggestion-reviewer',
+            password='test-password',
+        )
+
+        detail_response = self.client.get(website.get_absolute_url())
+        self.assertEqual(detail_response.status_code, 200)
+        self.client.force_login(reviewer)
+        for score in ('4', '2'):
+            self.client.post(
+                reverse('rate_website', args=(website.slug,)),
+                {'rating': score},
+            )
+        self.client.post(
+            reverse('toggle_favorite_website', args=(website.slug,)),
+        )
+        self.client.post(
+            reverse('toggle_favorite_website', args=(website.slug,)),
+        )
+        self.client.post(
+            reverse('review_website', args=(website.slug,)),
+            {'content': 'دیدگاه آزمایشی'},
+        )
+        review = Review.objects.get(website=website, user=reviewer)
+        metric = HomepageSuggestionDailyMetric.objects.get(period=period)
+        self.assertEqual(metric.detail_views, 1)
+        self.assertEqual(metric.rating_submissions, 1)
+        self.assertEqual(metric.rating_changes, 1)
+        self.assertEqual(metric.rating_points_added, 4)
+        self.assertEqual(metric.rating_points_delta, 2)
+        self.assertEqual(metric.favorite_additions, 1)
+        self.assertEqual(metric.favorite_removals, 1)
+        self.assertEqual(metric.approved_review_delta, 0)
+
+        self.client.force_login(self.staff)
+        for approval in ('1', '0'):
+            self.client.post(
+                reverse('update_review_approval', args=(review.pk,)),
+                {'is_approved': approval},
+            )
+        self.client.post(
+            reverse('update_review_approval', args=(review.pk,)),
+            {'is_approved': '1'},
+        )
+        self.client.post(reverse('delete_review', args=(review.pk,)))
+        metric.refresh_from_db()
+        self.assertEqual(metric.approved_review_delta, 0)
 
     def test_story_1_suggestion_partial_update_persists_derived_expiry(self):
         suggestion = HomepageSuggestion.objects.create(
@@ -2258,11 +2632,34 @@ class UserDashboardViewTests(TestCase):
             f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"',
         )
         self.assertContains(response, 'target="_blank" rel="noopener"')
-        self.assertContains(response, 'class="table-responsive"')
         self.assertContains(response, 'aria-label="بررسی سئو برای My Site"')
         self.assertContains(response, 'bi-graph-up-arrow')
         self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
         self.assertContains(response, 'bi-trash')
+        self.assertContains(response, 'class="list-group-item')
+        self.assertContains(response, 'class="nav nav-pills row row-cols-2 row-cols-lg-4 g-2 mb-3"')
+        self.assertContains(response, 'class="badge rounded-pill bg-secondary">۱</span>')
+
+    def test_dashboard_sections_are_connected_counted_tabs(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        for tab_id, pane_id in (
+            ('myWebsitesTab', 'myWebsitesPane'),
+            ('favoritesTab', 'favoritesPane'),
+            ('myReviewsTab', 'myReviewsPane'),
+            ('deletedWebsitesTab', 'deletedWebsitesPane'),
+        ):
+            self.assertContains(response, f'id="{tab_id}"')
+            self.assertContains(response, f'aria-controls="{pane_id}"')
+            self.assertContains(response, f'id="{pane_id}"')
+            self.assertContains(response, f'aria-labelledby="{tab_id}"')
+        self.assertEqual(
+            response.content.decode().count('class="badge rounded-pill bg-secondary">۰</span>'),
+            4,
+        )
 
     def test_dashboard_displays_review_approval_state(self):
         Review.objects.create(
@@ -4617,7 +5014,11 @@ class WebsiteFavoriteTests(TestCase):
             {'return_to': 'dashboard'},
         )
 
-        self.assertRedirects(remove_response, reverse('user_dashboard'))
+        self.assertRedirects(
+            remove_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
         self.assertFalse(WebsiteFavorite.objects.filter(user=self.user).exists())
 
     def test_story_3_favorites_are_private_to_the_saving_user(self):
@@ -4645,7 +5046,7 @@ class WebsiteFavoriteTests(TestCase):
             response,
             'aria-label="حذف Favorite Website از علاقه‌مندی‌ها"',
         )
-        self.assertContains(response, 'visually-hidden">حذف از علاقه‌مندی‌ها</span>')
+        self.assertContains(response, 'class="btn btn-sm btn-outline-danger"')
 
     def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
         favorite_url = reverse(
@@ -4685,7 +5086,11 @@ class WebsiteFavoriteTests(TestCase):
             {'return_to': 'dashboard'},
         )
 
-        self.assertRedirects(response, reverse('user_dashboard'))
+        self.assertRedirects(
+            response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
         self.assertFalse(WebsiteFavorite.objects.exists())
 
     def test_story_3_favorites_are_unique_per_user_and_website(self):
@@ -4711,6 +5116,628 @@ class WebsiteFavoriteTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_4_index_card_shows_bookmark_and_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        favorite.collections.add(collection)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(response, 'bi-folder-plus')
+        self.assertContains(
+            response,
+            reverse('update_favorite_collections', args=(favorite.pk,)),
+        )
+        self.assertRegex(
+            response.content.decode(),
+            rf'value="{collection.pk}"\s+checked',
+        )
+        self.assertContains(response, 'value="/?search=Favorite"')
+
+    def test_story_4_unsaved_index_card_shows_bookmark_action(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, 'bi-bookmark-plus')
+        self.assertNotContains(response, 'update_favorite_collections')
+
+    def test_story_4_paginated_index_card_shows_bookmark_action(self):
+        for index in range(12):
+            Website.objects.create(
+                title=f'Favorite Page {index}',
+                url=f'https://favorite-page-{index}.example',
+                slug=f'favorite-page-{index}',
+                status=Website.STATUS_APPROVED,
+            )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite', 'page': 2})
+
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(len(response.context['page_obj']), 1)
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, 'bi-bookmark-plus')
+
+    def test_story_4_saved_card_links_to_collection_manager_when_empty(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(
+            response,
+            f'{reverse("user_dashboard")}?collection_id=all#favoritesPane',
+        )
+
+    def test_story_4_detail_shows_bookmark_and_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        favorite.collections.add(collection)
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(
+            response,
+            reverse('update_favorite_collections', args=(favorite.pk,)),
+        )
+        self.assertRegex(
+            response.content.decode(),
+            rf'value="{collection.pk}"\s+checked',
+        )
+        self.assertContains(
+            response,
+            f'value="{self.website.get_absolute_url()}"',
+        )
+
+    def test_story_4_anonymous_index_card_prompts_sign_in_without_saving(self):
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'برای ذخیرهٔ Favorite Website وارد شوید')
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
+    def test_story_5_index_bookmark_toast_opens_matching_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': '/?search=Favorite'},
+            follow=True,
+        )
+        favorite = WebsiteFavorite.objects.get(user=self.user, website=self.website)
+
+        self.assertContains(response, 'wj-favorite-toast')
+        self.assertContains(response, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
+        self.assertContains(
+            response,
+            f'href="/?search=Favorite&amp;open_collection={favorite.pk}#favoriteCollection{favorite.pk}"',
+        )
+
+        favorite.collections.add(collection)
+        picker_response = self.client.get(
+            reverse('index'),
+            {'search': 'Favorite', 'open_collection': favorite.pk},
+        )
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'<details id="favoriteCollection{favorite.pk}"[^>]*\sopen>',
+        )
+        self.assertContains(picker_response, collection.name)
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'name="collections"\s+value="{collection.pk}"\s+checked',
+        )
+
+        dismissed_response = self.client.get(
+            reverse('index'),
+            {'search': 'Favorite'},
+        )
+        self.assertNotContains(dismissed_response, 'wj-favorite-toast')
+        self.assertTrue(
+            WebsiteFavorite.objects.filter(pk=favorite.pk, user=self.user).exists()
+        )
+        self.assertTrue(favorite.collections.filter(pk=collection.pk).exists())
+
+        removal_response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': '/?search=Favorite'},
+            follow=True,
+        )
+        self.assertNotContains(removal_response, 'wj-favorite-toast')
+        self.assertFalse(
+            WebsiteFavorite.objects.filter(pk=favorite.pk, user=self.user).exists()
+        )
+
+    def test_story_5_detail_bookmark_toast_opens_collection_picker(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': self.website.get_absolute_url()},
+            follow=True,
+        )
+        favorite = WebsiteFavorite.objects.get(user=self.user, website=self.website)
+
+        self.assertContains(response, 'wj-favorite-toast')
+        self.assertContains(
+            response,
+            f'href="{self.website.get_absolute_url()}?open_collection={favorite.pk}#favoriteCollection{favorite.pk}"',
+        )
+
+        picker_response = self.client.get(
+            self.website.get_absolute_url(),
+            {'open_collection': favorite.pk},
+        )
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'<details id="favoriteCollection{favorite.pk}"[^>]*\sopen>',
+        )
+        self.assertContains(
+            picker_response,
+            f'{reverse("user_dashboard")}?collection_id=all#favoritesPane',
+        )
+
+    def test_story_5_open_picker_cannot_expose_another_users_collections(self):
+        other_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=self.website,
+        )
+        WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private Research',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            self.website.get_absolute_url(),
+            {'open_collection': other_favorite.pk},
+        )
+
+        self.assertNotContains(response, 'Private Research')
+        self.assertNotContains(
+            response,
+            f'id="favoriteCollection{other_favorite.pk}"',
+        )
+
+
+class WebsiteCollectionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('collection-user', password='pass12345')
+        self.other_user = User.objects.create_user(
+            'other-collection-user',
+            password='pass12345',
+        )
+        self.website = Website.objects.create(
+            title='Collection Website',
+            url='https://collection.example',
+            status=Website.STATUS_APPROVED,
+        )
+        self.favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+
+    def test_story_1_collection_names_are_trimmed_and_unique_per_user(self):
+        self.client.force_login(self.user)
+        create_url = reverse('create_website_collection')
+
+        response = self.client.post(
+            create_url,
+            {'name': '  Research  ', 'collection_id': 'all'},
+        )
+
+        collection = WebsiteCollection.objects.get(user=self.user)
+        self.assertEqual(collection.name, 'Research')
+        self.assertRedirects(
+            response,
+            f"{reverse('user_dashboard')}?collection_id={collection.pk}#favoritesPane",
+            fetch_redirect_response=False,
+        )
+        duplicate_response = self.client.post(
+            create_url,
+            {'name': 'research', 'collection_id': 'all'},
+        )
+        self.assertRedirects(
+            duplicate_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(WebsiteCollection.objects.filter(user=self.user).count(), 1)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteCollection.objects.create(
+                    user=self.user,
+                    name='RESEARCH',
+                )
+
+        self.client.force_login(self.other_user)
+        other_response = self.client.post(
+            create_url,
+            {'name': 'Research', 'collection_id': 'all'},
+        )
+        self.assertEqual(other_response.status_code, 302)
+        self.assertEqual(WebsiteCollection.objects.count(), 2)
+
+    def test_story_1_collection_names_reject_blank_and_overlong_values(self):
+        for name in ('   ', 'x' * 81):
+            with self.subTest(name=name):
+                form = WebsiteCollectionForm({'name': name}, user=self.user)
+                self.assertFalse(form.is_valid())
+        self.assertFalse(WebsiteCollection.objects.exists())
+
+    def test_story_1_users_can_rename_and_delete_only_their_own_collections(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        collection.website_favorites.add(self.favorite)
+        foreign_collection = WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private',
+        )
+        self.client.force_login(self.user)
+
+        update_response = self.client.post(
+            reverse('update_website_collection', args=(collection.pk,)),
+            {'name': 'Reading', 'collection_id': 'all'},
+        )
+        self.assertEqual(update_response.status_code, 302)
+        collection.refresh_from_db()
+        self.assertEqual(collection.name, 'Reading')
+
+        self.assertEqual(
+            self.client.post(
+                reverse('update_website_collection', args=(foreign_collection.pk,)),
+                {'name': 'Stolen', 'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('delete_website_collection', args=(foreign_collection.pk,)),
+                {'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+
+        delete_response = self.client.post(
+            reverse('delete_website_collection', args=(collection.pk,)),
+            {'collection_id': str(collection.pk)},
+        )
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertFalse(WebsiteCollection.objects.filter(pk=collection.pk).exists())
+        self.assertTrue(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+        self.assertFalse(WebsiteCollectionMembership.objects.exists())
+
+    def test_story_1_collection_changes_are_post_only_and_csrf_protected(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        self.client.force_login(self.user)
+        create_url = reverse('create_website_collection')
+        action_requests = (
+            (create_url, {'name': 'New'}),
+            (
+                reverse('update_website_collection', args=(collection.pk,)),
+                {'name': 'Updated'},
+            ),
+            (
+                reverse('delete_website_collection', args=(collection.pk,)),
+                {},
+            ),
+            (
+                reverse('update_favorite_collections', args=(self.favorite.pk,)),
+                {},
+            ),
+        )
+        for action_url, data in action_requests:
+            with self.subTest(action_url=action_url):
+                self.assertEqual(self.client.get(action_url).status_code, 405)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        for action_url, data in action_requests:
+            with self.subTest(action_url=action_url):
+                response = csrf_client.post(action_url, data)
+                self.assertEqual(response.status_code, 403)
+        collection.refresh_from_db()
+        self.assertEqual(collection.name, 'Research')
+        self.assertFalse(self.favorite.collections.exists())
+
+    def test_story_2_favorite_can_belong_to_multiple_collections_and_be_unassigned(self):
+        first_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        second_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Read later',
+        )
+        self.client.force_login(self.user)
+        update_url = reverse(
+            'update_favorite_collections',
+            args=(self.favorite.pk,),
+        )
+
+        response = self.client.post(
+            update_url,
+            {
+                'collections': [first_collection.pk, second_collection.pk],
+                'collection_id': 'all',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertSetEqual(
+            set(self.favorite.collections.values_list('pk', flat=True)),
+            {first_collection.pk, second_collection.pk},
+        )
+
+        self.client.post(
+            update_url,
+            {'collections': [first_collection.pk], 'collection_id': 'all'},
+        )
+        self.assertSetEqual(
+            set(self.favorite.collections.values_list('pk', flat=True)),
+            {first_collection.pk},
+        )
+        self.client.post(update_url, {'collection_id': 'all'})
+        self.assertFalse(self.favorite.collections.exists())
+        self.assertTrue(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+
+    def test_story_2_collection_assignment_rejects_other_users_data(self):
+        foreign_collection = WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private',
+        )
+        foreign_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=Website.objects.create(
+                title='Other Collection Website',
+                url='https://other-collection.example',
+                status=Website.STATUS_APPROVED,
+            ),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('update_favorite_collections', args=(self.favorite.pk,)),
+            {'collections': [foreign_collection.pk], 'collection_id': 'all'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.favorite.collections.exists())
+        self.assertEqual(
+            self.client.post(
+                reverse('update_favorite_collections', args=(foreign_favorite.pk,)),
+                {'collections': [foreign_collection.pk], 'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            WebsiteCollectionMembership.objects.filter(
+                favorite__in=(self.favorite, foreign_favorite),
+            ).count(),
+            0,
+        )
+
+    def test_story_2_membership_is_unique_per_collection_and_favorite(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        WebsiteCollectionMembership.objects.create(
+            collection=collection,
+            favorite=self.favorite,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteCollectionMembership.objects.create(
+                    collection=collection,
+                    favorite=self.favorite,
+                )
+
+    def test_story_3_dashboard_filters_all_unassigned_and_selected_collection(self):
+        assigned_favorite = self.favorite
+        assigned_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        assigned_collection.website_favorites.add(assigned_favorite)
+        unassigned_website = Website.objects.create(
+            title='Unassigned Website',
+            url='https://unassigned.example',
+            status=Website.STATUS_APPROVED,
+        )
+        WebsiteFavorite.objects.create(user=self.user, website=unassigned_website)
+        private_website = Website.objects.create(
+            title='Other User Website',
+            url='https://private-collection.example',
+            status=Website.STATUS_APPROVED,
+        )
+        WebsiteFavorite.objects.create(user=self.other_user, website=private_website)
+        self.client.force_login(self.user)
+
+        all_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(all_response, self.website.title)
+        self.assertContains(all_response, unassigned_website.title)
+        self.assertNotContains(all_response, private_website.title)
+        self.assertEqual(all_response.context['favorite_count'], 2)
+        self.assertContains(all_response, 'id="favoritesTab"')
+        self.assertContains(all_response, 'aria-selected="true"')
+
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, unassigned_website.title)
+        self.assertNotContains(unassigned_response, self.website.title)
+        self.assertEqual(unassigned_response.context['favorite_count'], 2)
+
+        collection_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': str(assigned_collection.pk)},
+        )
+        self.assertContains(collection_response, self.website.title)
+        self.assertNotContains(collection_response, unassigned_website.title)
+        self.assertEqual(collection_response.context['favorite_count'], 2)
+        self.assertRegex(
+            collection_response.content.decode(),
+            rf'value="{assigned_collection.pk}"\s+selected',
+        )
+
+    def test_story_3_collections_are_private_and_publicly_unavailable(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Private shelf')
+        collection.website_favorites.add(self.favorite)
+        other_website = Website.objects.create(
+            title='Other User Saved Website',
+            url='https://other-user-saved.example',
+            status=Website.STATUS_APPROVED,
+        )
+        other_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=other_website,
+        )
+        collection.website_favorites.add(other_favorite)
+        self.client.force_login(self.other_user)
+
+        dashboard_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(dashboard_response, other_website.title)
+        self.assertNotContains(dashboard_response, collection.name)
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, other_website.title)
+        response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': str(collection.pk)},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertNotContains(
+            self.client.get(self.website.get_absolute_url()),
+            collection.name,
+        )
+
+    def test_story_3_existing_favorites_stay_unassigned_and_removal_cascades(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        self.client.force_login(self.user)
+        all_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(all_response, self.website.title)
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, self.website.title)
+
+        collection.website_favorites.add(self.favorite)
+        self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'return_to': 'dashboard', 'collection_id': str(collection.pk)},
+        )
+        self.assertFalse(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+        self.assertFalse(WebsiteCollectionMembership.objects.exists())
+
+    def test_story_4_post_actions_return_safely_to_detail_or_list(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            args=(self.website.slug,),
+        )
+        self.client.force_login(self.user)
+
+        favorite_response = self.client.post(
+            favorite_url,
+            {'next_url': '/?search=Collection'},
+        )
+        self.assertRedirects(
+            favorite_response,
+            '/?search=Collection',
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(
+            WebsiteFavorite.objects.filter(user=self.user, website=self.website).exists()
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        collection_url = reverse(
+            'update_favorite_collections',
+            args=(favorite.pk,),
+        )
+
+        assign_response = self.client.post(
+            collection_url,
+            {
+                'collections': [collection.pk],
+                'next_url': '/?search=Collection',
+            },
+        )
+        self.assertRedirects(
+            assign_response,
+            '/?search=Collection',
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(favorite.collections.filter(pk=collection.pk).exists())
+
+        unsafe_collection_response = self.client.post(
+            collection_url,
+            {
+                'collections': [collection.pk],
+                'next_url': 'https://outside.example/path',
+            },
+        )
+        self.assertRedirects(
+            unsafe_collection_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
+
+        detail_response = self.client.post(
+            favorite_url,
+            {'next_url': self.website.get_absolute_url()},
+        )
+        self.assertRedirects(
+            detail_response,
+            self.website.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+
+        unsafe_favorite_response = self.client.post(
+            favorite_url,
+            {'next_url': 'https://outside.example/path'},
+        )
+        self.assertRedirects(
+            unsafe_favorite_response,
+            self.website.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
 
 
 class StaffSEOCheckerAccessTests(TestCase):

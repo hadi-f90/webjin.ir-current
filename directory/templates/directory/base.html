@@ -15,10 +15,27 @@
         {% if messages %}
         <div class="message-stack" aria-live="polite">
             {% for message in messages %}
+            {% if message.extra_tags|slice:":15" == "favorite_saved_" %}
+            {% with favorite_id=message.extra_tags|cut:"favorite_saved_" %}
+            <div class="wj-favorite-toast" role="status" aria-live="polite">
+                <p class="mb-0">{{ message }}</p>
+                <div class="wj-favorite-toast__actions">
+                    <a class="btn btn-sm btn-primary"
+                        href="{% if request.GET %}{{ request.path }}?{{ request.GET.urlencode }}&amp;{% else %}{{ request.path }}?{% endif %}open_collection={{ favorite_id }}#favoriteCollection{{ favorite_id }}">
+                        افزودن به مجموعه
+                    </a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ request.get_full_path }}">
+                        بعداً
+                    </a>
+                </div>
+            </div>
+            {% endwith %}
+            {% else %}
             <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
                 {{ message }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="بستن"></button>
             </div>
+            {% endif %}
             {% endfor %}
         </div>
         {% endif %}
