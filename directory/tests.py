@@ -2458,8 +2458,9 @@ class UserDashboardViewTests(TestCase):
         self.assertContains(response, 'bi-graph-up-arrow')
         self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
         self.assertContains(response, 'bi-trash')
-        self.assertContains(response, 'class="dashboard-item"')
-        self.assertContains(response, 'class="dashboard-tab-count">۱</span>')
+        self.assertContains(response, 'class="list-group-item')
+        self.assertContains(response, 'class="nav nav-pills row row-cols-2 row-cols-lg-4 g-2 mb-3"')
+        self.assertContains(response, 'class="badge rounded-pill bg-secondary">۱</span>')
 
     def test_dashboard_sections_are_connected_counted_tabs(self):
         self.client.force_login(self.user)
@@ -2478,7 +2479,7 @@ class UserDashboardViewTests(TestCase):
             self.assertContains(response, f'id="{pane_id}"')
             self.assertContains(response, f'aria-labelledby="{tab_id}"')
         self.assertEqual(
-            response.content.decode().count('class="dashboard-tab-count">۰</span>'),
+            response.content.decode().count('class="badge rounded-pill bg-secondary">۰</span>'),
             3,
         )
 
@@ -4863,7 +4864,7 @@ class WebsiteFavoriteTests(TestCase):
             response,
             'aria-label="حذف Favorite Website از علاقه‌مندی‌ها"',
         )
-        self.assertContains(response, 'visually-hidden">حذف از علاقه‌مندی‌ها</span>')
+        self.assertContains(response, 'class="btn btn-sm btn-outline-danger"')
 
     def test_story_3_anonymous_or_unapproved_favorite_creation_is_denied(self):
         favorite_url = reverse(

@@ -1,7 +1,7 @@
 # Graph Report - hadi-f91-probable-waffle  (2026-12-24)
 
 ## Corpus Check
-- 496 files · ~3,002,005 words
+- 496 files · ~3,001,507 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 637 file(s) not represented in the graph (top: .gz 451, .woff2 58, .ttf 54)
 - WARNING: 637 of 1274 files seen (50%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8946a2f9`
+- Built from commit: `61c45983`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1774,16 +1774,16 @@ Nodes (3): ajaxConvert(), ajaxHandleResponses(), done()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Re()` connect `staticfiles/js/bootstrap.bundle.min.js` to `je`, `je`, `Ze`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **Are the 73 inferred relationships involving `Website` (e.g. with `Assumptions` and `User Stories`) actually correct?**
   _`Website` has 73 INFERRED edges - model-reasoned connections that need verification._
 - **Should `htmx.2.0.8.min.js` be split into smaller, more focused modules?**
   _Cohesion score 0.07690925426774484 - nodes in this community are weakly interconnected._
-- **Why does `ei()` connect `staticfiles/js/bootstrap.bundle.min.js` to `ni`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **Why does `Ge()` connect `static/js/fontawesome.min.js` to `static/js/bootstrap.bundle.min.js`, `je`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `bootstrap.bundle.4c93ab530860.js` be split into smaller, more focused modules?**
   _Cohesion score 0.05 - nodes in this community are weakly interconnected._
-- **Why does `$e()` connect `$e` to `bootstrap.bundle.min.46f7b49f1198.js`, `jquery.min.2c872dbe60f4.js`, `Be`, `select2.full.min.fcd7500d8e13.js`, `re`, `Ie`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **Why does `ei()` connect `staticfiles/js/bootstrap.bundle.min.js` to `ni`?**
+  _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Should `static/js/bootstrap.bundle.js` be split into smaller, more focused modules?**
   _Cohesion score 0.05 - nodes in this community are weakly interconnected._
