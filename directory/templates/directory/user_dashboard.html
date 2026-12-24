@@ -23,21 +23,23 @@
     <nav aria-label="بخش‌های پنل کاربری">
         <ul class="nav nav-pills row row-cols-2 row-cols-lg-4 g-2 mb-3" role="tablist">
             <li class="nav-item col" role="presentation">
-                <button class="nav-link active w-100 h-100 d-flex align-items-center gap-2 text-start"
+                <button class="nav-link{% if not show_favorites %} active{% endif %} w-100 h-100 d-flex align-items-center gap-2 text-start"
                     id="myWebsitesTab" type="button" role="tab" data-bs-toggle="tab"
-                    data-bs-target="#myWebsitesPane" aria-controls="myWebsitesPane" aria-selected="true">
+                    data-bs-target="#myWebsitesPane" aria-controls="myWebsitesPane"
+                    aria-selected="{% if show_favorites %}false{% else %}true{% endif %}">
                     <i class="bi bi-globe2" aria-hidden="true"></i>
                     <span class="flex-grow-1">وب‌سایت‌های من</span>
                     <span class="badge rounded-pill bg-secondary">{{ my_websites|length|to_hindi }}</span>
                 </button>
             </li>
             <li class="nav-item col" role="presentation">
-                <button class="nav-link w-100 h-100 d-flex align-items-center gap-2 text-start"
+                <button class="nav-link{% if show_favorites %} active{% endif %} w-100 h-100 d-flex align-items-center gap-2 text-start"
                     id="favoritesTab" type="button" role="tab" data-bs-toggle="tab"
-                    data-bs-target="#favoritesPane" aria-controls="favoritesPane" aria-selected="false">
+                    data-bs-target="#favoritesPane" aria-controls="favoritesPane"
+                    aria-selected="{% if show_favorites %}true{% else %}false{% endif %}">
                     <i class="bi bi-bookmark-heart" aria-hidden="true"></i>
                     <span class="flex-grow-1">علاقه‌مندی‌ها</span>
-                    <span class="badge rounded-pill bg-secondary">{{ favorite_websites|length|to_hindi }}</span>
+                    <span class="badge rounded-pill bg-secondary">{{ favorite_count|to_hindi }}</span>
                 </button>
             </li>
             <li class="nav-item col" role="presentation">
@@ -62,7 +64,7 @@
     </nav>
 
     <div class="tab-content">
-        <section class="tab-pane fade show active" id="myWebsitesPane"
+        <section class="tab-pane fade{% if not show_favorites %} show active{% endif %}" id="myWebsitesPane"
             role="tabpanel" aria-labelledby="myWebsitesTab" tabindex="0">
             <div class="card compact-card shadow-sm mb-3">
                 <ul class="list-group list-group-flush">
@@ -127,8 +129,81 @@
             </div>
         </section>
 
-        <section class="tab-pane fade" id="favoritesPane"
+        <section class="tab-pane fade{% if show_favorites %} show active{% endif %}" id="favoritesPane"
             role="tabpanel" aria-labelledby="favoritesTab" tabindex="0">
+            <section class="card compact-card shadow-sm mb-3" aria-labelledby="collectionControlsTitle">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="collectionControlsTitle">مجموعه‌های وب‌سایت‌های ذخیره‌شده</h2>
+                    <form method="post" action="{% url 'create_website_collection' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                        <label class="form-label" for="{{ collection_form.name.id_for_label }}">
+                            {{ collection_form.name.label }}
+                        </label>
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            {{ collection_form.name }}
+                            <button type="submit" class="btn btn-primary flex-shrink-0">
+                                <i class="bi bi-folder-plus me-1" aria-hidden="true"></i> ساخت مجموعه
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3" id="collectionFilter"
+                        role="group" aria-label="فیلتر وب‌سایت‌های ذخیره‌شده">
+                        <a class="btn btn-sm {% if collection_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id=all#favoritesPane"
+                            {% if collection_filter == 'all' %}aria-current="page"{% endif %}>
+                            همهٔ وب‌سایت‌ها <span class="badge rounded-pill bg-secondary">{{ favorite_count|to_hindi }}</span>
+                        </a>
+                        <a class="btn btn-sm {% if collection_filter == 'unassigned' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id=unassigned#favoritesPane"
+                            {% if collection_filter == 'unassigned' %}aria-current="page"{% endif %}>
+                            بدون مجموعه
+                        </a>
+                        {% for collection in website_collections %}
+                        <a class="btn btn-sm {% if selected_collection.pk == collection.pk %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                            href="{% url 'user_dashboard' %}?collection_id={{ collection.pk }}#favoritesPane"
+                            {% if selected_collection.pk == collection.pk %}aria-current="page"{% endif %}>
+                            {{ collection.name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+
+                    {% if website_collections %}
+                    <details class="mt-3">
+                        <summary class="small fw-semibold">مدیریت نام و حذف مجموعه‌ها</summary>
+                        <ul class="list-group list-group-flush mt-2">
+                            {% for collection in website_collections %}
+                            <li class="list-group-item d-flex flex-column flex-md-row align-items-md-center gap-2 px-0">
+                                <form method="post" action="{% url 'update_website_collection' collection.pk %}"
+                                    class="d-flex flex-column flex-sm-row flex-grow-1 gap-2">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                    <label class="visually-hidden" for="collectionName{{ collection.pk }}">
+                                        نام مجموعه
+                                    </label>
+                                    <input class="form-control" id="collectionName{{ collection.pk }}"
+                                        name="name" value="{{ collection.name }}" maxlength="80" required>
+                                    <button type="submit" class="btn btn-outline-primary flex-shrink-0">
+                                        <i class="bi bi-pencil me-1" aria-hidden="true"></i> ذخیرهٔ نام
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'delete_website_collection' collection.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                    <button type="submit" class="btn btn-outline-danger"
+                                        aria-label="حذف مجموعهٔ {{ collection.name }}">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i> حذف مجموعه
+                                    </button>
+                                </form>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    {% endif %}
+                </div>
+            </section>
+
             <div class="card compact-card shadow-sm mb-3">
                 <ul class="list-group list-group-flush">
                     {% for favorite in favorite_websites %}
@@ -146,11 +221,47 @@
                                 <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
                                 ذخیره‌شده در {{ favorite.created_at|to_jalali|to_hindi }}
                             </div>
+                            {% if favorite.collections.all %}
+                            <div class="d-flex flex-wrap gap-1 mt-2" role="group"
+                                aria-label="مجموعه‌های این وب‌سایت">
+                                {% for collection in favorite.collections.all %}
+                                <span class="badge bg-primary">{{ collection.name }}</span>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <span class="badge bg-secondary mt-2">بدون مجموعه</span>
+                            {% endif %}
                         </div>
+                        {% if website_collections %}
+                        <details class="mt-2 mt-sm-0">
+                            <summary class="small fw-semibold">انتخاب مجموعه‌ها</summary>
+                            <form method="post"
+                                action="{% url 'update_favorite_collections' favorite.pk %}" class="mt-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="collection_id" value="{{ collection_filter }}">
+                                <label class="form-label small" for="favoriteCollections{{ favorite.pk }}">
+                                    مجموعه‌های وب‌سایت
+                                </label>
+                                <select class="form-select" id="favoriteCollections{{ favorite.pk }}"
+                                    name="collections" multiple size="3">
+                                    {% for collection in website_collections %}
+                                    <option value="{{ collection.pk }}"
+                                        {% if collection in favorite.collections.all %}selected{% endif %}>
+                                        {{ collection.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary mt-2">
+                                    ذخیرهٔ مجموعه‌ها
+                                </button>
+                            </form>
+                        </details>
+                        {% endif %}
                         <form method="post"
                             action="{% url 'toggle_favorite_website' favorite.website.slug %}">
                             {% csrf_token %}
                             <input type="hidden" name="return_to" value="dashboard">
+                            <input type="hidden" name="collection_id" value="{{ collection_filter }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
                                 aria-label="{% if favorite.website.status == 'approved' and not favorite.website.is_deleted %}حذف {{ favorite.website.title }} از علاقه‌مندی‌ها{% else %}حذف علاقه‌مندی{% endif %}">
                                 <i class="bi bi-bookmark-x me-1" aria-hidden="true"></i> برداشتن
@@ -160,10 +271,16 @@
                     {% empty %}
                     <li class="list-group-item text-center py-5">
                         <i class="bi bi-bookmark-heart d-block fs-2 text-muted mb-2" aria-hidden="true"></i>
+                        {% if favorite_count == 0 %}
                         <p class="mb-2">هنوز وب‌سایتی به علاقه‌مندی‌ها اضافه نکرده‌اید.</p>
-                        <a class="btn btn-sm btn-outline-primary" href="{% url 'index' %}">
-                            دیدن وب‌سایت‌ها
-                        </a>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'index' %}">دیدن وب‌سایت‌ها</a>
+                        {% elif selected_collection %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شده‌ای در این مجموعه نیست.</p>
+                        {% elif collection_filter == 'unassigned' %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شدهٔ بدون مجموعه‌ای ندارید.</p>
+                        {% else %}
+                        <p class="mb-0">وب‌سایت ذخیره‌شده‌ای برای نمایش ندارید.</p>
+                        {% endif %}
                     </li>
                     {% endfor %}
                 </ul>

@@ -35,6 +35,8 @@ from .models import (
     HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
+    WebsiteCollection,
+    WebsiteCollectionMembership,
     WebsiteFavorite,
     WebsiteMedia,
     Category,
@@ -42,7 +44,14 @@ from .models import (
     Review,
     Report,
 )
-from .forms import WebsiteSubmitForm, QuickSubmitForm, RatingForm, ReviewForm, ReportForm
+from .forms import (
+    WebsiteCollectionForm,
+    WebsiteSubmitForm,
+    QuickSubmitForm,
+    RatingForm,
+    ReviewForm,
+    ReportForm,
+)
 from .countries import country_flag_emoji, suggest_country_code
 from .screenshot_capture import (
     ScreenshotCaptureError,
@@ -2480,7 +2489,7 @@ class UserDashboardViewTests(TestCase):
             self.assertContains(response, f'aria-labelledby="{tab_id}"')
         self.assertEqual(
             response.content.decode().count('class="badge rounded-pill bg-secondary">۰</span>'),
-            3,
+            4,
         )
 
     def test_dashboard_displays_review_approval_state(self):
@@ -4836,7 +4845,11 @@ class WebsiteFavoriteTests(TestCase):
             {'return_to': 'dashboard'},
         )
 
-        self.assertRedirects(remove_response, reverse('user_dashboard'))
+        self.assertRedirects(
+            remove_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
         self.assertFalse(WebsiteFavorite.objects.filter(user=self.user).exists())
 
     def test_story_3_favorites_are_private_to_the_saving_user(self):
@@ -4904,7 +4917,11 @@ class WebsiteFavoriteTests(TestCase):
             {'return_to': 'dashboard'},
         )
 
-        self.assertRedirects(response, reverse('user_dashboard'))
+        self.assertRedirects(
+            response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
         self.assertFalse(WebsiteFavorite.objects.exists())
 
     def test_story_3_favorites_are_unique_per_user_and_website(self):
@@ -4930,6 +4947,345 @@ class WebsiteFavoriteTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(WebsiteFavorite.objects.exists())
+
+
+class WebsiteCollectionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('collection-user', password='pass12345')
+        self.other_user = User.objects.create_user(
+            'other-collection-user',
+            password='pass12345',
+        )
+        self.website = Website.objects.create(
+            title='Collection Website',
+            url='https://collection.example',
+            status=Website.STATUS_APPROVED,
+        )
+        self.favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+
+    def test_story_1_collection_names_are_trimmed_and_unique_per_user(self):
+        self.client.force_login(self.user)
+        create_url = reverse('create_website_collection')
+
+        response = self.client.post(
+            create_url,
+            {'name': '  Research  ', 'collection_id': 'all'},
+        )
+
+        collection = WebsiteCollection.objects.get(user=self.user)
+        self.assertEqual(collection.name, 'Research')
+        self.assertRedirects(
+            response,
+            f"{reverse('user_dashboard')}?collection_id={collection.pk}#favoritesPane",
+            fetch_redirect_response=False,
+        )
+        duplicate_response = self.client.post(
+            create_url,
+            {'name': 'research', 'collection_id': 'all'},
+        )
+        self.assertRedirects(
+            duplicate_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(WebsiteCollection.objects.filter(user=self.user).count(), 1)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteCollection.objects.create(
+                    user=self.user,
+                    name='RESEARCH',
+                )
+
+        self.client.force_login(self.other_user)
+        other_response = self.client.post(
+            create_url,
+            {'name': 'Research', 'collection_id': 'all'},
+        )
+        self.assertEqual(other_response.status_code, 302)
+        self.assertEqual(WebsiteCollection.objects.count(), 2)
+
+    def test_story_1_collection_names_reject_blank_and_overlong_values(self):
+        for name in ('   ', 'x' * 81):
+            with self.subTest(name=name):
+                form = WebsiteCollectionForm({'name': name}, user=self.user)
+                self.assertFalse(form.is_valid())
+        self.assertFalse(WebsiteCollection.objects.exists())
+
+    def test_story_1_users_can_rename_and_delete_only_their_own_collections(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        collection.website_favorites.add(self.favorite)
+        foreign_collection = WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private',
+        )
+        self.client.force_login(self.user)
+
+        update_response = self.client.post(
+            reverse('update_website_collection', args=(collection.pk,)),
+            {'name': 'Reading', 'collection_id': 'all'},
+        )
+        self.assertEqual(update_response.status_code, 302)
+        collection.refresh_from_db()
+        self.assertEqual(collection.name, 'Reading')
+
+        self.assertEqual(
+            self.client.post(
+                reverse('update_website_collection', args=(foreign_collection.pk,)),
+                {'name': 'Stolen', 'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('delete_website_collection', args=(foreign_collection.pk,)),
+                {'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+
+        delete_response = self.client.post(
+            reverse('delete_website_collection', args=(collection.pk,)),
+            {'collection_id': str(collection.pk)},
+        )
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertFalse(WebsiteCollection.objects.filter(pk=collection.pk).exists())
+        self.assertTrue(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+        self.assertFalse(WebsiteCollectionMembership.objects.exists())
+
+    def test_story_1_collection_changes_are_post_only_and_csrf_protected(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        self.client.force_login(self.user)
+        create_url = reverse('create_website_collection')
+        action_requests = (
+            (create_url, {'name': 'New'}),
+            (
+                reverse('update_website_collection', args=(collection.pk,)),
+                {'name': 'Updated'},
+            ),
+            (
+                reverse('delete_website_collection', args=(collection.pk,)),
+                {},
+            ),
+            (
+                reverse('update_favorite_collections', args=(self.favorite.pk,)),
+                {},
+            ),
+        )
+        for action_url, data in action_requests:
+            with self.subTest(action_url=action_url):
+                self.assertEqual(self.client.get(action_url).status_code, 405)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        for action_url, data in action_requests:
+            with self.subTest(action_url=action_url):
+                response = csrf_client.post(action_url, data)
+                self.assertEqual(response.status_code, 403)
+        collection.refresh_from_db()
+        self.assertEqual(collection.name, 'Research')
+        self.assertFalse(self.favorite.collections.exists())
+
+    def test_story_2_favorite_can_belong_to_multiple_collections_and_be_unassigned(self):
+        first_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        second_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Read later',
+        )
+        self.client.force_login(self.user)
+        update_url = reverse(
+            'update_favorite_collections',
+            args=(self.favorite.pk,),
+        )
+
+        response = self.client.post(
+            update_url,
+            {
+                'collections': [first_collection.pk, second_collection.pk],
+                'collection_id': 'all',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertSetEqual(
+            set(self.favorite.collections.values_list('pk', flat=True)),
+            {first_collection.pk, second_collection.pk},
+        )
+
+        self.client.post(
+            update_url,
+            {'collections': [first_collection.pk], 'collection_id': 'all'},
+        )
+        self.assertSetEqual(
+            set(self.favorite.collections.values_list('pk', flat=True)),
+            {first_collection.pk},
+        )
+        self.client.post(update_url, {'collection_id': 'all'})
+        self.assertFalse(self.favorite.collections.exists())
+        self.assertTrue(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+
+    def test_story_2_collection_assignment_rejects_other_users_data(self):
+        foreign_collection = WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private',
+        )
+        foreign_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=Website.objects.create(
+                title='Other Collection Website',
+                url='https://other-collection.example',
+                status=Website.STATUS_APPROVED,
+            ),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('update_favorite_collections', args=(self.favorite.pk,)),
+            {'collections': [foreign_collection.pk], 'collection_id': 'all'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.favorite.collections.exists())
+        self.assertEqual(
+            self.client.post(
+                reverse('update_favorite_collections', args=(foreign_favorite.pk,)),
+                {'collections': [foreign_collection.pk], 'collection_id': 'all'},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            WebsiteCollectionMembership.objects.filter(
+                favorite__in=(self.favorite, foreign_favorite),
+            ).count(),
+            0,
+        )
+
+    def test_story_2_membership_is_unique_per_collection_and_favorite(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        WebsiteCollectionMembership.objects.create(
+            collection=collection,
+            favorite=self.favorite,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                WebsiteCollectionMembership.objects.create(
+                    collection=collection,
+                    favorite=self.favorite,
+                )
+
+    def test_story_3_dashboard_filters_all_unassigned_and_selected_collection(self):
+        assigned_favorite = self.favorite
+        assigned_collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        assigned_collection.website_favorites.add(assigned_favorite)
+        unassigned_website = Website.objects.create(
+            title='Unassigned Website',
+            url='https://unassigned.example',
+            status=Website.STATUS_APPROVED,
+        )
+        WebsiteFavorite.objects.create(user=self.user, website=unassigned_website)
+        private_website = Website.objects.create(
+            title='Other User Website',
+            url='https://private-collection.example',
+            status=Website.STATUS_APPROVED,
+        )
+        WebsiteFavorite.objects.create(user=self.other_user, website=private_website)
+        self.client.force_login(self.user)
+
+        all_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(all_response, self.website.title)
+        self.assertContains(all_response, unassigned_website.title)
+        self.assertNotContains(all_response, private_website.title)
+        self.assertEqual(all_response.context['favorite_count'], 2)
+        self.assertContains(all_response, 'id="favoritesTab"')
+        self.assertContains(all_response, 'aria-selected="true"')
+
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, unassigned_website.title)
+        self.assertNotContains(unassigned_response, self.website.title)
+        self.assertEqual(unassigned_response.context['favorite_count'], 2)
+
+        collection_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': str(assigned_collection.pk)},
+        )
+        self.assertContains(collection_response, self.website.title)
+        self.assertNotContains(collection_response, unassigned_website.title)
+        self.assertEqual(collection_response.context['favorite_count'], 2)
+        self.assertRegex(
+            collection_response.content.decode(),
+            rf'value="{assigned_collection.pk}"\s+selected',
+        )
+
+    def test_story_3_collections_are_private_and_publicly_unavailable(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Private shelf')
+        collection.website_favorites.add(self.favorite)
+        other_website = Website.objects.create(
+            title='Other User Saved Website',
+            url='https://other-user-saved.example',
+            status=Website.STATUS_APPROVED,
+        )
+        other_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=other_website,
+        )
+        collection.website_favorites.add(other_favorite)
+        self.client.force_login(self.other_user)
+
+        dashboard_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(dashboard_response, other_website.title)
+        self.assertNotContains(dashboard_response, collection.name)
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, other_website.title)
+        response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': str(collection.pk)},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertNotContains(
+            self.client.get(self.website.get_absolute_url()),
+            collection.name,
+        )
+
+    def test_story_3_existing_favorites_stay_unassigned_and_removal_cascades(self):
+        collection = WebsiteCollection.objects.create(user=self.user, name='Research')
+        self.client.force_login(self.user)
+        all_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'all'},
+        )
+        self.assertContains(all_response, self.website.title)
+        unassigned_response = self.client.get(
+            reverse('user_dashboard'),
+            {'collection_id': 'unassigned'},
+        )
+        self.assertContains(unassigned_response, self.website.title)
+
+        collection.website_favorites.add(self.favorite)
+        self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'return_to': 'dashboard', 'collection_id': str(collection.pk)},
+        )
+        self.assertFalse(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
+        self.assertFalse(WebsiteCollectionMembership.objects.exists())
 
 
 class StaffSEOCheckerAccessTests(TestCase):

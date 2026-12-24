@@ -21,7 +21,7 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .models import AdvertisingScript, Website
+from .models import AdvertisingScript, Website, WebsiteCollection
 from .countries import suggest_country_code
 from taggit.models import Tag
 from captcha.fields import CaptchaField
@@ -106,6 +106,56 @@ class HomepageSuggestionForm(forms.Form):
                 'مدت نمایش از محدودهٔ زمانی قابل پشتیبانی بیشتر است.'
             ) from error
         return duration_hours
+
+
+class WebsiteCollectionForm(forms.ModelForm):
+    class Meta:
+        model = WebsiteCollection
+        fields = ['name']
+        labels = {'name': 'نام مجموعه'}
+        widgets = {
+            'name': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'id': 'createCollectionName',
+                    'maxlength': '80',
+                    'autocomplete': 'off',
+                }
+            ),
+        }
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if not name:
+            raise ValidationError('نام مجموعه را وارد کنید.')
+        collections = WebsiteCollection.objects.filter(
+            user=self.user,
+            name__iexact=name,
+        )
+        if self.instance.pk:
+            collections = collections.exclude(pk=self.instance.pk)
+        if collections.exists():
+            raise ValidationError('مجموعه‌ای با این نام از قبل وجود دارد.')
+        return name
+
+
+class FavoriteCollectionsForm(forms.Form):
+    collections = forms.ModelMultipleChoiceField(
+        queryset=WebsiteCollection.objects.none(),
+        required=False,
+        label='مجموعه‌ها',
+        widget=forms.SelectMultiple(attrs={'class': 'form-select'}),
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['collections'].queryset = WebsiteCollection.objects.filter(
+            user=user,
+        )
 
 
 def _compress_uploaded_image(uploaded_image, max_dimensions):

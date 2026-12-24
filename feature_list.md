@@ -94,6 +94,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - [x] About/FAQ/Terms/contact feedback/footer completion
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
+- [x] Private user-owned collections for saved websites, with multi-collection assignment and All/Unassigned/per-collection filters
 - CI, staging, Sentry, backups, Passenger docs
  - TopAI benchmark gaps: Persian assisted discovery, richer listing filters/attributes,
   category/use-case indexes, sorting and curated lists, verified-listing workflow,
@@ -131,7 +132,8 @@ See `.ai_files/roadmap.md` § Agent skills — profitability track.
 - [ ] Editorial and verified-listing badges
 - [ ] Verified-listing review workflow
 - [ ] Listing comparison view
-- [ ] Saved/favorite listings
+- [x] Saved/favorite listings
+- [x] Private collections for saved listings, including multi-collection assignment and collection filters
 - [ ] Listing screenshots and SSRF-safe optional media
 - [ ] Verification, deal, and advertising disclosure pages
 - [ ] Paid submission tracks

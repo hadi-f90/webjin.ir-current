@@ -27,6 +27,8 @@ from .models import (
     HomepageSuggestionPeriod,
     HomepageSuggestionSettings,
     Website,
+    WebsiteCollection,
+    WebsiteCollectionMembership,
     WebsiteFavorite,
     WebsiteMedia,
     Category,
@@ -37,7 +39,9 @@ from .models import (
 from contact.models import Contact
 from .forms import (
     AdvertisingScriptForm,
+    FavoriteCollectionsForm,
     HomepageSuggestionForm,
+    WebsiteCollectionForm,
     WebsiteSubmitForm,
     PublicWebsiteSubmitForm,
     RatingForm,
@@ -865,6 +869,25 @@ def user_logout(request):
     return redirect('index')
 
 # ==================== User Dashboard ====================
+def _user_favorites_redirect(request, collection_id=None):
+    collection_id = (
+        request.POST.get('collection_id', 'all')
+        if collection_id is None
+        else str(collection_id)
+    )
+    if collection_id not in {'all', 'unassigned'}:
+        if (
+            not collection_id.isdecimal()
+            or not WebsiteCollection.objects.filter(
+                user=request.user,
+                pk=collection_id,
+            ).exists()
+        ):
+            collection_id = 'all'
+    query = urlencode({'collection_id': collection_id})
+    return redirect(f"{reverse('user_dashboard')}?{query}#favoritesPane")
+
+
 @login_required
 def user_dashboard(request):
     my_websites = Website.objects.filter(
@@ -883,9 +906,39 @@ def user_dashboard(request):
     ).select_related('deleted_by')
     my_ratings = Rating.objects.filter(user=request.user)
     my_reviews = Review.objects.filter(user=request.user)
+    favorite_collection_filter = request.GET.get('collection_id') or 'all'
+    show_favorites = 'collection_id' in request.GET
+    website_collections = WebsiteCollection.objects.filter(
+        user=request.user,
+    )
     favorite_websites = WebsiteFavorite.objects.filter(
         user=request.user,
-    ).select_related('website')
+    ).select_related('website').prefetch_related(
+        Prefetch(
+            'collections',
+            queryset=website_collections,
+        ),
+    )
+    favorite_count = favorite_websites.count()
+    selected_collection = None
+    if favorite_collection_filter == 'unassigned':
+        user_collection_memberships = WebsiteCollectionMembership.objects.filter(
+            favorite=OuterRef('pk'),
+            collection__user=request.user,
+        )
+        favorite_websites = favorite_websites.annotate(
+            has_user_collection=Exists(user_collection_memberships),
+        ).filter(has_user_collection=False)
+    elif favorite_collection_filter != 'all':
+        if not favorite_collection_filter.isdecimal():
+            raise Http404
+        selected_collection = get_object_or_404(
+            website_collections,
+            pk=favorite_collection_filter,
+        )
+        favorite_websites = favorite_websites.filter(
+            collections=selected_collection,
+        )
 
     context = {
         'my_websites': my_websites,
@@ -893,10 +946,105 @@ def user_dashboard(request):
         'my_ratings': my_ratings,
         'my_reviews': my_reviews,
         'favorite_websites': favorite_websites,
+        'favorite_count': favorite_count,
+        'website_collections': website_collections,
+        'collection_form': WebsiteCollectionForm(user=request.user),
+        'collection_filter': favorite_collection_filter,
+        'selected_collection': selected_collection,
+        'show_favorites': show_favorites,
         'is_noindex': True,
         'seo_title': 'پنل کاربری',
     }
     return render(request, 'directory/user_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def create_website_collection(request):
+    form = WebsiteCollectionForm(request.POST, user=request.user)
+    if not form.is_valid():
+        messages.error(
+            request,
+            form.errors.get('name', ['اطلاعات مجموعه معتبر نیست.'])[0],
+        )
+        return _user_favorites_redirect(request)
+
+    try:
+        with transaction.atomic():
+            collection = form.save(commit=False)
+            collection.user = request.user
+            collection.save()
+    except IntegrityError:
+        messages.error(request, 'مجموعه‌ای با این نام از قبل وجود دارد.')
+        return _user_favorites_redirect(request)
+
+    messages.success(request, 'مجموعه ساخته شد.')
+    return _user_favorites_redirect(request, collection.pk)
+
+
+@login_required
+@require_POST
+def update_website_collection(request, pk):
+    collection = get_object_or_404(
+        WebsiteCollection,
+        pk=pk,
+        user=request.user,
+    )
+    form = WebsiteCollectionForm(
+        request.POST,
+        instance=collection,
+        user=request.user,
+    )
+    if not form.is_valid():
+        messages.error(
+            request,
+            form.errors.get('name', ['اطلاعات مجموعه معتبر نیست.'])[0],
+        )
+        return _user_favorites_redirect(request)
+
+    try:
+        with transaction.atomic():
+            form.save()
+    except IntegrityError:
+        messages.error(request, 'مجموعه‌ای با این نام از قبل وجود دارد.')
+        return _user_favorites_redirect(request)
+
+    messages.success(request, 'نام مجموعه تغییر کرد.')
+    return _user_favorites_redirect(request)
+
+
+@login_required
+@require_POST
+def delete_website_collection(request, pk):
+    collection = get_object_or_404(
+        WebsiteCollection,
+        pk=pk,
+        user=request.user,
+    )
+    collection.delete()
+    messages.success(
+        request,
+        'مجموعه حذف شد؛ وب‌سایت‌های ذخیره‌شدهٔ شما باقی ماندند.',
+    )
+    return _user_favorites_redirect(request, 'all')
+
+
+@login_required
+@require_POST
+def update_favorite_collections(request, pk):
+    favorite = get_object_or_404(
+        WebsiteFavorite,
+        pk=pk,
+        user=request.user,
+    )
+    form = FavoriteCollectionsForm(request.POST, user=request.user)
+    if not form.is_valid():
+        messages.error(request, 'انتخاب مجموعه‌ها معتبر نیست.')
+        return _user_favorites_redirect(request)
+
+    favorite.collections.set(form.cleaned_data['collections'])
+    messages.success(request, 'مجموعه‌های وب‌سایت ذخیره شد.')
+    return _user_favorites_redirect(request)
 
 
 @login_required
@@ -921,7 +1069,7 @@ def toggle_favorite_website(request, slug):
             or website.status != Website.STATUS_APPROVED
             or website.is_deleted
         ):
-            return redirect('user_dashboard')
+            return _user_favorites_redirect(request)
         return redirect('website_detail', slug=website.slug)
 
     website = get_object_or_404(
@@ -941,7 +1089,7 @@ def toggle_favorite_website(request, slug):
         )
     messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
     if return_to_dashboard:
-        return redirect('user_dashboard')
+        return _user_favorites_redirect(request)
     return redirect('website_detail', slug=website.slug)
 
 
