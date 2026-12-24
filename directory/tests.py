@@ -5045,6 +5045,113 @@ class WebsiteFavoriteTests(TestCase):
         self.assertContains(response, 'برای ذخیرهٔ Favorite Website وارد شوید')
         self.assertFalse(WebsiteFavorite.objects.exists())
 
+    def test_story_5_index_bookmark_toast_opens_matching_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': '/?search=Favorite'},
+            follow=True,
+        )
+        favorite = WebsiteFavorite.objects.get(user=self.user, website=self.website)
+
+        self.assertContains(response, 'wj-favorite-toast')
+        self.assertContains(response, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
+        self.assertContains(
+            response,
+            f'href="/?search=Favorite&amp;open_collection={favorite.pk}#favoriteCollection{favorite.pk}"',
+        )
+
+        favorite.collections.add(collection)
+        picker_response = self.client.get(
+            reverse('index'),
+            {'search': 'Favorite', 'open_collection': favorite.pk},
+        )
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'<details id="favoriteCollection{favorite.pk}"[^>]*\sopen>',
+        )
+        self.assertContains(picker_response, collection.name)
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'name="collections"\s+value="{collection.pk}"\s+checked',
+        )
+
+        dismissed_response = self.client.get(
+            reverse('index'),
+            {'search': 'Favorite'},
+        )
+        self.assertNotContains(dismissed_response, 'wj-favorite-toast')
+        self.assertTrue(
+            WebsiteFavorite.objects.filter(pk=favorite.pk, user=self.user).exists()
+        )
+        self.assertTrue(favorite.collections.filter(pk=collection.pk).exists())
+
+        removal_response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': '/?search=Favorite'},
+            follow=True,
+        )
+        self.assertNotContains(removal_response, 'wj-favorite-toast')
+        self.assertFalse(
+            WebsiteFavorite.objects.filter(pk=favorite.pk, user=self.user).exists()
+        )
+
+    def test_story_5_detail_bookmark_toast_opens_collection_picker(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('toggle_favorite_website', args=(self.website.slug,)),
+            {'next_url': self.website.get_absolute_url()},
+            follow=True,
+        )
+        favorite = WebsiteFavorite.objects.get(user=self.user, website=self.website)
+
+        self.assertContains(response, 'wj-favorite-toast')
+        self.assertContains(
+            response,
+            f'href="{self.website.get_absolute_url()}?open_collection={favorite.pk}#favoriteCollection{favorite.pk}"',
+        )
+
+        picker_response = self.client.get(
+            self.website.get_absolute_url(),
+            {'open_collection': favorite.pk},
+        )
+        self.assertRegex(
+            picker_response.content.decode(),
+            rf'<details id="favoriteCollection{favorite.pk}"[^>]*\sopen>',
+        )
+        self.assertContains(
+            picker_response,
+            f'{reverse("user_dashboard")}?collection_id=all#favoritesPane',
+        )
+
+    def test_story_5_open_picker_cannot_expose_another_users_collections(self):
+        other_favorite = WebsiteFavorite.objects.create(
+            user=self.other_user,
+            website=self.website,
+        )
+        WebsiteCollection.objects.create(
+            user=self.other_user,
+            name='Private Research',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            self.website.get_absolute_url(),
+            {'open_collection': other_favorite.pk},
+        )
+
+        self.assertNotContains(response, 'Private Research')
+        self.assertNotContains(
+            response,
+            f'id="favoriteCollection{other_favorite.pk}"',
+        )
+
 
 class WebsiteCollectionTests(TestCase):
     def setUp(self):
