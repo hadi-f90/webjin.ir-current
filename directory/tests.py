@@ -4948,6 +4948,103 @@ class WebsiteFavoriteTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(WebsiteFavorite.objects.exists())
 
+    def test_story_4_index_card_shows_bookmark_and_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        favorite.collections.add(collection)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(response, 'bi-folder-plus')
+        self.assertContains(
+            response,
+            reverse('update_favorite_collections', args=(favorite.pk,)),
+        )
+        self.assertRegex(
+            response.content.decode(),
+            rf'value="{collection.pk}"\s+checked',
+        )
+        self.assertContains(response, 'value="/?search=Favorite"')
+
+    def test_story_4_unsaved_index_card_shows_bookmark_action(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, 'bi-bookmark-plus')
+        self.assertNotContains(response, 'update_favorite_collections')
+
+    def test_story_4_paginated_index_card_shows_bookmark_action(self):
+        for index in range(12):
+            Website.objects.create(
+                title=f'Favorite Page {index}',
+                url=f'https://favorite-page-{index}.example',
+                slug=f'favorite-page-{index}',
+                status=Website.STATUS_APPROVED,
+            )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite', 'page': 2})
+
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(len(response.context['page_obj']), 1)
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, 'bi-bookmark-plus')
+
+    def test_story_4_saved_card_links_to_collection_manager_when_empty(self):
+        WebsiteFavorite.objects.create(user=self.user, website=self.website)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(
+            response,
+            f'{reverse("user_dashboard")}?collection_id=all#favoritesPane',
+        )
+
+    def test_story_4_detail_shows_bookmark_and_collection_picker(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        favorite.collections.add(collection)
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.website.get_absolute_url())
+
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(
+            response,
+            reverse('update_favorite_collections', args=(favorite.pk,)),
+        )
+        self.assertRegex(
+            response.content.decode(),
+            rf'value="{collection.pk}"\s+checked',
+        )
+        self.assertContains(
+            response,
+            f'value="{self.website.get_absolute_url()}"',
+        )
+
+    def test_story_4_anonymous_index_card_prompts_sign_in_without_saving(self):
+        response = self.client.get(reverse('index'), {'search': 'Favorite'})
+
+        self.assertContains(response, 'برای ذخیرهٔ Favorite Website وارد شوید')
+        self.assertFalse(WebsiteFavorite.objects.exists())
+
 
 class WebsiteCollectionTests(TestCase):
     def setUp(self):
@@ -5286,6 +5383,85 @@ class WebsiteCollectionTests(TestCase):
         )
         self.assertFalse(WebsiteFavorite.objects.filter(pk=self.favorite.pk).exists())
         self.assertFalse(WebsiteCollectionMembership.objects.exists())
+
+    def test_story_4_post_actions_return_safely_to_detail_or_list(self):
+        collection = WebsiteCollection.objects.create(
+            user=self.user,
+            name='Research',
+        )
+        favorite_url = reverse(
+            'toggle_favorite_website',
+            args=(self.website.slug,),
+        )
+        self.client.force_login(self.user)
+
+        favorite_response = self.client.post(
+            favorite_url,
+            {'next_url': '/?search=Collection'},
+        )
+        self.assertRedirects(
+            favorite_response,
+            '/?search=Collection',
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(
+            WebsiteFavorite.objects.filter(user=self.user, website=self.website).exists()
+        )
+        favorite = WebsiteFavorite.objects.create(
+            user=self.user,
+            website=self.website,
+        )
+        collection_url = reverse(
+            'update_favorite_collections',
+            args=(favorite.pk,),
+        )
+
+        assign_response = self.client.post(
+            collection_url,
+            {
+                'collections': [collection.pk],
+                'next_url': '/?search=Collection',
+            },
+        )
+        self.assertRedirects(
+            assign_response,
+            '/?search=Collection',
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(favorite.collections.filter(pk=collection.pk).exists())
+
+        unsafe_collection_response = self.client.post(
+            collection_url,
+            {
+                'collections': [collection.pk],
+                'next_url': 'https://outside.example/path',
+            },
+        )
+        self.assertRedirects(
+            unsafe_collection_response,
+            f"{reverse('user_dashboard')}?collection_id=all#favoritesPane",
+            fetch_redirect_response=False,
+        )
+
+        detail_response = self.client.post(
+            favorite_url,
+            {'next_url': self.website.get_absolute_url()},
+        )
+        self.assertRedirects(
+            detail_response,
+            self.website.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+
+        unsafe_favorite_response = self.client.post(
+            favorite_url,
+            {'next_url': 'https://outside.example/path'},
+        )
+        self.assertRedirects(
+            unsafe_favorite_response,
+            self.website.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
 
 
 class StaffSEOCheckerAccessTests(TestCase):

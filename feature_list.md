@@ -95,6 +95,7 @@ Full phased detail: `.ai_files/roadmap.md` (restored open items from pre–Phase
 - Claim site; link checker; tag merge
 - [x] Private saved websites for logged-in users
 - [x] Private user-owned collections for saved websites, with multi-collection assignment and All/Unassigned/per-collection filters
+- [x] Bookmark websites and manage collection membership from detail pages and public index cards, including filtered/paginated results
 - CI, staging, Sentry, backups, Passenger docs
  - TopAI benchmark gaps: Persian assisted discovery, richer listing filters/attributes,
   category/use-case indexes, sorting and curated lists, verified-listing workflow,

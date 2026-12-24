@@ -24,12 +24,21 @@ The user dashboard lists private saved websites as one flat favorites list, so u
      - [x] Collection membership is private; public pages and other users cannot see collections, membership, or collection counts.
      - [x] Existing favorite privacy, unavailable-site messaging, bookmark removal, and the dashboard's tab/pane behavior remain intact.
      - [x] Collection forms work with standard POST forms and no JavaScript dependency.
+4. As a registered user, I want to save or remove a website and manage its collections from the website detail page or a public website card, so that I can organize websites without opening my dashboard.
+   - Acceptance criteria:
+     - [x] Approved website detail pages and homepage index cards provide a bookmark control; filtered and paginated index results use the same card control.
+     - [x] The bookmark state reflects the current user's saved status; anonymous visitors get a sign-in link and cannot create a favorite.
+     - [x] A saved website exposes a collection picker on its detail page and index card; users can assign any number of their own collections or clear all memberships.
+     - [x] If the user has not created a collection, the picker links to collection management in the Favorites tab.
+     - [x] Bookmark and collection changes use authenticated, CSRF-protected POST requests and work without JavaScript.
+     - [x] Successful actions return to the same detail page or list path, preserving its query string; an unsafe external return URL is rejected.
 
 ## In Scope / Out of Scope
 ### In scope
 - Private, user-owned collections for existing `WebsiteFavorite` records.
 - Multiple collection memberships per saved website.
 - Collection create, rename, delete, assignment, and dashboard filtering.
+- Bookmark and collection controls on website detail pages and public index cards.
 - Preserve the existing saved/favorite behavior and its privacy boundary.
 
 ### Out of scope
@@ -40,6 +49,7 @@ The user dashboard lists private saved websites as one flat favorites list, so u
 - The owner selected multiple collection membership, existing favorites left unassigned, and collection management inside the existing Favorites tab.
 - Collection names are unique per user without case sensitivity.
 - Deleting a collection preserves saved websites by removing only their membership in that collection.
+- Collection management remains in the Favorites tab; detail/card pickers edit memberships for already-saved websites, and a bookmark must be added before membership can be changed.
 - No open questions.
 
 ## Names introduced
@@ -54,7 +64,13 @@ The user dashboard lists private saved websites as one flat favorites list, so u
 | URL paths | `dashboard/collections/`, `dashboard/collections/<int:pk>/update/`, `dashboard/collections/<int:pk>/delete/`, `dashboard/favorites/<int:pk>/collections/` | English `kebab-case` path segments |
 | Query key | `collection_id` | English `snake_case` request key |
 | DOM ids | `collectionFilter`, `createCollectionName`, `favoriteCollections<pk>` | English `camelCase`; JS-read ids exist in the rendered page |
+| Template partial | `_favorite_collection_picker.html` | Partial filename starts with `_` and uses `snake_case` |
+| View helpers | `_attach_user_favorites`, `_safe_post_redirect` | Private Python helpers use English `snake_case` |
+| Context keys | `user_favorite`, `website_collections` | English `snake_case`; singular object and plural collection list |
+| Request key | `next_url` | English `snake_case`; accepted only for same-host redirects |
+| CSS classes | `wj-card-collection-picker`, `website-detail-collection-picker`, `wj-collection-picker-panel` | English `kebab-case`; Bootstrap classes remain unchanged |
 | Constraint names | `unique_user_collection_name`, `unique_collection_favorite` | English `snake_case` database names |
 
 ## Revision Notes
 - 2026-12-24: Specify private multi-collection organization for saved websites, leaving current favorites unassigned and preserving them when collections are deleted.
+- 2026-12-24: Add bookmark and collection controls to approved website details and public index cards, preserving safe return navigation.

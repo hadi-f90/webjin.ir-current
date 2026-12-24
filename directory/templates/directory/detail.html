@@ -105,6 +105,7 @@
                             {% if user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
                             <form method="post" action="{% url 'toggle_favorite_website' website.slug %}">
                                 {% csrf_token %}
+                                <input type="hidden" name="next_url" value="{{ request.get_full_path }}">
                                 <button class="btn btn-sm btn-outline-primary website-detail-icon-button" type="submit"
                                     aria-pressed="{{ is_favorite|yesno:'true,false' }}"
                                     aria-label="{% if is_favorite %}حذف از علاقه‌مندی‌ها{% else %}افزودن به علاقه‌مندی‌ها{% endif %}"
@@ -113,6 +114,9 @@
                                         aria-hidden="true"></i>
                                 </button>
                             </form>
+                            {% if user_favorite %}
+                            {% include 'directory/_favorite_collection_picker.html' with website=website favorite=user_favorite website_collections=website_collections next_url=request.get_full_path picker_class='website-detail-collection-picker' summary_class='btn btn-sm btn-outline-primary website-detail-icon-button' %}
+                            {% endif %}
                             {% elif not user.is_authenticated and website.status == 'approved' and not website.is_deleted %}
                             <a class="btn btn-sm btn-outline-primary website-detail-icon-button"
                                 href="{% url 'login' %}" aria-label="برای ذخیره وارد شوید"
