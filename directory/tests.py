@@ -2454,11 +2454,33 @@ class UserDashboardViewTests(TestCase):
             f'href="/django-check-seo/?page=%2Fwebsite%2F{self.website.slug}%2F"',
         )
         self.assertContains(response, 'target="_blank" rel="noopener"')
-        self.assertContains(response, 'class="table-responsive"')
         self.assertContains(response, 'aria-label="بررسی سئو برای My Site"')
         self.assertContains(response, 'bi-graph-up-arrow')
         self.assertContains(response, 'aria-label="حذف My Site از فهرست"')
         self.assertContains(response, 'bi-trash')
+        self.assertContains(response, 'class="dashboard-item"')
+        self.assertContains(response, 'class="dashboard-tab-count">۱</span>')
+
+    def test_dashboard_sections_are_connected_counted_tabs(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('user_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        for tab_id, pane_id in (
+            ('myWebsitesTab', 'myWebsitesPane'),
+            ('favoritesTab', 'favoritesPane'),
+            ('myReviewsTab', 'myReviewsPane'),
+            ('deletedWebsitesTab', 'deletedWebsitesPane'),
+        ):
+            self.assertContains(response, f'id="{tab_id}"')
+            self.assertContains(response, f'aria-controls="{pane_id}"')
+            self.assertContains(response, f'id="{pane_id}"')
+            self.assertContains(response, f'aria-labelledby="{tab_id}"')
+        self.assertEqual(
+            response.content.decode().count('class="dashboard-tab-count">۰</span>'),
+            3,
+        )
 
     def test_dashboard_displays_review_approval_state(self):
         Review.objects.create(
