@@ -41,6 +41,18 @@ placements without changing organic discovery or claiming ad-specific reporting.
      - [x] The homepage does not render `index-inline`; the footer slot remains
        on the homepage and detail pages, and both detail-page slots remain.
      - [x] The global script switch and current CSP origins remain unchanged.
+     - [x] Staff can configure a distinct optional JavaScript snippet for each
+       of the four placements; the shared global script remains the Yektanet
+       loader.
+     - [x] A snippet is emitted only inside its matching rendered placement
+       when both global advertising and that placement are enabled. Disabling
+       a placement suppresses its markup and snippet without disabling other
+       placements.
+     - [x] Empty snippets emit no inline script; non-empty snippets use the
+       per-response CSP nonce and cannot add new CSP origins.
+     - [x] Snippet fields accept JavaScript content only, reject opening or
+       closing `<script>` elements, and are editable only by staff through the
+       existing CSRF-protected POST endpoint.
 3. As staff, I want a daily history of homepage suggestion exposure and website
    activity during each suggestion period, so that I can review how the
    suggestions performed without confusing activity with paid-ad attribution.
@@ -72,6 +84,8 @@ placements without changing organic discovery or claiming ad-specific reporting.
 - First-party daily aggregate reporting for curated suggestion periods and
   un-attributed website activity during those periods.
 - Independent enable/disable controls for the four existing Yektanet slots.
+- A distinct optional inline JavaScript snippet per placement, separate from
+  the shared Yektanet loader.
 - Responsive, Persian-first staff controls, migrations, and focused tests.
 
 ### Out of scope
@@ -118,6 +132,8 @@ organic popularity; no per-user click identity may be collected.
 | View and URL names | `manage_homepage_suggestions`, `add_homepage_suggestion`, `remove_homepage_suggestion` | English `snake_case` actions; each URL name matches its view |
 | URL paths | `admin-dashboard/homepage-suggestions/`, `admin-dashboard/homepage-suggestions/add/`, `admin-dashboard/homepage-suggestions/<int:pk>/remove/` | English kebab-case paths |
 | Template tag | `advertising_slot_enabled` | English `snake_case` |
+| Template tag | `advertising_slot_script` | English `snake_case`; returns only the named slot's configured snippet |
+| Model fields | `index_inline_script`, `detail_inline_script`, `detail_sidebar_script`, `footer_inline_script` | English `snake_case`; each names one placement |
 | Model fields | `is_index_inline_enabled`, `is_detail_inline_enabled`, `is_detail_sidebar_enabled`, `is_footer_inline_enabled` | English `snake_case`; booleans use `is_` |
 | DOM IDs | `addHomepageSuggestionModal`, `addHomepageSuggestionModalTitle`, `addHomepageSuggestionWebsiteName`, `addHomepageSuggestionDurationHours` | English `camelCase`; modal uses `<action><Entity>Modal` |
 | Data attributes | `data-website-id`, `data-website-title` | English kebab-case |
@@ -138,3 +154,6 @@ organic popularity; no per-user click identity may be collected.
 - 2026-12-23: Added privacy-preserving daily suggestion-period metrics. Website
   activity is presented as occurring during the period, not as suggestion-
   attributed performance; paid-ad analytics remain out of scope.
+- 2026-12-24: Added independent optional JavaScript snippets per Yektanet
+  placement, rendered under the matching slot with the existing CSP nonce and
+  slot/global controls.

@@ -19,6 +19,26 @@ class AdvertisingScript(models.Model):
         blank=True,
         default='',
     )
+    index_inline_script = models.TextField(
+        'اسکریپت جایگاه میان‌صفحهٔ خانه',
+        blank=True,
+        default='',
+    )
+    detail_inline_script = models.TextField(
+        'اسکریپت جایگاه میان‌صفحهٔ جزئیات',
+        blank=True,
+        default='',
+    )
+    detail_sidebar_script = models.TextField(
+        'اسکریپت جایگاه کنار جزئیات',
+        blank=True,
+        default='',
+    )
+    footer_inline_script = models.TextField(
+        'اسکریپت جایگاه پایین صفحه',
+        blank=True,
+        default='',
+    )
     is_enabled = models.BooleanField(
         'بارگذاری تبلیغ فعال باشد',
         default=True,
