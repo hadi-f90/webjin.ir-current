@@ -199,6 +199,7 @@ def _attach_user_favorites(request, websites):
     websites = list(websites)
     for website in websites:
         website.user_favorite = None
+        website.collection_picker_open = False
 
     if not request.user.is_authenticated:
         return []
@@ -223,7 +224,12 @@ def _attach_user_favorites(request, websites):
         favorite.website_id: favorite for favorite in favorites
     }
     for website in websites:
-        website.user_favorite = favorites_by_website.get(website.pk)
+        favorite = favorites_by_website.get(website.pk)
+        website.user_favorite = favorite
+        website.collection_picker_open = bool(
+            favorite
+            and request.GET.get('open_collection') == str(favorite.pk)
+        )
     return website_collections
 
 
@@ -1148,7 +1154,16 @@ def toggle_favorite_website(request, slug):
             website,
             'favorite_additions',
         )
-    messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
+    extra_tags = (
+        f'favorite_saved_{_favorite.pk}'
+        if created and not return_to_dashboard
+        else ''
+    )
+    messages.success(
+        request,
+        'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.',
+        extra_tags=extra_tags,
+    )
     if return_to_dashboard:
         return _user_favorites_redirect(request)
     return _safe_post_redirect(

@@ -1,5 +1,6 @@
 {% if favorite %}
-<details class="{{ picker_class }}">
+<details id="favoriteCollection{{ favorite.pk }}" class="{{ picker_class }}"
+    {% if website.collection_picker_open %}open{% endif %}>
     <summary class="{{ summary_class }}" aria-label="مدیریت مجموعه‌های {{ website.title }}"
         title="مدیریت مجموعه‌ها">
         <i class="bi bi-folder-plus" aria-hidden="true"></i>

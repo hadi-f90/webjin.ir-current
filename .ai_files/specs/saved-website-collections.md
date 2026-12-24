@@ -32,6 +32,13 @@ The user dashboard lists private saved websites as one flat favorites list, so u
      - [x] If the user has not created a collection, the picker links to collection management in the Favorites tab.
      - [x] Bookmark and collection changes use authenticated, CSRF-protected POST requests and work without JavaScript.
      - [x] Successful actions return to the same detail page or list path, preserving its query string; an unsafe external return URL is rejected.
+5. As a registered user, I want an optional collection prompt after saving a website, so that I can organize it immediately without interrupting the bookmark action.
+   - Acceptance criteria:
+     - [x] Adding a bookmark from a public detail page or index card displays a toast with a confirmation and a collection-picker action; removing a bookmark does not show this toast.
+     - [x] The toast action returns to the same detail page or filtered/paginated list, opens the matching website's collection picker, and preserves the user's current collection memberships.
+     - [x] The toast can be dismissed without changing bookmark or collection state.
+     - [x] The picker remains scoped to the current user's saved website and collections; anonymous users cannot see or trigger another user's picker.
+     - [x] The prompt and collection picker work without JavaScript, and users with no collections can continue to collection management.
 
 ## In Scope / Out of Scope
 ### In scope
@@ -50,6 +57,7 @@ The user dashboard lists private saved websites as one flat favorites list, so u
 - Collection names are unique per user without case sensitivity.
 - Deleting a collection preserves saved websites by removing only their membership in that collection.
 - Collection management remains in the Favorites tab; detail/card pickers edit memberships for already-saved websites, and a bookmark must be added before membership can be changed.
+- After a new bookmark, collection assignment is optional: a dismissible toast offers a link to open the existing picker; it does not force a modal or change the bookmark action.
 - No open questions.
 
 ## Names introduced
@@ -68,9 +76,13 @@ The user dashboard lists private saved websites as one flat favorites list, so u
 | View helpers | `_attach_user_favorites`, `_safe_post_redirect` | Private Python helpers use English `snake_case` |
 | Context keys | `user_favorite`, `website_collections` | English `snake_case`; singular object and plural collection list |
 | Request key | `next_url` | English `snake_case`; accepted only for same-host redirects |
-| CSS classes | `wj-card-collection-picker`, `website-detail-collection-picker`, `wj-collection-picker-panel` | English `kebab-case`; Bootstrap classes remain unchanged |
+| Query key | `open_collection` | English `snake_case`; opens only the current user's matching picker |
+| Message tag | `favorite_saved_<id>` | English `snake_case`; carries the newly-created favorite ID for its toast action |
+| DOM ids | `favoriteCollection<pk>` | English `camelCase`; stable anchor for the matching picker |
+| CSS classes | `wj-card-collection-picker`, `website-detail-collection-picker`, `wj-collection-picker-panel`, `wj-favorite-toast` | English `kebab-case`; Bootstrap classes remain unchanged |
 | Constraint names | `unique_user_collection_name`, `unique_collection_favorite` | English `snake_case` database names |
 
 ## Revision Notes
 - 2026-12-24: Specify private multi-collection organization for saved websites, leaving current favorites unassigned and preserving them when collections are deleted.
 - 2026-12-24: Add bookmark and collection controls to approved website details and public index cards, preserving safe return navigation.
+- 2026-12-24: Add an optional toast action after bookmarking to open the matching collection picker.
