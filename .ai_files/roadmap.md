@@ -146,8 +146,10 @@ product, security, and Persian-RTL requirements before implementation.
   expiry/re-review, and clear public disclosure of what “verified” means.
 - [ ] Add factual comparison views for 2–N listings when sufficient, normalized attributes exist;
   do not present unverified claims or scraped rankings as editorial fact.
-- [ ] Add saved/favorite listings for logged-in users, with private default visibility and easy
+- [x] Add saved/favorite listings for logged-in users, with private default visibility and easy
   removal.
+- [x] Organize saved listings into private, user-owned collections with multi-collection
+  assignment and All/Unassigned/per-collection filters.
 - [ ] Add listing-detail platforms, pricing-model, API, data/contact links, screenshots, and
   optional-media fields with SSRF-safe ingestion and broken-media fallbacks.
 - [ ] Publish verification, deal, and advertising disclosure pages in Persian.

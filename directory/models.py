@@ -2,6 +2,7 @@ from datetime import timedelta
 import uuid
 
 from django.db import models
+from django.db.models.functions import Lower
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.validators import MinValueValidator
@@ -317,6 +318,12 @@ class Website(models.Model):
 
 
 class WebsiteFavorite(models.Model):
+    collections = models.ManyToManyField(
+        'WebsiteCollection',
+        through='WebsiteCollectionMembership',
+        related_name='website_favorites',
+        blank=True,
+    )
     website = models.ForeignKey(
         Website,
         on_delete=models.CASCADE,
@@ -340,6 +347,59 @@ class WebsiteFavorite(models.Model):
 
     def __str__(self):
         return f'{self.user.username} — {self.website.title}'
+
+
+class WebsiteCollection(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='website_collections',
+    )
+    name = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'pk']
+        constraints = [
+            models.UniqueConstraint(
+                Lower('name'),
+                'user',
+                name='unique_user_collection_name',
+            ),
+        ]
+        verbose_name = 'مجموعهٔ وب‌سایت'
+        verbose_name_plural = 'مجموعه‌های وب‌سایت'
+
+    def __str__(self):
+        return f'{self.name} — {self.user.username}'
+
+
+class WebsiteCollectionMembership(models.Model):
+    collection = models.ForeignKey(
+        WebsiteCollection,
+        on_delete=models.CASCADE,
+        related_name='memberships',
+    )
+    favorite = models.ForeignKey(
+        WebsiteFavorite,
+        on_delete=models.CASCADE,
+        related_name='collection_memberships',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=('collection', 'favorite'),
+                name='unique_collection_favorite',
+            ),
+        ]
+        verbose_name = 'عضویت وب‌سایت در مجموعه'
+        verbose_name_plural = 'عضویت‌های وب‌سایت در مجموعه'
+
+    def __str__(self):
+        return f'{self.favorite.website.title} — {self.collection.name}'
 
 
 class WebsiteMedia(models.Model):
