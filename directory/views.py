@@ -16,6 +16,7 @@ from django.contrib.auth import login, logout, authenticate
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q, Count, Prefetch
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django_ratelimit.decorators import ratelimit
 import json
 from django.views.decorators.http import require_GET, require_POST
@@ -194,6 +195,38 @@ def _record_current_homepage_suggestion_metrics(website, metric_increments):
     return _record_homepage_suggestion_metrics(period, metric_increments)
 
 
+def _attach_user_favorites(request, websites):
+    websites = list(websites)
+    for website in websites:
+        website.user_favorite = None
+
+    if not request.user.is_authenticated:
+        return []
+
+    website_collections = list(
+        WebsiteCollection.objects.filter(user=request.user)
+    )
+    website_ids = {website.pk for website in websites}
+    if not website_ids:
+        return website_collections
+
+    favorites = WebsiteFavorite.objects.filter(
+        user=request.user,
+        website_id__in=website_ids,
+    ).prefetch_related(
+        Prefetch(
+            'collections',
+            queryset=WebsiteCollection.objects.filter(user=request.user),
+        ),
+    )
+    favorites_by_website = {
+        favorite.website_id: favorite for favorite in favorites
+    }
+    for website in websites:
+        website.user_favorite = favorites_by_website.get(website.pk)
+    return website_collections
+
+
 def index(request):
     websites = Website.objects.filter(
         status=Website.STATUS_APPROVED,
@@ -333,6 +366,10 @@ def index(request):
             approved_media_by_website.setdefault(asset.website_id, []).append(asset)
     for website in (*featured_websites, *page_websites):
         website.approved_media_assets = approved_media_by_website.get(website.pk, [])
+    website_collections = _attach_user_favorites(
+        request,
+        (*featured_websites, *page_websites),
+    )
 
     is_search_page = bool(search)
     has_unknown_filter = bool(
@@ -366,6 +403,7 @@ def index(request):
         'categories': categories,
         'all_tags': all_tags,
         'featured_websites': featured_websites,
+        'website_collections': website_collections,
         'is_curated_suggestions': is_curated_suggestions,
         'page_range': paginator.get_elided_page_range(page_obj.number),
         'category_slug': category_slug,
@@ -502,15 +540,16 @@ def website_detail(request, slug):
     user_review = None
     user_report = None
     is_favorite = False
+    user_favorite = None
+    website_collections = []
 
     if request.user.is_authenticated and not website.is_deleted:
         user_rating = website.ratings.filter(user=request.user).first()
         user_review = website.reviews.filter(user=request.user).first()
         user_report = website.reports.filter(user=request.user).first()
-        is_favorite = WebsiteFavorite.objects.filter(
-            website=website,
-            user=request.user,
-        ).exists()
+        website_collections = _attach_user_favorites(request, [website])
+        user_favorite = website.user_favorite
+        is_favorite = user_favorite is not None
 
     rating_form = RatingForm()
     review_form = ReviewForm()
@@ -536,6 +575,8 @@ def website_detail(request, slug):
         'user_review': user_review,
         'user_report': user_report,
         'is_favorite': is_favorite,
+        'user_favorite': user_favorite,
+        'website_collections': website_collections,
         'is_owner': is_owner,
         'can_edit_website': can_edit_website and not website.is_deleted,
         'can_restore_website': can_restore_website,
@@ -888,6 +929,17 @@ def _user_favorites_redirect(request, collection_id=None):
     return redirect(f"{reverse('user_dashboard')}?{query}#favoritesPane")
 
 
+def _safe_post_redirect(request, fallback_response):
+    next_url = request.POST.get('next_url')
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+    return fallback_response
+
+
 @login_required
 def user_dashboard(request):
     my_websites = Website.objects.filter(
@@ -1040,11 +1092,17 @@ def update_favorite_collections(request, pk):
     form = FavoriteCollectionsForm(request.POST, user=request.user)
     if not form.is_valid():
         messages.error(request, 'انتخاب مجموعه‌ها معتبر نیست.')
-        return _user_favorites_redirect(request)
+        return _safe_post_redirect(
+            request,
+            _user_favorites_redirect(request),
+        )
 
     favorite.collections.set(form.cleaned_data['collections'])
     messages.success(request, 'مجموعه‌های وب‌سایت ذخیره شد.')
-    return _user_favorites_redirect(request)
+    return _safe_post_redirect(
+        request,
+        _user_favorites_redirect(request),
+    )
 
 
 @login_required
@@ -1070,7 +1128,10 @@ def toggle_favorite_website(request, slug):
             or website.is_deleted
         ):
             return _user_favorites_redirect(request)
-        return redirect('website_detail', slug=website.slug)
+        return _safe_post_redirect(
+            request,
+            redirect('website_detail', slug=website.slug),
+        )
 
     website = get_object_or_404(
         Website,
@@ -1090,7 +1151,10 @@ def toggle_favorite_website(request, slug):
     messages.success(request, 'وب‌سایت به علاقه‌مندی‌های شما افزوده شد.')
     if return_to_dashboard:
         return _user_favorites_redirect(request)
-    return redirect('website_detail', slug=website.slug)
+    return _safe_post_redirect(
+        request,
+        redirect('website_detail', slug=website.slug),
+    )
 
 
 @login_required

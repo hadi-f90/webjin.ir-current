@@ -150,6 +150,8 @@ product, security, and Persian-RTL requirements before implementation.
   removal.
 - [x] Organize saved listings into private, user-owned collections with multi-collection
   assignment and All/Unassigned/per-collection filters.
+- [x] Add bookmark and collection controls to approved listing detail pages and public index cards,
+  including filtered and paginated results, with same-page return navigation.
 - [ ] Add listing-detail platforms, pricing-model, API, data/contact links, screenshots, and
   optional-media fields with SSRF-safe ingestion and broken-media fallbacks.
 - [ ] Publish verification, deal, and advertising disclosure pages in Persian.
@@ -244,6 +246,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [x] Prefill the contact form's name with the logged-in username and prevent editing
 - [x] Store and display a website's country with an accessible flag and country name; omit it when unknown
 - [x] Save and list favorite websites for logged-in users
+- [x] Add bookmark and collection controls to website detail pages and public index cards
 - [x] Allow logged-in users to update their website rating from the detail page while preserving one rating per user/site
 - [ ] Add language-model-assisted tag/category suggestions on submission and staff tools for adding/editing tags and categories; staff must review and confirm changes
 - [x] Integrate Yektanet display ads using the existing approved CSP origins and reserved card/footer space that avoids layout shift (CLS).
