@@ -1474,7 +1474,7 @@
                                     </div>
                                     {% endif %}
                                     <div class="form-text">
-                                        فقط کد جاوااسکریپت داخل تگ <code>&lt;script&gt;</code> را وارد کنید؛ تگ‌های <code>&lt;script&gt;</code> را درج نکنید.
+                                        این کد بارگذار سراسری Yektanet است. فقط کد داخل تگ <code>&lt;script&gt;</code> را وارد کنید.
                                     </div>
                                 </div>
                                 <div class="form-check mb-3">
@@ -1484,19 +1484,14 @@
                                         {{ advertising_script_form.is_enabled.label }}
                                     </label>
                                 </div>
-                                <fieldset class="mb-3">
-                                    <legend class="fs-6">وضعیت جایگاه‌های تبلیغاتی</legend>
-                                    {% for field in advertising_script_form %}
-                                    {% if field.name != 'script_text' and field.name != 'is_enabled' %}
-                                    <div class="form-check mb-2">
-                                        {{ field }}
-                                        <label class="form-check-label" for="{{ field.id_for_label }}">
-                                            {{ field.label }}
-                                        </label>
-                                    </div>
-                                    {% endif %}
-                                    {% endfor %}
-                                </fieldset>
+                                <h4 class="fs-5 mb-3">
+                                    <i class="bi bi-sliders" aria-hidden="true"></i>
+                                    تنظیم جداگانهٔ هر جایگاه
+                                </h4>
+                                {% include 'directory/_advertising_slot_form.html' with script_field=advertising_script_form.index_inline_script enabled_field=advertising_script_form.is_index_inline_enabled %}
+                                {% include 'directory/_advertising_slot_form.html' with script_field=advertising_script_form.detail_inline_script enabled_field=advertising_script_form.is_detail_inline_enabled %}
+                                {% include 'directory/_advertising_slot_form.html' with script_field=advertising_script_form.detail_sidebar_script enabled_field=advertising_script_form.is_detail_sidebar_enabled %}
+                                {% include 'directory/_advertising_slot_form.html' with script_field=advertising_script_form.footer_inline_script enabled_field=advertising_script_form.is_footer_inline_enabled %}
                                 {% if advertising_script.updated_at %}
                                 <p class="small text-muted">
                                     <i class="bi bi-calendar3" aria-hidden="true"></i>

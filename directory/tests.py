@@ -45,6 +45,7 @@ from .models import (
     Report,
 )
 from .forms import (
+    AdvertisingScriptForm,
     WebsiteCollectionForm,
     WebsiteSubmitForm,
     QuickSubmitForm,
@@ -111,6 +112,10 @@ class SeoMetadataTests(TestCase):
             reverse("update_advertising_script"),
             {
                 "script_text": "window.yektanetTestScript = true;",
+                "index_inline_script": "window.indexSlotTest = true;",
+                "detail_inline_script": "window.detailInlineSlotTest = true;",
+                "detail_sidebar_script": "window.detailSidebarSlotTest = true;",
+                "footer_inline_script": "window.footerSlotTest = true;",
                 "is_enabled": "on",
                 "is_index_inline_enabled": "on",
                 "is_detail_inline_enabled": "on",
@@ -133,9 +138,41 @@ class SeoMetadataTests(TestCase):
             configuration.script_text,
             "window.yektanetTestScript = true;",
         )
+        self.assertEqual(
+            configuration.index_inline_script,
+            "window.indexSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.detail_inline_script,
+            "window.detailInlineSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.detail_sidebar_script,
+            "window.detailSidebarSlotTest = true;",
+        )
+        self.assertEqual(
+            configuration.footer_inline_script,
+            "window.footerSlotTest = true;",
+        )
 
         index_response = self.client.get(reverse("index"))
         self.assertContains(index_response, "window.yektanetTestScript = true;")
+
+        management_response = self.client.get(
+            reverse("admin_dashboard"),
+            {'section': 'manage-advertising'},
+        )
+        for field_name in (
+            'index_inline_script',
+            'detail_inline_script',
+            'detail_sidebar_script',
+            'footer_inline_script',
+        ):
+            with self.subTest(field_name=field_name):
+                self.assertContains(
+                    management_response,
+                    f'name="{field_name}"',
+                )
 
     def test_advertising_script_management_requires_staff(self):
         response = self.client.post(
@@ -168,6 +205,138 @@ class SeoMetadataTests(TestCase):
 
         index_response = self.client.get(reverse("index"))
         self.assertNotContains(index_response, "window.disabledTestScript")
+
+    def test_story_3_slot_scripts_render_only_in_their_enabled_slots_with_nonce(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.index_inline_script = "window.indexSlotScript = true;"
+        configuration.detail_inline_script = "window.detailInlineSlotScript = true;"
+        configuration.detail_sidebar_script = "window.detailSidebarSlotScript = true;"
+        configuration.footer_inline_script = "window.footerSlotScript = true;"
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        slot_scripts = {
+            'index-inline': 'window.indexSlotScript = true;',
+            'detail-inline': 'window.detailInlineSlotScript = true;',
+            'detail-sidebar': 'window.detailSidebarSlotScript = true;',
+            'footer-inline': 'window.footerSlotScript = true;',
+        }
+        for slot_name, expected_script in slot_scripts.items():
+            with self.subTest(slot_name=slot_name):
+                rendered_slot = render_to_string(
+                    '_ad_slot.html',
+                    {'ad_slot_name': slot_name},
+                    request=request,
+                )
+                self.assertIn(expected_script, rendered_slot)
+                self.assertIn(
+                    f'<script nonce="slot-test-nonce">{expected_script}</script>',
+                    rendered_slot,
+                )
+                self.assertNotIn(
+                    'SlotScript',
+                    rendered_slot.replace(expected_script, ''),
+                )
+
+    def test_story_3_disabled_slot_or_global_switch_suppresses_slot_scripts(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.index_inline_script = "window.indexOnlyScript = true;"
+        configuration.detail_inline_script = "window.detailOnlyScript = true;"
+        configuration.detail_sidebar_script = "window.detailSidebarOnlyScript = true;"
+        configuration.footer_inline_script = "window.footerOnlyScript = true;"
+        configuration.is_index_inline_enabled = True
+        configuration.is_detail_inline_enabled = False
+        configuration.is_detail_sidebar_enabled = True
+        configuration.is_footer_inline_enabled = True
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        disabled_slot = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-inline'},
+            request=request,
+        )
+        self.assertNotIn('data-ad-slot="detail-inline"', disabled_slot)
+        self.assertNotIn('window.detailOnlyScript', disabled_slot)
+        for slot_name, expected_script in (
+            ('index-inline', 'window.indexOnlyScript = true;'),
+            ('detail-sidebar', 'window.detailSidebarOnlyScript = true;'),
+            ('footer-inline', 'window.footerOnlyScript = true;'),
+        ):
+            with self.subTest(slot_name=slot_name):
+                rendered_slot = render_to_string(
+                    '_ad_slot.html',
+                    {'ad_slot_name': slot_name},
+                    request=request,
+                )
+                self.assertIn(expected_script, rendered_slot)
+
+        configuration.is_detail_inline_enabled = True
+        configuration.is_enabled = False
+        configuration.save()
+        disabled_global = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-inline'},
+            request=request,
+        )
+        self.assertIn('data-ad-slot="detail-inline"', disabled_global)
+        self.assertNotIn('window.detailOnlyScript', disabled_global)
+        self.assertNotIn('<script', disabled_global)
+
+    def test_story_3_empty_slot_script_does_not_render_empty_script_element(self):
+        configuration = AdvertisingScript.get_configuration()
+        configuration.is_enabled = True
+        configuration.detail_sidebar_script = ''
+        configuration.save()
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'slot-test-nonce'
+
+        rendered_slot = render_to_string(
+            '_ad_slot.html',
+            {'ad_slot_name': 'detail-sidebar'},
+            request=request,
+        )
+
+        self.assertIn('data-ad-slot="detail-sidebar"', rendered_slot)
+        self.assertNotIn('<script', rendered_slot)
+
+    def test_story_3_slot_scripts_reject_script_tag_wrappers(self):
+        form = AdvertisingScriptForm(
+            data={
+                'script_text': '</ScRiPt><img src=x onerror=alert(1)>',
+                'index_inline_script': '',
+                'detail_inline_script': '</ScRiPt><img src=x onerror=alert(1)>',
+                'detail_sidebar_script': '',
+                'footer_inline_script': '',
+                'is_index_inline_enabled': 'on',
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('script_text', form.errors)
+        self.assertIn('detail_inline_script', form.errors)
+
+    def test_story_3_advertising_script_updates_require_csrf(self):
+        staff = User.objects.create_user(
+            username='advertising-csrf-staff',
+            password='test-password',
+            is_staff=True,
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(staff)
+
+        response = csrf_client.post(
+            reverse('update_advertising_script'),
+            {'footer_inline_script': 'window.footerScript = true;'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        configuration = AdvertisingScript.get_configuration()
+        self.assertEqual(configuration.footer_inline_script, '')
 
     def test_story_2_yektanet_slots_can_be_disabled_independently(self):
         configuration = AdvertisingScript.get_configuration()

@@ -7,6 +7,13 @@ from directory.models import AdvertisingScript, WebsiteMedia
 
 register = template.Library()
 
+ADVERTISING_SLOT_FIELDS = {
+    'index-inline': ('is_index_inline_enabled', 'index_inline_script'),
+    'detail-inline': ('is_detail_inline_enabled', 'detail_inline_script'),
+    'detail-sidebar': ('is_detail_sidebar_enabled', 'detail_sidebar_script'),
+    'footer-inline': ('is_footer_inline_enabled', 'footer_inline_script'),
+}
+
 
 @register.simple_tag
 def advertising_script():
@@ -18,16 +25,23 @@ def advertising_script():
 
 @register.simple_tag
 def advertising_slot_enabled(slot_name):
-    setting_names = {
-        'index-inline': 'is_index_inline_enabled',
-        'detail-inline': 'is_detail_inline_enabled',
-        'detail-sidebar': 'is_detail_sidebar_enabled',
-        'footer-inline': 'is_footer_inline_enabled',
-    }
-    setting_name = setting_names.get(slot_name)
-    if not setting_name:
+    slot_fields = ADVERTISING_SLOT_FIELDS.get(slot_name)
+    if not slot_fields:
         return False
-    return getattr(AdvertisingScript.get_configuration(), setting_name)
+    enabled_field, _script_field = slot_fields
+    return getattr(AdvertisingScript.get_configuration(), enabled_field)
+
+
+@register.simple_tag
+def advertising_slot_script(slot_name):
+    slot_fields = ADVERTISING_SLOT_FIELDS.get(slot_name)
+    if not slot_fields:
+        return ''
+    configuration = AdvertisingScript.get_configuration()
+    enabled_field, script_field = slot_fields
+    if not configuration.is_enabled or not getattr(configuration, enabled_field):
+        return ''
+    return getattr(configuration, script_field)
 
 
 @register.filter

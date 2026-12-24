@@ -231,6 +231,7 @@ product, security, and Persian-RTL requirements before implementation.
 - [ ] Staff dashboard: bulk tag/category merge and synonym management
 - [x] Advertising management MVP: staff can switch homepage suggestions between the existing automatic selection and an approved, non-deleted curated list with per-site expiry; automatic mode remains the default and the six-item display limit remains in force.
 - [x] Advertising management MVP: staff can independently enable or disable the four existing Yektanet placements while retaining the global script switch.
+- [x] Advertising management: configure a distinct optional, CSP-nonced JavaScript snippet per placement; snippets render only in their enabled slot. The retained `index-inline` setting/snippet is not mounted on the current homepage.
 - [x] Curated homepage suggestions: retain per-inclusion history and daily aggregate counts for card renders/clicks plus un-attributed website views, approved-review deltas, rating changes, and favorites; keep distinct from paid-ad metrics.
 - [x] Staff dashboard: single and bulk website status changes (approve/reject) with optional reason
 - [x] Compact detail page with tighter spacing, statistics icons, and action layout based on the supplied wireframe
@@ -260,8 +261,10 @@ product, security, and Persian-RTL requirements before implementation.
   inventory or advertiser reporting.
 - WebJin-owned inventory and the subscriber promotion/order flow remain tracked
   in the Phase 2B inventory and promotion items above.
-- [ ] Phase 2B: define disclosed media creatives and per-slot custom scripts
-  separately from the Yektanet network integration.
+- [x] Phase 2B: add per-slot custom scripts, separate from the shared Yektanet
+  loader, with per-slot controls and the existing CSP policy.
+- [ ] Phase 2B: define and upload disclosed media creatives separately from
+  the Yektanet network integration.
 - [ ] Phase 2B: if approved, add first-party aggregate ad impressions/clicks
   and time-window deltas, with advertiser analytics separated from organic
   popularity metrics.
