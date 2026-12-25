@@ -11,9 +11,9 @@ if [[ $# -ne 2 ]]; then
 fi
 
 [[ "${BACKUP_CONFIRMED:-}" == "1" ]] || \
-    fail "verify the production database and media backups, then set BACKUP_CONFIRMED=1."
+    fail "required: export BACKUP_CONFIRMED=1 after verifying the database and media backups."
 [[ -n "${CODE_BACKUP_DIR:-}" ]] || \
-    fail "set CODE_BACKUP_DIR to a private directory outside the application root and web root."
+    fail "required: set CODE_BACKUP_DIR to a private backup directory outside the application root and web root."
 
 BUNDLE="$(realpath -- "$1")"
 [[ -f "$BUNDLE" ]] || fail "release archive not found: $BUNDLE"
@@ -32,8 +32,8 @@ case "$CODE_BACKUP_DIR/" in
 esac
 
 PYTHON="${PYTHON:-$APP_ROOT/.venv/bin/python}"
-[[ -x "$PYTHON" ]] || \
-    fail "Python interpreter is not executable: $PYTHON (set PYTHON to the host app's virtualenv interpreter)."
+[[ -f "$PYTHON" && -x "$PYTHON" ]] || \
+    fail "PYTHON must point to an executable Python file, not a directory: $PYTHON (for cPanel, use the app virtualenv's bin/python path)."
 
 for command_name in realpath tar sha256sum cp; do
     command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
@@ -46,21 +46,24 @@ CHECKSUM_FILE="$BUNDLE.sha256"
     sha256sum --check "$(basename -- "$CHECKSUM_FILE")"
 )
 
-tar -tzf "$BUNDLE" >/dev/null || fail "release archive is invalid."
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$WORK_DIR"' EXIT
+ARCHIVE_LIST="$WORK_DIR/archive.list"
+tar -tzf "$BUNDLE" > "$ARCHIVE_LIST" || fail "release archive is invalid."
 while IFS= read -r archive_path; do
     case "$archive_path" in
         /*|..|../*|*/../*|*/..)
             fail "unsafe path in release archive: $archive_path"
             ;;
     esac
-done < <(tar -tzf "$BUNDLE")
+done < "$ARCHIVE_LIST"
 
 if tar -tvzf "$BUNDLE" | grep -Eq '^[lh]'; then
     fail "release archive contains a link; rebuild it with scripts/build_release_bundle.sh."
 fi
 
-STAGE_DIR="$(mktemp -d)"
-trap 'rm -rf -- "$STAGE_DIR"' EXIT
+STAGE_DIR="$WORK_DIR/release"
+mkdir -p "$STAGE_DIR"
 tar -xzf "$BUNDLE" -C "$STAGE_DIR" --no-same-owner --no-same-permissions
 
 for required_path in manage.py requirements.txt passenger_wsgi.py config/settings.py; do

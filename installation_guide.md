@@ -127,6 +127,13 @@ INCOMING="$HOME/webjin-deploy"
 CODE_BACKUP_DIR="$HOME/backups/webjin-code"
 ```
 
+`PYTHON` must name the **Python executable file**, not the virtualenv directory.
+For cPanel, the interpreter usually lives at
+`/home/<account>/virtualenv/<application-name>/<python-version>/bin/python`.
+For example, if cPanel shows `/home/dirwebir/virtualenv/redirect/3.12/` as the
+environment directory, use
+`/home/dirwebir/virtualenv/redirect/3.12/bin/python`.
+
 Make sure the Django management commands run with the same production
 environment as Passenger. The project reads a protected `<application-root>/.env`
 when present, but environment variables set only in cPanel may not be inherited
@@ -136,20 +143,29 @@ case. Required production settings include `DEBUG=False`,
 `MYSQL_*` settings. Never print or paste the secret values into a ticket or
 guide.
 
-Check the uploaded archive and run the guarded updater only after both database
-and media backups have been verified:
+Check the uploaded archive and deployment-script checksums and run the guarded
+updater only after both database and media backups have been verified. After
+changing the deployment script, build a fresh release and upload its new script
+and checksum sidecar together; do not run an older uploaded copy:
 
 ```bash
 cd "$INCOMING"
 sha256sum -c webjin-release-<commit>.tar.gz.sha256
 sha256sum -c deploy_release.sh.sha256
 chmod 700 deploy_release.sh
-BACKUP_CONFIRMED=1 \
-CODE_BACKUP_DIR="$CODE_BACKUP_DIR" \
-PYTHON="$PYTHON" \
+export BACKUP_CONFIRMED=1
+export CODE_BACKUP_DIR="$CODE_BACKUP_DIR"
+export PYTHON="$PYTHON"
 bash "$INCOMING/deploy_release.sh" \
   "$INCOMING/webjin-release-<commit>.tar.gz" "$APP_ROOT"
 ```
+
+The two `export` lines are required even after you have made the backups: they
+explicitly confirm the backup check to the script and choose where its private
+code snapshot is stored. The deployment command by itself does not carry those
+settings into the script. You may run the exports and deployment command again
+in the same SSH session after the error; no backup or upload needs to be
+repeated if you already verified them.
 
 The updater verifies the checksum and archive paths, saves a code-only
 pre-deploy snapshot in `CODE_BACKUP_DIR`, overlays the release without deleting
