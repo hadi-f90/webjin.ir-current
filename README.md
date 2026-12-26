@@ -122,6 +122,10 @@ For step-by-step updates to an existing cPanel/Passenger server, see the
 [installation and upgrade guide](installation_guide.md). It
 covers clean local release packaging, production database and media backups,
 deployment through the existing app mapping, smoke checks, and rollback.
+The same guide documents the separate
+[`prepare_new_cpanel_app.sh`](scripts/prepare_new_cpanel_app.sh) setup script
+for a newly created cPanel app; it collects static files and intentionally
+does not run migrations.
 
 The production database is MySQL utf8mb4; local development uses SQLite while
 `DEBUG=True`. Keep secrets only in `.env` locally or the host environment.

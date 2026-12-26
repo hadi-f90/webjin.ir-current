@@ -67,8 +67,12 @@ tar -czf "$OUTPUT_PATH" -C "$STAGE_DIR" .
 (
     cd -- "$OUTPUT_DIR"
     sha256sum "$OUTPUT_NAME" > "$OUTPUT_NAME.sha256"
-    sha256sum "$REPO_ROOT/scripts/deploy_release.sh" > deploy_release.sh.sha256
+    (
+        cd -- "$REPO_ROOT/scripts"
+        sha256sum deploy_release.sh > "$OUTPUT_DIR/deploy_release.sh.sha256"
+        sha256sum prepare_new_cpanel_app.sh > "$OUTPUT_DIR/prepare_new_cpanel_app.sh.sha256"
+    )
 )
 
-printf 'Release commit: %s\nArchive: %s\nArchive checksum: %s.sha256\nDeployment script checksum: %s/deploy_release.sh.sha256\n' \
-    "$COMMIT" "$OUTPUT_PATH" "$OUTPUT_PATH" "$OUTPUT_DIR"
+printf 'Release commit: %s\nArchive: %s\nArchive checksum: %s.sha256\nDeployment script checksum: %s/deploy_release.sh.sha256\nNew-app setup script checksum: %s/prepare_new_cpanel_app.sh.sha256\n' \
+    "$COMMIT" "$OUTPUT_PATH" "$OUTPUT_PATH" "$OUTPUT_DIR" "$OUTPUT_DIR"

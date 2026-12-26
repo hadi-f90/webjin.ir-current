@@ -15,6 +15,63 @@ cPanel paths, environment-variable source, and Passenger restart behavior are
 host-specific; read them from the existing Python application configuration
 instead of guessing.
 
+## Optional: populate a newly created cPanel Python app without migrations
+
+Create the Python application in cPanel first; a shell script cannot create or
+map an app in cPanel. Use a new application root outside `public_html`, select
+the supported Python version, and record the exact virtualenv executable,
+application root, and document root. Keep the live domain mapped to the current
+working app until the new app has passed its smoke checks; use a staging
+subdomain if available.
+
+Create the new app's protected production environment before running the script.
+It must point to a database whose existing schema is compatible with this code.
+The setup script deliberately does **not** run `migrate` or `makemigrations`;
+it will not create or alter database tables. If the release needs schema
+changes, do not switch traffic to it until those changes are separately
+reviewed and applied through the normal backed-up migration procedure.
+
+Build the release using step 2 below. Upload these files to a private incoming
+directory outside the document root:
+
+1. `webjin-release-<commit>.tar.gz` and its `.sha256` sidecar.
+2. `prepare_new_cpanel_app.sh` and `prepare_new_cpanel_app.sh.sha256`.
+
+Then set the paths reported by cPanel and verify each checksum before running:
+
+```bash
+INCOMING="$HOME/webjin-deploy"
+APP_ROOT=/path/from/cpanel/to/the/new/application
+PYTHON=/path/from/cpanel/to/the/new/virtualenv/bin/python
+DOCROOT=/home/ACCOUNT/public_html
+RELEASE="$INCOMING/webjin-release-<commit>.tar.gz"
+
+cd "$INCOMING"
+sha256sum -c "$(basename -- "$RELEASE").sha256"
+sha256sum -c prepare_new_cpanel_app.sh.sha256
+chmod 700 prepare_new_cpanel_app.sh
+bash "$INCOMING/prepare_new_cpanel_app.sh" "$RELEASE" "$APP_ROOT" "$PYTHON" "$DOCROOT"
+```
+
+The script verifies the Python WSGI standard library and archive checksum,
+saves a code-only snapshot of the new app root, installs the pinned
+requirements, copies the release into the app root without deleting unrelated
+files, checks production settings, runs `check --deploy`, collects static files
+into Django's configured `STATIC_ROOT` (normally `staticfiles/`), and requests
+a Passenger restart. It preserves `.env`, the database, media, and existing
+`staticfiles/` during the code copy. Its default snapshot directory is
+`$HOME/backups/webjin-new-app-code`; set `CODE_BACKUP_DIR` to another private
+location outside both the application and document roots if needed.
+
+The setup requires the SSH shell to have the same production environment as
+Passenger, including the database settings. A runtime `wsgiref` import failure
+stops the script before it installs or copies the release; contact the host to
+repair that Python environment rather than copying or patching standard-library
+files. Static collection does not configure Apache aliases or cPanel domain
+mapping; keep using WhiteNoise or configure static serving through the host's
+supported controls. After setup, test the staging app, static assets, and logs
+before changing any live-domain mapping.
+
 ## 1. Record the current host configuration
 
 In cPanel's **Setup Python App** (or the equivalent hosting panel), record:
