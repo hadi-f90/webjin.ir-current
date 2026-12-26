@@ -21,8 +21,8 @@ APP_ROOT="$(cd -- "$2" 2>/dev/null && pwd -P)" || \
 [[ "$APP_ROOT" != "/" ]] || fail "refusing to use the filesystem root as the application root."
 DOCROOT="$(cd -- "$4" 2>/dev/null && pwd -P)" || \
     fail "document root does not exist: $4"
-PYTHON="$(realpath -- "$3" 2>/dev/null)" || \
-    fail "Python executable does not exist: $3"
+PYTHON="$3"
+[[ "$PYTHON" = /* ]] || fail "PYTHON must be the absolute path shown by cPanel."
 [[ -f "$PYTHON" && -x "$PYTHON" ]] || \
     fail "PYTHON must point to an executable file, not a virtualenv directory: $PYTHON"
 
@@ -37,6 +37,7 @@ case "$DOCROOT/" in
         ;;
 esac
 
+# Preserve CloudLinux's virtualenv path; its wrapper uses that path to identify the app.
 "$PYTHON" -c 'from wsgiref.handlers import SimpleHandler' || \
     fail "the selected Python runtime cannot import wsgiref.handlers; ask the host to repair its Python runtime before setup."
 "$PYTHON" -m pip --version >/dev/null || \
