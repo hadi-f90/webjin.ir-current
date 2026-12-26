@@ -127,6 +127,11 @@ The production database is MySQL utf8mb4; local development uses SQLite while
 `DEBUG=True`. Keep secrets only in `.env` locally or the host environment.
 Passenger's WSGI entry point is `passenger_wsgi.py`.
 
+For an Apache `.htaccess` error, directory listing, or missing Passenger route,
+see the [cPanel/Passenger outage recovery guide](cpanel_recovery_guide.md)
+and the read-only-by-default
+[`scripts/cpanel_recovery_check.sh`](scripts/cpanel_recovery_check.sh).
+
 ---
 
 ## Agent / contributor docs
