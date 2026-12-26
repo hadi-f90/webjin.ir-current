@@ -25,7 +25,26 @@ working app until the new app has passed its smoke checks; use a staging
 subdomain if available.
 
 Create the new app's protected production environment before running the script.
-It must point to a database whose existing schema is compatible with this code.
+For SSH setup, put it at `<application-root>/.env` unless the cPanel variables
+are also available in that SSH session. Use the exact `DJANGO_SECRET_KEY`
+variable name; the release archive intentionally excludes `.env`. The
+environment must point to a database whose existing schema is compatible with
+this code.
+
+To create it interactively on the server, upload `scripts/create_cpanel_env.py`
+and its `create_cpanel_env.py.sha256` sidecar to the private incoming directory.
+Run the script using the exact Python path shown by cPanel; it prompts for the
+production hosts and MySQL connection, hides and confirms the database password,
+generates a new Django secret, refuses to overwrite an existing `.env`, and
+writes the file with mode `600` without printing secret values. Run it before
+the app setup script, using the same application root, document root, and
+virtualenv paths. It refuses values containing literal `${` because
+`python-dotenv` expands that syntax.
+
+Review the app's host and database settings before continuing. The new secret
+is unique to this app; changing a secret used by a running app can invalidate
+existing signed sessions and tokens.
+
 The setup script deliberately does **not** run `migrate` or `makemigrations`;
 it will not create or alter database tables. If the release needs schema
 changes, do not switch traffic to it until those changes are separately
@@ -35,9 +54,11 @@ Build the release using step 2 below. Upload these files to a private incoming
 directory outside the document root:
 
 1. `webjin-release-<commit>.tar.gz` and its `.sha256` sidecar.
-2. `prepare_new_cpanel_app.sh` and `prepare_new_cpanel_app.sh.sha256`.
+2. `create_cpanel_env.py` and `create_cpanel_env.py.sha256`.
+3. `prepare_new_cpanel_app.sh` and `prepare_new_cpanel_app.sh.sha256`.
 
-Then set the paths reported by cPanel and verify each checksum before running:
+Then set the paths reported by cPanel, verify each checksum, create `.env`,
+and run the app setup:
 
 ```bash
 INCOMING="$HOME/webjin-deploy"
@@ -48,8 +69,10 @@ RELEASE="$INCOMING/webjin-release-<commit>.tar.gz"
 
 cd "$INCOMING"
 sha256sum -c "$(basename -- "$RELEASE").sha256"
+sha256sum -c create_cpanel_env.py.sha256
 sha256sum -c prepare_new_cpanel_app.sh.sha256
-chmod 700 prepare_new_cpanel_app.sh
+chmod 700 create_cpanel_env.py prepare_new_cpanel_app.sh
+"$PYTHON" "$INCOMING/create_cpanel_env.py" "$APP_ROOT" "$DOCROOT"
 bash "$INCOMING/prepare_new_cpanel_app.sh" "$RELEASE" "$APP_ROOT" "$PYTHON" "$DOCROOT"
 ```
 

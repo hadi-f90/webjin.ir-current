@@ -113,6 +113,18 @@ chmod 600 "$CODE_BACKUP"
 echo "Pre-setup code snapshot saved: $CODE_BACKUP"
 
 "$PYTHON" -m pip install -r "$STAGE_DIR/requirements.txt"
+"$PYTHON" -c '
+import os
+import sys
+from dotenv import load_dotenv
+
+load_dotenv(sys.argv[1], override=True)
+if not (os.environ.get("DJANGO_SECRET_KEY") or "").strip():
+    raise SystemExit(
+        "DJANGO_SECRET_KEY is unavailable. Set it in the SSH environment or "
+        "in the new application root .env file before setup."
+    )
+' "$APP_ROOT/.env"
 cp -a -- "$STAGE_DIR/." "$APP_ROOT/"
 
 cd -- "$APP_ROOT"

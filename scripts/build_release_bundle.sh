@@ -71,8 +71,9 @@ tar -czf "$OUTPUT_PATH" -C "$STAGE_DIR" .
         cd -- "$REPO_ROOT/scripts"
         sha256sum deploy_release.sh > "$OUTPUT_DIR/deploy_release.sh.sha256"
         sha256sum prepare_new_cpanel_app.sh > "$OUTPUT_DIR/prepare_new_cpanel_app.sh.sha256"
+        sha256sum create_cpanel_env.py > "$OUTPUT_DIR/create_cpanel_env.py.sha256"
     )
 )
 
-printf 'Release commit: %s\nArchive: %s\nArchive checksum: %s.sha256\nDeployment script checksum: %s/deploy_release.sh.sha256\nNew-app setup script checksum: %s/prepare_new_cpanel_app.sh.sha256\n' \
-    "$COMMIT" "$OUTPUT_PATH" "$OUTPUT_PATH" "$OUTPUT_DIR" "$OUTPUT_DIR"
+printf 'Release commit: %s\nArchive: %s\nArchive checksum: %s.sha256\nDeployment script checksum: %s/deploy_release.sh.sha256\nNew-app setup script checksum: %s/prepare_new_cpanel_app.sh.sha256\nEnvironment script checksum: %s/create_cpanel_env.py.sha256\n' \
+    "$COMMIT" "$OUTPUT_PATH" "$OUTPUT_PATH" "$OUTPUT_DIR" "$OUTPUT_DIR" "$OUTPUT_DIR"
